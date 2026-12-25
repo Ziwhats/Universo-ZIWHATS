@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Palitos War: Dioses &amp; Titanes · Universo Ziwhats</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%239a3412' stroke='%23f6c445' stroke-width='4'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fff0a8'%3E%E2%9A%94%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="Arena de combate elemental con 9 deidades, duelos en línea P2P, votación de escenarios, modo historia, choque de ultimates y arenas destructibles." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <audio id="bg-music" src="audio/musica.mp3" loop preload="auto"></audio>
+
+  <header>
+    <div class="brand">
+      <span class="brand-crest" aria-hidden="true">⚔</span>
+      <span>Universo Ziwhats</span>
+      <span class="brand-sub">Palitos War</span>
+    </div>
+    <nav class="header-controls" aria-label="Controles principales">
+      <button type="button" class="pill-player hidden" id="header-player-badge" title="Cambiar nombre de jugador">
+        <span class="player-dot" aria-hidden="true"></span>
+        <span id="header-player-name">Jugador</span>
+      </button>
+      <span class="pill-stat hidden" id="header-fps-badge">60 FPS</span>
+      <span class="pill-stat online hidden" id="header-net-badge">Offline</span>
+      <button type="button" class="pill-btn hidden" id="btn-game-menu">Menú</button>
+      <button type="button" class="pill-btn exit-btn" id="btn-exit-portal">Portal</button>
+
+      <div class="settings-wrap" id="settings-wrap">
+        <button type="button" class="gear-btn" id="btn-settings-gear" aria-label="Ajustes" aria-haspopup="true" aria-expanded="false" aria-controls="settings-dropdown" title="Ajustes">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+
+        <div class="settings-dropdown hidden" id="settings-dropdown" role="menu" aria-label="Menú de ajustes">
+          <div class="settings-dd-head">Ajustes</div>
+
+          <div class="settings-row">
+            <span class="settings-label">SFX</span>
+            <button type="button" class="pill-btn active settings-toggle" id="sound-toggle" aria-pressed="true">ON</button>
+          </div>
+
+          <div class="settings-row">
+            <span class="settings-label">Música</span>
+            <button type="button" class="pill-btn active settings-toggle" id="btn-music" aria-pressed="true">ON</button>
+          </div>
+
+          <div class="settings-row-col">
+            <div class="settings-row-tight">
+              <span class="settings-label">Volumen música</span>
+              <span class="settings-val" id="music-vol-val">25%</span>
+            </div>
+            <input type="range" class="arena-slider" id="music-volume" min="0" max="100" value="25" aria-label="Volumen de la música" />
+          </div>
+
+          <div class="settings-row-col">
+            <div class="settings-row-tight">
+              <span class="settings-label">Gráficos</span>
+              <span class="settings-val" id="gfx-label-accent">Equilibrada</span>
+            </div>
+            <div class="settings-gfx-row" id="gfx-preset-row">
+              <button type="button" class="chip-btn" data-gfx="low">Fluida</button>
+              <button type="button" class="chip-btn active" data-gfx="medium">Equilib.</button>
+              <button type="button" class="chip-btn" data-gfx="high">Detall.</button>
+            </div>
+          </div>
+
+          <div class="settings-row-col">
+            <span class="settings-label">Dificultad IA</span>
+            <select class="pill-select settings-select" id="difficulty-select" aria-label="Dificultad de la IA">
+              <option value="easy">Fácil</option>
+              <option value="normal" selected>Normal</option>
+              <option value="god">Dios</option>
+            </select>
+          </div>
+
+          <div class="settings-row">
+            <span class="settings-label">Perfil</span>
+            <button type="button" class="pill-btn settings-toggle" id="btn-change-name">Cambiar nombre</button>
+          </div>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <!-- TITLE / START SCREEN -->
+  <section class="panel start-screen" id="portal-screen">
+    <canvas id="start-bg-canvas" width="1120" height="540" aria-hidden="true"></canvas>
+    <div class="start-vignette" aria-hidden="true"></div>
+    <div class="start-content">
+      <div class="start-emblem-block">
+        <span class="start-kicker">Universo Ziwhats</span>
+        <h1 class="start-title">Palitos War</h1>
+        <div class="start-divider" aria-hidden="true"></div>
+        <span class="start-subtitle">Dioses &amp; Titanes</span>
+      </div>
+
+      <div class="start-press-wrap" id="start-press-wrap">
+        <button type="button" class="press-start-btn" id="btn-press-start">START</button>
+      </div>
+
+      <nav class="start-vertical-menu hidden" id="start-menu-wrap" aria-label="Menú principal">
+        <button type="button" class="vmenu-item" id="nav-story">Modo Historia</button>
+        <button type="button" class="vmenu-item" id="nav-free">Duelo Libre</button>
+        <button type="button" class="vmenu-item" id="nav-multiplayer">Multijugador</button>
+        <button type="button" class="vmenu-item" id="nav-settings">Ajustes</button>
+        <button type="button" class="vmenu-item vmenu-back" id="nav-back-portal">Volver al Portal</button>
+      </nav>
+    </div>
+  </section>
+
+  <!-- PRE-FIGHT SELECTION FLOW (NO STEPPER BAR!) -->
+  <section class="panel hidden" id="fighter-select-screen">
+    <!-- PAGE 1: MULTIPLAYER P2P LOBBY -->
+    <div class="flow-page" id="flow-page-1">
+      <div class="top-bar">
+        <div>
+          <h2 class="arena-heading">Multijugador</h2>
+          <p class="arena-sub">Crea una sala o únete con el código de tu rival.</p>
+        </div>
+        <div class="story-badge" id="p1-mode-pill">Modo: Online</div>
+      </div>
+
+      <div class="arena-box online-lobby" id="online-lobby-box">
+        <div class="lobby-header">
+          <div>
+            <h3><span>Enlace Directo P2P</span></h3>
+            <p class="arena-note">Comparte el código de sala para enlazar la partida.</p>
+          </div>
+          <div class="net-status-pill" id="net-status-pill">Sin conexión</div>
+        </div>
+
+        <div class="net-subtabs">
+          <button type="button" class="chip-btn active" id="net-tab-code">Código Rápido</button>
+          <button type="button" class="chip-btn" id="net-tab-manual">P2P Manual</button>
+          <span class="net-ping-text" id="net-ping-text">Ping: —</span>
+        </div>
+
+        <div class="net-panel" id="net-panel-code">
+          <div class="net-actions-grid">
+            <div class="net-card">
+              <strong>Crear Sala (Host)</strong>
+              <p>Genera un código de 5 caracteres.</p>
+              <div class="net-row">
+                <button type="button" class="pill-btn active" id="btn-net-create">Crear Sala</button>
+                <span class="room-code-box hidden" id="room-code-display">-----</span>
+                <button type="button" class="pill-btn hidden" id="btn-net-copy">Copiar</button>
+              </div>
+            </div>
+            <div class="net-card">
+              <strong>Unirse (Invitado)</strong>
+              <p>Introduce el código de invitación.</p>
+              <div class="net-row">
+                <input type="text" class="arena-input code-input" id="input-room-code" maxlength="8" placeholder="EJ: K7M9P" autocomplete="off" />
+                <button type="button" class="pill-btn active" id="btn-net-join">Unirse</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="net-panel hidden" id="net-panel-manual">
+          <p class="arena-note mb-8">Alternativa directa si tu red bloquea el servidor de salas.</p>
+          <div class="net-actions-grid">
+            <div class="net-card">
+              <strong>Host: Oferta</strong>
+              <button type="button" class="pill-btn active" id="btn-sdp-offer">Generar Oferta</button>
+              <textarea class="arena-textarea" id="sdp-offer-out" rows="2" placeholder="Aquí aparecerá tu código Oferta..." readonly></textarea>
+              <input type="text" class="arena-input" id="sdp-answer-in" placeholder="Pega la Respuesta del rival..." />
+              <button type="button" class="pill-btn" id="btn-sdp-finish">Finalizar Enlace</button>
+            </div>
+            <div class="net-card">
+              <strong>Invitado: Respuesta</strong>
+              <input type="text" class="arena-input" id="sdp-offer-in" placeholder="Pega la Oferta del Host..." />
+              <button type="button" class="pill-btn active" id="btn-sdp-answer">Generar Respuesta</button>
+              <textarea class="arena-textarea" id="sdp-answer-out" rows="2" placeholder="Envía esta Respuesta al Host..." readonly></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="net-footer">
+          <span class="arena-note" id="net-error-msg"></span>
+          <button type="button" class="pill-btn exit-btn hidden" id="btn-net-disconnect">Desconectar</button>
+        </div>
+      </div>
+
+      <div class="vs-banner">
+        <button type="button" class="pill-btn" id="btn-back-start-from-1">← Menú</button>
+        <div id="page1-summary" class="arena-note">Enlaza tu sala o avanza para elegir luchadores.</div>
+        <button type="button" class="start-fight-btn" id="btn-to-page-2">Siguiente: Guerrero →</button>
+      </div>
+    </div>
+
+    <!-- PAGE 2: SELECT SCREEN WITH KEY-REVEAL, WALK-IN & BREATHING, DOUBLE CONFIRM, AND ROSTER<->COSMETICS SWAP -->
+    <div class="flow-page hidden" id="flow-page-2">
+      <div class="top-bar">
+        <div>
+          <h2 class="arena-heading">Selección de Dioses</h2>
+          <p class="arena-sub">Preselecciona tu dios y confirma para abrir tu personalización.</p>
+        </div>
+        <button type="button" class="pill-btn" id="btn-back-to-1">← Volver</button>
+      </div>
+
+      <div class="select-preview-wrap" id="select-preview-wrap">
+        <canvas id="preview-canvas" width="1120" height="285"></canvas>
+        <div class="preview-vs-badge" aria-hidden="true">VS</div>
+
+        <!-- Blinking P1 / P2 idle overlay before picking -->
+        <div class="slot-prompt-layer" id="slot-prompt-layer" aria-hidden="true">
+          <div class="slot-prompt p1" id="prompt-p1">
+            <span class="blink-tag">P1</span>
+            <small id="prompt-p1-sub">Pulsa cualquier tecla</small>
+          </div>
+          <div class="slot-prompt p2" id="prompt-p2">
+            <span class="blink-tag">P2</span>
+            <small id="prompt-p2-sub">Esperando selección</small>
+          </div>
+        </div>
+
+        <!-- Opening door / gate reveal animation when first key is pressed -->
+        <div class="select-reveal-gates hidden" id="select-reveal-gates" aria-hidden="true">
+          <div class="gate-half gate-left"></div>
+          <div class="gate-half gate-right"></div>
+          <div class="gate-seam-glow"></div>
+        </div>
+
+        <div class="preview-labels">
+          <div class="preview-tag p1">
+            <span class="badge-chip" id="prev-p1-badge">P1</span>
+            <strong id="prev-p1-name">Sin elegir</strong>
+            <span id="prev-p1-ult">Pulsa una tecla para abrir</span>
+          </div>
+          <div class="preview-tag p2">
+            <span class="badge-chip p2" id="prev-p2-badge">P2</span>
+            <strong id="prev-p2-name">Sin elegir</strong>
+            <span id="prev-p2-ult">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- SWAPPING PANEL: Shows Roster BEFORE confirmation, then Cosmetics AFTER confirmation! -->
+      <div class="arena-box swap-box" id="roster-swap-box">
+        <!-- VIEW A: 9-GOD ROSTER + DOUBLE CONFIRM -->
+        <div id="roster-view">
+          <div class="shared-roster-head">
+            <h3><span>Los 9 Dioses</span></h3>
+            <div class="roster-pick-tools">
+              <div class="pick-slot-toggle" id="local-slot-toggle">
+                <button type="button" class="chip-btn active" id="pick-slot-p1">Eligiendo: P1</button>
+                <button type="button" class="chip-btn" id="pick-slot-p2">Eligiendo: P2</button>
+              </div>
+              <span class="guest-confirm-pill pending" id="p1-confirm-pill">P1: Sin confirmar</span>
+              <span class="guest-confirm-pill pending" id="guest-confirm-pill">P2: Sin confirmar</span>
+            </div>
+          </div>
+
+          <div class="roster-grid-shell">
+            <div class="shared-roster-grid" id="shared-roster-grid"></div>
+            <!-- Shutter overlay over roster until first key press opens selection -->
+            <button type="button" class="roster-lock-curtain" id="roster-lock-curtain">
+              <span class="curtain-p1">P1</span>
+              <span class="curtain-hint">Pulsa cualquier tecla o haz clic para revelar</span>
+            </button>
+          </div>
+
+          <div class="confirm-bar" id="confirm-bar">
+            <p class="arena-note" id="slot-confirm-hint">Preselecciona un dios y pulsa Confirmar para abrir tu personalización.</p>
+            <button type="button" class="confirm-god-btn" id="btn-slot-confirm" disabled>Confirmar Dios</button>
+          </div>
+        </div>
+
+        <!-- VIEW B: COSMETICS (REPLACES ROSTER AFTER CONFIRMING!) -->
+        <div class="hidden" id="cosmetics-view">
+          <div class="shared-roster-head">
+            <h3><span>Personalización · <em id="cosmetic-owner-label" class="gold-text">P1</em></span></h3>
+            <div class="roster-pick-tools">
+              <div class="pick-slot-toggle" id="cosmetic-slot-toggle">
+                <button type="button" class="chip-btn active" id="cos-slot-p1">Editando: P1</button>
+                <button type="button" class="chip-btn" id="cos-slot-p2">Editando: P2</button>
+              </div>
+              <button type="button" class="pill-btn" id="btn-change-god">← Cambiar Dios</button>
+            </div>
+          </div>
+
+          <div class="cosmetics-grid mt-12">
+            <div class="cosmetic-group">
+              <label class="cosmetic-label">Tinte de armadura</label>
+              <div class="swatch-row" id="tint-swatches"></div>
+            </div>
+            <div class="cosmetic-group">
+              <label class="cosmetic-label">Aura elemental</label>
+              <div class="preset-row" id="aura-options"></div>
+            </div>
+            <div class="cosmetic-group">
+              <label class="cosmetic-label">Estilo de capa</label>
+              <div class="preset-row" id="cape-options"></div>
+            </div>
+            <div class="cosmetic-group">
+              <label class="cosmetic-label" for="input-player-badge">Emblema / Título</label>
+              <input type="text" class="arena-input" id="input-player-badge" maxlength="12" value="CAMPEÓN" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="vs-banner">
+        <button type="button" class="pill-btn" id="btn-back-to-1b">← Volver</button>
+        <div id="page2-summary" class="arena-note">Preselecciona y confirma para continuar.</div>
+        <button type="button" class="start-fight-btn" id="btn-to-page-3" disabled>Siguiente: Arena →</button>
+      </div>
+    </div>
+
+    <!-- PAGE 3: 5 ARENAS & 3-COLUMN LIMITS -->
+    <div class="flow-page hidden" id="flow-page-3">
+      <div class="top-bar">
+        <div>
+          <h2 class="arena-heading">Arena &amp; Límites</h2>
+          <p class="arena-sub" id="stage-vote-sub">Elige uno de los 5 escenarios. En multijugador, ambos votan mapa.</p>
+        </div>
+        <button type="button" class="pill-btn" id="btn-back-to-2">← Volver</button>
+      </div>
+
+      <div class="arena-box">
+        <h3><span>Escenarios Disponibles</span><span class="stat-accent p1" id="stage-vote-status"></span></h3>
+        <div class="stage-grid stage-grid-5" id="stage-cards"></div>
+      </div>
+
+      <div class="arena-box mt-12">
+        <div class="top-bar mb-6">
+          <h3><span>Límites por Combate</span></h3>
+          <div class="preset-row" id="budget-presets-row">
+            <button type="button" class="chip-btn" data-budget="10">10 / 10</button>
+            <button type="button" class="chip-btn active" data-budget="20">20 / 20</button>
+            <button type="button" class="chip-btn" data-budget="30">30 / 30</button>
+          </div>
+        </div>
+        <div class="budget-grid budget-grid-3">
+          <div class="budget-card">
+            <div class="budget-head">
+              <span>👊 Puños</span>
+              <strong id="punch-limit-val" class="gold-text">20</strong>
+            </div>
+            <input type="range" class="arena-slider" id="punch-limit-slider" min="5" max="40" value="20" />
+            <div class="budget-ticks"><span>5</span><span>20</span><span>40</span></div>
+          </div>
+          <div class="budget-card">
+            <div class="budget-head">
+              <span>🦵 Patadas</span>
+              <strong id="kick-limit-val" class="gold-text">20</strong>
+            </div>
+            <input type="range" class="arena-slider" id="kick-limit-slider" min="5" max="40" value="20" />
+            <div class="budget-ticks"><span>5</span><span>20</span><span>40</span></div>
+          </div>
+          <div class="budget-card">
+            <div class="budget-head">
+              <span>🛡 Bloqueos (Guardia/Parry)</span>
+              <strong id="guard-limit-val" class="gold-text">6</strong>
+            </div>
+            <input type="range" class="arena-slider" id="guard-limit-slider" min="4" max="8" value="6" />
+            <div class="budget-ticks"><span>4 mín</span><span>6</span><span>8 máx</span></div>
+          </div>
+        </div>
+        <p class="arena-note mt-8" id="story-limits-note">La distancia entre luchadores se ajusta automáticamente tras cada intercambio. Los bloqueos tienen límite de 4 a 8 usos por combate.</p>
+      </div>
+
+      <div class="vs-banner">
+        <div id="vs-summary"><strong>VS</strong> — Listo para combatir</div>
+        <button type="button" class="start-fight-btn" id="btn-start-fight">¡Pelear!</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- FIGHT ARENA -->
+  <main class="panel hidden" id="fight-screen">
+    <div class="fight-meta-bar">
+      <div class="story-badge" id="stage-label">Arena: Ruinas de Piedra</div>
+      <div class="story-badge" id="round-label">Ronda 1 · Primero a 2</div>
+      <div class="story-badge" id="budget-label">👊 20 · 🦵 20 · 🛡 6 · ⏱ 10s</div>
+      <div class="story-badge hidden" id="story-indicator">Historia 1 / 8</div>
+    </div>
+
+    <div class="arena-shell">
+      <div class="hud-overlay" id="hud-overlay">
+        <div class="fighter-hud p1">
+          <div class="hud-name-row">
+            <span class="hud-name"><span id="p1-name">Jugador</span> <em class="hud-badge" id="p1-badge-hud"></em> <em class="rage-tag hidden" id="p1-rage-tag">FURIA +45%</em></span>
+            <span class="hud-hp-num" id="p1-hp-text">210 / 210</span>
+          </div>
+          <div class="hp-frame" id="p1-hp-frame">
+            <div class="hp-trail" id="p1-hp-trail"></div>
+            <div class="hp-fill" id="p1-hp-bar"></div>
+          </div>
+          <div class="hud-sub-row">
+            <div class="round-dots" id="p1-dots" aria-label="Rondas ganadas Jugador 1">
+              <i class="dot"></i><i class="dot"></i><i class="dot"></i>
+            </div>
+            <div class="sp-frame">
+              <div class="sp-fill" id="p1-sp-bar"></div>
+              <div class="sp-tick" style="left:25%"></div>
+              <div class="sp-tick" style="left:50%"></div>
+              <div class="sp-tick" style="left:75%"></div>
+            </div>
+            <span class="sp-label" id="p1-sp-text">0 SP</span>
+          </div>
+          <div class="ammo-sub-row">
+            <span class="ammo-label" id="p1-ammo-text">👊20 🦵20 🛡6</span>
+          </div>
+        </div>
+
+        <div class="center-medallion">
+          <div class="center-round" id="center-round-txt">Ronda 1</div>
+          <div class="turn-timer-val" id="turn-timer-val">10s</div>
+          <div class="center-turn player" id="turn-indicator">TU TURNO</div>
+        </div>
+
+        <div class="fighter-hud p2">
+          <div class="hud-name-row">
+            <span class="hud-name"><span id="p2-name">Rival</span> <em class="hud-badge p2" id="p2-badge-hud"></em> <em class="rage-tag hidden" id="p2-rage-tag">FURIA +45%</em></span>
+            <span class="hud-hp-num" id="p2-hp-text">185 / 185</span>
+          </div>
+          <div class="hp-frame" id="p2-hp-frame">
+            <div class="hp-trail" id="p2-hp-trail"></div>
+            <div class="hp-fill" id="p2-hp-bar"></div>
+          </div>
+          <div class="hud-sub-row">
+            <div class="round-dots" id="p2-dots" aria-label="Rondas ganadas Rival">
+              <i class="dot"></i><i class="dot"></i><i class="dot"></i>
+            </div>
+            <div class="sp-frame">
+              <div class="sp-fill" id="p2-sp-bar"></div>
+              <div class="sp-tick" style="left:25%"></div>
+              <div class="sp-tick" style="left:50%"></div>
+              <div class="sp-tick" style="left:75%"></div>
+            </div>
+            <span class="sp-label" id="p2-sp-text">0 SP</span>
+          </div>
+          <div class="ammo-sub-row">
+            <span class="ammo-label" id="p2-ammo-text">👊20 🦵20 🛡6</span>
+          </div>
+        </div>
+      </div>
+
+      <canvas id="arena" width="1120" height="460"></canvas>
+
+      <div class="ult-dialogue-box hidden" id="ult-dialogue-box">
+        <span class="ult-dlg-speaker" id="ult-dlg-speaker">Solarius</span>
+        <span class="ult-dlg-text" id="ult-dlg-text">¡QUÉMALO!</span>
+      </div>
+
+      <div class="stage-minimap" aria-hidden="true">
+        <div class="minimap-marker p1" id="mm-p1"></div>
+        <div class="minimap-marker p2" id="mm-p2"></div>
+      </div>
+
+      <div class="combo-input-bar hidden" id="combo-input-bar">
+        <div class="combo-seq" id="combo-seq-display"></div>
+        <div class="combo-name" id="combo-name-preview">Pulsa golpes o E (+SP) y [Enter] para lanzar</div>
+        <div class="combo-timer-track"><div class="combo-timer-fill" id="combo-timer-fill"></div></div>
+      </div>
+
+      <div class="qte-overlay ult-def-compact hidden" id="clash-overlay">
+        <div class="qte-title" id="clash-title">¡CONTRAATAQUE ELEMENTAL!</div>
+        <div class="qte-sub" id="clash-sub">Gasta tu SP en 2s para chocar poderes (hasta -60% daño)</div>
+        <div class="clash-sp-meter">
+          <div class="clash-sp-fill" id="clash-sp-fill"></div>
+          <span id="clash-sp-info">0 SP · Mitiga 0%</span>
+        </div>
+        <div class="qte-bar-track"><div class="qte-bar-fill" id="clash-timer-fill"></div></div>
+        <button type="button" class="qte-btn" id="btn-clash-fire">¡CONTRAATACAR! [ESPACIO]</button>
+      </div>
+
+      <div class="postmatch-overlay hidden" id="postmatch-overlay">
+        <div class="postmatch-card">
+          <span class="postmatch-kicker" id="pm-kicker">COMBATE FINALIZADO</span>
+          <h2 id="pm-title">¡VICTORIA!</h2>
+          <p class="arena-sub" id="pm-sub">Elige qué hacer ahora sin desconectarte.</p>
+          <div class="postmatch-votes hidden" id="pm-votes-row">
+            <span class="vote-pill host" id="pm-host-vote">Host: Sin votar</span>
+            <span class="vote-pill guest" id="pm-guest-vote">Invitado: Sin votar</span>
+          </div>
+          <div class="postmatch-actions">
+            <button type="button" class="start-fight-btn" id="btn-pm-rematch">Revancha</button>
+            <button type="button" class="pill-btn active pm-btn" id="btn-pm-chars">Selección de Personajes</button>
+            <button type="button" class="pill-btn pm-btn" id="btn-pm-menu">Regresar al Menú</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="intro-overlay hidden" id="story-intro-box">
+        <div class="intro-text-col">
+          <span class="intro-speaker" id="intro-speaker">Solarius</span>
+          <span id="intro-line">...</span>
+        </div>
+        <div class="intro-actions">
+          <button type="button" class="pill-btn active" id="btn-intro-next">Siguiente ▶</button>
+          <button type="button" class="pill-btn" id="btn-intro-skip">Saltar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions-grid-wrap" role="group" aria-label="Acciones de combate">
+      <div class="actions-row actions-4">
+        <button type="button" class="act-btn btn-light" id="btn-light">
+          <span class="act-key">1 / J</span>
+          <span class="act-count" id="count-light">20</span>
+          <span class="act-icon">👊</span>
+          <span class="act-title">Puño</span>
+          <span class="act-meta" id="meta-light">9 daño</span>
+        </button>
+        <button type="button" class="act-btn btn-kick" id="btn-kick">
+          <span class="act-key">2 / K</span>
+          <span class="act-count" id="count-kick">20</span>
+          <span class="act-icon">🦵</span>
+          <span class="act-title">Patada</span>
+          <span class="act-meta" id="meta-kick">12 daño</span>
+        </button>
+        <button type="button" class="act-btn btn-combo" id="btn-combo">
+          <span class="act-key">3 / E</span>
+          <span class="act-icon">⚡</span>
+          <span class="act-title" id="title-combo">Especial / +SP</span>
+          <span class="act-meta" id="meta-combo">35 SP</span>
+        </button>
+        <button type="button" class="act-btn btn-heavy" id="btn-heavy">
+          <span class="act-key">4 / U</span>
+          <span class="act-icon">💥</span>
+          <span class="act-title" id="title-heavy">Ultimate</span>
+          <span class="act-meta" id="meta-heavy">100 SP</span>
+        </button>
+      </div>
+      <div class="actions-row actions-3">
+        <button type="button" class="act-btn btn-guard" id="btn-guard">
+          <span class="act-key">5 / Z</span>
+          <span class="act-count" id="count-guard">6</span>
+          <span class="act-icon">🛡️</span>
+          <span class="act-title">Guardia</span>
+          <span class="act-meta">-65% daño</span>
+        </button>
+        <button type="button" class="act-btn btn-parry" id="btn-parry">
+          <span class="act-key">6 / X</span>
+          <span class="act-count" id="count-parry">6</span>
+          <span class="act-icon">✨</span>
+          <span class="act-title">Contraataque</span>
+          <span class="act-meta">Combo real-time</span>
+        </button>
+        <button type="button" class="act-btn btn-charge" id="btn-charge">
+          <span class="act-key">7 / T</span>
+          <span class="act-icon">🔥</span>
+          <span class="act-title">Provocar</span>
+          <span class="act-meta">+14 SP · +6 HP · +2P/+2K</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="log-box" role="status" aria-live="polite">
+      <span id="combat-log">¡Combate iniciado! Encadena Puño [J], Patada [K] y SP [E].</span>
+      <div class="log-actions">
+        <button type="button" class="pill-btn" id="btn-movelist">Movimientos (M)</button>
+        <button type="button" class="btn-next hidden" id="btn-next">Siguiente Combate ▶</button>
+        <button type="button" class="btn-rematch" id="btn-rematch">Reiniciar (R)</button>
+      </div>
+    </div>
+
+    <div class="movelist-modal hidden" id="movelist-modal" role="dialog" aria-modal="true" aria-labelledby="movelist-title">
+      <div class="movelist-card">
+        <div class="movelist-header">
+          <h3 id="movelist-title">Movimientos</h3>
+          <button type="button" class="pill-btn" id="btn-close-movelist">Cerrar (Esc)</button>
+        </div>
+        <div class="movelist-grid" id="movelist-grid"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- PLAYER NAME EDIT MODAL (accessible from header badge / gear menu) -->
+  <div class="name-modal-overlay hidden" id="player-name-modal" role="dialog" aria-modal="true" aria-labelledby="name-modal-title">
+    <form class="name-modal-card" id="player-name-form" autocomplete="off">
+      <span class="hub-kicker">Universo Ziwhats</span>
+      <h2 class="arena-heading" id="name-modal-title">Tu nombre de jugador</h2>
+      <p class="arena-sub">Se mostrará automáticamente en el portal y en salas online.</p>
+      <input type="text" class="arena-input name-modal-input" id="input-player-profile" maxlength="16" placeholder="Ej: Zimmer28" required />
+      <p class="name-modal-err" id="name-modal-err"></p>
+      <button type="submit" class="start-fight-btn name-modal-submit" id="btn-save-player-name">Guardar</button>
+    </form>
+  </div>
+
+  <!-- CRT TRANSITION OVERLAY -->
+  <div class="crt-overlay hidden" id="crt-overlay" aria-hidden="true">
+    <div class="crt-screen-flash"></div>
+    <div class="crt-scanlines"></div>
+    <div class="crt-beam"></div>
+    <div class="crt-emblem">
+      <span class="crt-kicker">Universo Ziwhats</span>
+      <div class="crt-title">PALITOS WAR</div>
+      <div class="crt-bar"><div class="crt-bar-fill"></div></div>
+    </div>
+  </div>
+
+  <div class="net-toast hidden" id="net-toast" role="status" aria-live="polite"></div>
+
+  <script>
+    // Immediate black CRT hold before module executes when launched from portal
+    try {
+      if (sessionStorage.getItem("ziwhats_crt_boot") === "1") {
+        var ov = document.getElementById("crt-overlay");
+        if (ov) { ov.classList.remove("hidden"); ov.classList.add("phase-hold"); }
+      }
+    } catch (e) {}
+    window.ziwhatsAudioBridge = {
+      musicEl: document.getElementById("bg-music"),
+      musicOn: true,
+      volume: 0.25,
+      inPalitos: true
+    };
+  </script>
+  <script type="module" src="render_js/main.js"></script>
+</body>
+</html>

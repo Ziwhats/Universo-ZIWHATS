@@ -4,7 +4,7 @@ import {
   MAX_SP, ULT_COST, SPECIAL_COST,
   DEFAULT_PUNCH_LIMIT, DEFAULT_KICK_LIMIT,
   DEFAULT_GUARD_LIMIT, MIN_GUARD_LIMIT, MAX_GUARD_LIMIT,
-  RAGE_THRESHOLD, RAGE_DMG_MULT, SP_COMBO_MULT, PROVOKE_HEAL_PCT,
+  RAGE_THRESHOLD, RAGE_DMG_MULT, SP_COMBO_MULT, PROVOKE_HEAL_FLAT, PROVOKE_PUNCH_GAIN, PROVOKE_KICK_GAIN,
   CLASH_MAX_REDUCTION, PARRY_COUNTER_MULT,
   GRAPHICS_PRESETS, ARMOR_TINTS, AURA_STYLES, CAPE_STYLES,
   applyCosmeticsToFighter,
@@ -40,12 +40,6 @@ const STORAGE_FORGE_KEY = "palitos_war_forge_best_v1";
 const STORAGE_PLAYER_NAME_KEY = "ziwhats_player_name_v1";
 const $ = (id) => document.getElementById(id);
 const ui = {
-  btnPmRematch: $("btn-pm-rematch"),
-  btnPmChars: $("btn-pm-chars"),
-  btnPmMenu: $("btn-pm-menu"),
-  hubScreen: $("hub-screen"),
-  hubPalitosCanvas: $("hub-palitos-canvas"),
-  hubGreeting: $("hub-greeting"),
   headerPlayerBadge: $("header-player-badge"),
   headerPlayerName: $("header-player-name"),
   nameModal: $("player-name-modal"),
@@ -60,17 +54,13 @@ const ui = {
   musicVolVal: $("music-vol-val"),
   portalScreen: $("portal-screen"),
   fighterSelectScreen: $("fighter-select-screen"),
-  flowStepper: document.querySelector(".flow-stepper"),
   startBgCanvas: $("start-bg-canvas"),
   startPressWrap: $("start-press-wrap"),
   startMenuWrap: $("start-menu-wrap"),
-  startMinigamesWrap: $("start-minigames-wrap"),
   btnSettingsGear: $("btn-settings-gear"),
   settingsDropdown: $("settings-dropdown"),
   settingsWrap: $("settings-wrap"),
   fightScreen: $("fight-screen"),
-  miniReflex: $("mini-reflex"),
-  miniForge: $("mini-forge"),
   btnGameMenu: $("btn-game-menu"),
   btnExitPortal: $("btn-exit-portal"),
   moveModal: $("movelist-modal"),
@@ -78,6 +68,25 @@ const ui = {
   headerNet: $("header-net-badge"),
   arenaCanvas: $("arena"),
   previewCanvas: $("preview-canvas"),
+  promptP1: $("prompt-p1"),
+  promptP2: $("prompt-p2"),
+  promptP1Sub: $("prompt-p1-sub"),
+  promptP2Sub: $("prompt-p2-sub"),
+  selectRevealGates: $("select-reveal-gates"),
+  rosterView: $("roster-view"),
+  cosmeticsView: $("cosmetics-view"),
+  rosterLockCurtain: $("roster-lock-curtain"),
+  btnSlotConfirm: $("btn-slot-confirm"),
+  slotConfirmHint: $("slot-confirm-hint"),
+  p1ConfirmPill: $("p1-confirm-pill"),
+  guestConfirmPill: $("guest-confirm-pill"),
+  localSlotToggle: $("local-slot-toggle"),
+  cosmeticSlotToggle: $("cosmetic-slot-toggle"),
+  pickSlotP1: $("pick-slot-p1"),
+  pickSlotP2: $("pick-slot-p2"),
+  cosSlotP1: $("cos-slot-p1"),
+  cosSlotP2: $("cos-slot-p2"),
+  btnChangeGod: $("btn-change-god"),
   hudOverlay: $("hud-overlay"),
   storyIntroBox: $("story-intro-box"),
   introSpeaker: $("intro-speaker"),
@@ -96,6 +105,9 @@ const ui = {
   clashSpInfo: $("clash-sp-info"),
   clashTimerFill: $("clash-timer-fill"),
   btnClashFire: $("btn-clash-fire"),
+  btnPmRematch: $("btn-pm-rematch"),
+  btnPmChars: $("btn-pm-chars"),
+  btnPmMenu: $("btn-pm-menu"),
   postmatchOverlay: $("postmatch-overlay"),
   pmBadge: $("pm-kicker"),
   pmTitle: $("pm-title"),
@@ -159,30 +171,33 @@ const ui = {
   netErrorMsg: $("net-error-msg"),
   roomCodeDisplay: $("room-code-display"),
   btnNetCopy: $("btn-net-copy"),
-  btnNetDisconnect: $("btn-net-disconnect"),
-  guestConfirmPill: $("guest-confirm-pill"),
-  guestConfirmBox: $("guest-confirm-box"),
-  guestConfirmHint: $("guest-confirm-hint"),
-  btnGuestConfirm: $("btn-guest-confirm"),
-  localSlotToggle: $("local-slot-toggle"),
-  pickSlotP1: $("pick-slot-p1"),
-  pickSlotP2: $("pick-slot-p2")
+  btnNetDisconnect: $("btn-net-disconnect")
 };
 
 
 
 
                                  // ---- APP STATE ----
-let activeScreen = "hub"; // "hub" | "portal" | "select" | "fight" | "reflex" | "forge"
+const STORAGE_SFX = "ziwhats_sfx_on_v1";
+const STORAGE_MUSIC_ON = "ziwhats_music_on_v1";
+const STORAGE_MUSIC_VOL = "ziwhats_music_vol_v1";
+const STORAGE_GFX = "ziwhats_gfx_v1";
+const STORAGE_DIFF = "ziwhats_diff_v1";
+const readPref = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } };
+const writePref = (k, v) => { try { localStorage.setItem(k, String(v)); } catch {} };
+
+let activeScreen = "portal"; // "portal" | "select" | "fight"
 let playerName = "";
 try { playerName = (localStorage.getItem(STORAGE_PLAYER_NAME_KEY) || "").trim().slice(0, 16); } catch { playerName = ""; }
 let remotePlayerName = "Rival";
 let remoteJoinedAnnounced = false;
 let crtTransitioning = false;
 let netToastTimer = null;
-const bridge = window.ziwhatsAudioBridge || { musicEl: null, musicOn: true, volume: 0.25, inPalitos: false };
-let musicOn = true;
-let musicVol = 0.25;
+const bridge = window.ziwhatsAudioBridge || { musicEl: null, musicOn: true, volume: 0.25, inPalitos: true };
+let sfxEnabled = readPref(STORAGE_SFX, "1") !== "0";
+let musicOn = readPref(STORAGE_MUSIC_ON, "1") !== "0";
+let musicVol = Math.max(0, Math.min(1, Number(readPref(STORAGE_MUSIC_VOL, "0.25"))));
+let startUnlocked = false;
 let startPointer = { x: 560, y: 270, active: false };
 const startParticles = Array.from({ length: 78 }, (_, i) => ({
   x: Math.random() * 1120,
@@ -194,25 +209,38 @@ const startParticles = Array.from({ length: 78 }, (_, i) => ({
   alpha: 0.25 + Math.random() * 0.65,
   kind: i % 5 === 0 ? "ember" : i % 3 === 0 ? "gold" : "mist"
 }));
-let startUnlocked = false;
-let startMenuView = "main"; // "main" | "minigames"
+
 let menuPage = 1;
-let p1Id = "ignis";
-let p2Id = "titan-king";
+let p1Id = null;
+let p2Id = null;
+let p1Confirmed = false;
+let p2Confirmed = false;
+let selectRevealed = false;
 let localPickSlot = "p1";
 let stageId = STAGES[0].id;
 let hostStageVote = STAGES[0].id;
 let guestStageVote = STAGES[0].id;
 let gameMode = "free"; // "free" | "story" | "online"
-let difficulty = "normal";
-let gfxQuality = "medium";
+let difficulty = readPref(STORAGE_DIFF, "normal");
+let gfxQuality = readPref(STORAGE_GFX, "medium");
 let punchLimit = DEFAULT_PUNCH_LIMIT;
 let kickLimit = DEFAULT_KICK_LIMIT;
 let guardLimit = DEFAULT_GUARD_LIMIT;
-let myCosmetics = { tint: "default", aura: "classic", cape: "long", badge: "CAMPEÓN" };
+let myCosmetics = { tint: "default", aura: "classic", cape: "long", badge: playerName ? playerName.toUpperCase().slice(0, 12) : "CAMPEÓN" };
+let p2LocalCosmetics = { tint: "default", aura: "classic", cape: "long", badge: "P2" };
 let remoteCosmetics = { tint: "default", aura: "classic", cape: "long", badge: "RIVAL" };
 let storyQueue = [];
 let storyStage = 0;
+
+// Preview walk-in, continuous breathing & periodic warmup animations
+const previewAnim = {
+  p1: { id: null, walkP: 0, warmT: 2.2 + Math.random() * 1.4, warmType: 0, warmDur: 0 },
+  p2: { id: null, walkP: 0, warmT: 2.6 + Math.random() * 1.4, warmType: 1, warmDur: 0 }
+};
+
+setSoundEnabled(sfxEnabled);
+setMusicEnabled(musicOn);
+setPortalMusicVolume(musicVol);
 
 
 
@@ -243,6 +271,8 @@ const net = new OnlineManager({
       ui.headerNet.classList.add("connected");
       ui.headerNet.textContent = "P2P OK";
       localIsHost = net.role === "host";
+      p1Confirmed = false;
+      p2Confirmed = false;
       guestConfirmed = false;
       remoteJoinedAnnounced = false;
       net.send({ type: "player_join", role: localIsHost ? "host" : "guest", playerName: playerName || (localIsHost ? "Host" : "Invitado") });
@@ -282,6 +312,7 @@ function sendLobbySync() {
     stageVote: localIsHost ? hostStageVote : guestStageVote
   };
   if (localIsHost) {
+    payload.p1Confirmed = p1Confirmed;
     payload.punchLimit = punchLimit;
     payload.kickLimit = kickLimit;
     payload.guardLimit = guardLimit;
@@ -322,7 +353,8 @@ function handleNetworkMessage(msg) {
       }
     }
     if (msg.role === "host") {
-      p1Id = msg.fighterId || p1Id;
+      p1Id = msg.fighterId || null;
+      if (typeof msg.p1Confirmed === "boolean") p1Confirmed = msg.p1Confirmed;
       remoteCosmetics = { ...remoteCosmetics, ...(msg.cosmetics || {}) };
       if (msg.stageVote) hostStageVote = msg.stageVote;
       if (msg.punchLimit) punchLimit = msg.punchLimit;
@@ -330,7 +362,8 @@ function handleNetworkMessage(msg) {
       if (msg.guardLimit) guardLimit = msg.guardLimit;
       syncLimitInputsOnly();
     } else {
-       p2Id = msg.fighterId || p2Id;
+      p2Id = msg.fighterId || null;
+      p2Confirmed = !!msg.guestConfirmed;
       remoteCosmetics = { ...remoteCosmetics, ...(msg.cosmetics || {}) };
       if (msg.stageVote) guestStageVote = msg.stageVote;
       if (typeof msg.guestConfirmed === "boolean") guestConfirmed = msg.guestConfirmed;
@@ -396,7 +429,12 @@ function handleNetworkMessage(msg) {
       activeClash.triggered = true;
       if (activeUlt) {
         activeUlt.spentSp = pendingRemoteClashSp;
+        activeUlt.clashActive = true;
+        activeUlt.clashT = 0;
+        activeUlt.clashProgress = Math.max(0.28, Math.min(0.84, 0.72 - (pendingRemoteClashSp / MAX_SP) * 0.28));
         activeUlt.dmgMult = 1 - (pendingRemoteClashSp / MAX_SP) * CLASH_MAX_REDUCTION;
+        activeUlt.defender.targetPose = POSES.beamFire;
+        activeUlt.attacker.targetPose = POSES.beamFire;
       }
       updateClashUI()
        }
@@ -420,56 +458,137 @@ function syncLimitInputsOnly() {
   $("kick-limit-val").textContent = String(kickLimit);
   $("guard-limit-val").textContent = String(guardLimit);
 }
+function activeSlotKey() {
+  if (isOnlineActive()) return localIsHost ? "p1" : "p2";
+  if (gameMode === "story") return "p1";
+  return localPickSlot;
+}
+function isSlotConfirmed(slot) {
+  if (isOnlineActive()) return slot === "p1" ? p1Confirmed : guestConfirmed;
+  return slot === "p1" ? p1Confirmed : p2Confirmed;
+}
+function getSlotCosmetics(slot) {
+  if (isOnlineActive()) return myCosmetics;
+  return slot === "p1" ? myCosmetics : p2LocalCosmetics;
+}
+function canProceedToArena() {
+  if (gameMode === "story") return !!p1Id && p1Confirmed;
+  if (isOnlineActive()) return localIsHost && !!p1Id && !!p2Id && p1Confirmed && guestConfirmed;
+  return !!p1Id && !!p2Id && p1Confirmed && p2Confirmed;
+}
+function updateSelectSwapUI() {
+  const slot = activeSlotKey();
+  const chosenId = slot === "p1" ? p1Id : p2Id;
+  const confirmed = isSlotConfirmed(slot);
+
+  if (ui.rosterView) ui.rosterView.classList.toggle("hidden", confirmed);
+  if (ui.cosmeticsView) ui.cosmeticsView.classList.toggle("hidden", !confirmed);
+
+  const showDualToggle = gameMode === "free" && !isOnlineActive();
+  if (ui.localSlotToggle) ui.localSlotToggle.classList.toggle("hidden", !showDualToggle);
+  if (ui.cosmeticSlotToggle) ui.cosmeticSlotToggle.classList.toggle("hidden", !showDualToggle);
+  if (ui.pickSlotP1) ui.pickSlotP1.classList.toggle("active", localPickSlot === "p1");
+  if (ui.pickSlotP2) ui.pickSlotP2.classList.toggle("active", localPickSlot === "p2");
+  if (ui.cosSlotP1) ui.cosSlotP1.classList.toggle("active", localPickSlot === "p1");
+  if (ui.cosSlotP2) ui.cosSlotP2.classList.toggle("active", localPickSlot === "p2");
+
+  if (ui.btnSlotConfirm) {
+    ui.btnSlotConfirm.disabled = !selectRevealed || !chosenId;
+    ui.btnSlotConfirm.textContent = chosenId
+      ? `Confirmar ${(FIGHTERS.find((f) => f.id === chosenId) || {}).shortName || slot.toUpperCase()}`
+      : "Confirmar Dios";
+    ui.btnSlotConfirm.classList.toggle("confirmed", confirmed);
+  }
+  if (ui.slotConfirmHint) {
+    ui.slotConfirmHint.textContent = !selectRevealed
+      ? "Pulsa cualquier tecla para abrir la selección."
+      : !chosenId
+        ? `Elige un dios para ${slot.toUpperCase()} y luego pulsa Confirmar.`
+        : `Preseleccionado. Pulsa Confirmar para abrir la personalización de ${slot.toUpperCase()}.`;
+  }
+
+  // Status pills for BOTH players
+  if (ui.p1ConfirmPill) {
+    const label1 = isOnlineActive() ? (localIsHost ? (playerName || "P1") : remotePlayerName) : "P1";
+    ui.p1ConfirmPill.textContent = `${label1}: ${p1Confirmed ? "✓ Confirmado" : "Sin confirmar"}`;
+    ui.p1ConfirmPill.className = `guest-confirm-pill ${p1Confirmed ? "confirmed" : "pending"}`;
+  }
+  if (ui.guestConfirmPill) {
+    if (gameMode === "story") {
+      ui.guestConfirmPill.classList.add("hidden");
+    } else {
+      ui.guestConfirmPill.classList.remove("hidden");
+      const label2 = isOnlineActive() ? (localIsHost ? remotePlayerName : (playerName || "P2")) : "P2";
+      const c2 = isOnlineActive() ? guestConfirmed : p2Confirmed;
+      ui.guestConfirmPill.textContent = `${label2}: ${c2 ? "✓ Confirmado" : "Sin confirmar"}`;
+      ui.guestConfirmPill.className = `guest-confirm-pill ${c2 ? "confirmed" : "pending"}`;
+    }
+  }
+
+  // Blinking P1 / P2 overlay visibility inside preview box
+  if (ui.promptP1) ui.promptP1.classList.toggle("hidden-slot", !!p1Id);
+  if (ui.promptP2) ui.promptP2.classList.toggle("hidden-slot", gameMode === "story" || !!p2Id);
+  if (ui.promptP1Sub) ui.promptP1Sub.textContent = selectRevealed ? "Elige tu dios" : "Pulsa cualquier tecla";
+  if (ui.promptP2Sub) ui.promptP2Sub.textContent = selectRevealed ? (isOnlineActive() ? "Esperando rival" : "Elige rival") : "Esperando";
+
+  if (ui.rosterLockCurtain) {
+    ui.rosterLockCurtain.classList.toggle("hidden", selectRevealed && !ui.rosterLockCurtain.classList.contains("opening"));
+  }
+  const cosOwner = $("cosmetic-owner-label");
+  if (cosOwner) cosOwner.textContent = isOnlineActive() ? (localIsHost ? (playerName || "P1") : (playerName || "P2")) : slot.toUpperCase();
+  const badgeInput = $("input-player-badge");
+  if (badgeInput && document.activeElement !== badgeInput) {
+    badgeInput.value = getSlotCosmetics(slot).badge || "";
+  }
+}
+
 function updateOnlineUI() {
   const isOn = gameMode === "online";
-  // Lobby is displayed directly on page 1 (multiplayer)
-  if (ui.flowStepper) ui.flowStepper.classList.toggle("compact-2", gameMode !== "online");
   $("p1-mode-pill").textContent = gameMode === "story"
     ? "Modo: Historia"
     : gameMode === "online"
-      ? (net.connected ? (localIsHost ? "Online · Host (P1)" : "Online · Invitado (P2)") : "Online · Sin enlazar")
+      ? (net.connected ? (localIsHost ? "Online · Host" : "Online · Invitado") : "Online · Sin enlazar")
       : "Modo: Duelo Libre";
-  // Local P1/P2 pick toggle only visible in free local mode!
-  ui.localSlotToggle.classList.toggle("hidden", gameMode !== "free");
-  // Guest confirm box (right beside customization!) only shown for Guest when connected
-  const showConfirmBox = isOn && net.connected && !localIsHost;
-  ui.guestConfirmBox.classList.toggle("hidden", !showConfirmBox);
-  if (showConfirmBox) {
-    ui.btnGuestConfirm.textContent = guestConfirmed ? "✓ Confirmado (Cambiar)" : "Confirmar Dios";
-    ui.btnGuestConfirm.classList.toggle("confirmed", guestConfirmed);
-    ui.guestConfirmHint.textContent = guestConfirmed
-      ? "Listo. Esperando que el Host pase a Arena..."
-      : "1 clic preselecciona tu dios. Pulsa Confirmar para habilitar al Host.";
+
+  updateSelectSwapUI();
+
+  const canNext = canProceedToArena();
+  const btnTo3 = $("btn-to-page-3");
+  if (btnTo3) {
+    btnTo3.disabled = !canNext;
+    if (isOn && net.connected && !localIsHost) btnTo3.textContent = "Host elige arena...";
+    else if (!canNext) btnTo3.textContent = gameMode === "story" ? "Confirma P1..." : "Ambos confirman...";
+    else btnTo3.textContent = "Siguiente: Arena →";
   }
-   // Confirm status pill on roster header
-  ui.guestConfirmPill.classList.toggle("hidden", !isOn || !net.connected);
-  if (isOn && net.connected) {
-    ui.guestConfirmPill.textContent = guestConfirmed ? "Invitado: ✓ Confirmado" : "Invitado: Sin confirmar";
-    ui.guestConfirmPill.className = `guest-confirm-pill ${guestConfirmed ? "confirmed" : "pending"}`;
-  }
-  // Host CANNOT proceed to Stage Select (Page 3) until Guest confirms!
-  const blockedForHost = isOn && net.connected && localIsHost && !guestConfirmed;
-  const blockedForGuest = isOn && net.connected && !localIsHost;
-  $("btn-to-page-3").disabled = blockedForHost || blockedForGuest;
-  $("step-tab-3").disabled = blockedForHost || blockedForGuest;
-  $("btn-to-page-3").textContent = blockedForHost
-    ? "Esperando confirmación..."
-    : blockedForGuest
-      ? "Host elige avanzar..."
-      : "Siguiente: Arena →";
-  $("page2-summary").textContent = blockedForHost
-    ? "El invitado debe hacer clic en su dios y pulsar CONFIRMAR antes de pasar a mapas."
-     : blockedForGuest
-      ? (guestConfirmed ? "Dios confirmado. Esperando que el Host avance a votación de mapa." : "Haz clic para preseleccionar un dios y luego pulsa CONFIRMAR.")
-      : "Elige tu dios y personaliza tu estilo.";
+
+  $("page2-summary").textContent = canNext
+    ? "Listos. Puedes personalizar tu estilo o pasar a elegir arena."
+    : (gameMode === "story"
+      ? "Preselecciona y confirma tu dios para avanzar."
+      : "Ambos jugadores deben preseleccionar y confirmar su dios.");
+
   $("btn-start-fight").textContent = (isOn && net.connected && !localIsHost)
     ? "Esperando al Host..."
     : "¡Pelear!";
   $("btn-start-fight").disabled = isOn && (!net.connected || !localIsHost);
   $("btn-rematch").disabled = isOn && !localIsHost;
   $("difficulty-select").disabled = isOn;
-  $("cosmetic-owner-label").textContent = isOn ? (localIsHost ? "Tu estilo (P1)" : "Tu estilo (P2)") : "Tu estilo (P1)";
-    const voteStatus = $("stage-vote-status");
+
+  // Story mode locks punch & kick limits to defaults!
+  const lockHits = gameMode === "story" || (isOn && !localIsHost);
+  const lockGuard = isOn && !localIsHost;
+  $("punch-limit-slider").disabled = lockHits;
+  $("kick-limit-slider").disabled = lockHits;
+  $("guard-limit-slider").disabled = lockGuard;
+  document.querySelectorAll("[data-budget]").forEach((btn) => { btn.disabled = lockHits; });
+  const noteEl = $("story-limits-note");
+  if (noteEl) {
+    noteEl.textContent = gameMode === "story"
+      ? "En Modo Historia la cantidad de puños y patadas es fija (20 / 20). Solo puedes ajustar los bloqueos."
+      : "La distancia entre luchadores se ajusta automáticamente tras cada intercambio. Los bloqueos tienen límite de 4 a 8 usos por combate.";
+  }
+
+  const voteStatus = $("stage-vote-status");
   if (isOn && net.connected) {
     const hName = (STAGES.find((s) => s.id === hostStageVote) || STAGES[0]).name;
     const gName = (STAGES.find((s) => s.id === guestStageVote) || STAGES[0]).name;
@@ -528,7 +647,6 @@ function syncPlayerProfileUI() {
   const display = playerName || "Jugador";
   if (ui.headerPlayerName) ui.headerPlayerName.textContent = display;
   if (ui.headerPlayerBadge) ui.headerPlayerBadge.classList.toggle("hidden", !playerName);
-  if (ui.hubGreeting) ui.hubGreeting.textContent = playerName ? `Hola, ${playerName}` : "Bienvenido";
   if (playerName && (!myCosmetics.badge || myCosmetics.badge === "CAMPEÓN")) {
     myCosmetics.badge = playerName.toUpperCase().slice(0, 12);
     const badgeInput = $("input-player-badge");
@@ -583,96 +701,132 @@ function applyMusicStateForScreen(name) {
   }
 }
 
-function launchPalitosWithCrt() {
+function returnToPortalWithCrt() {
   if (crtTransitioning) return;
   crtTransitioning = true;
+  clearAllTimers();
   toggleSettingsDropdown(false);
-  const ov = ui.crtOverlay;
-  if (!ov) {
-    crtTransitioning = false;
-    startUnlocked = false;
-    startMenuView = "main";
-    syncStartScreenState();
-    showScreen("portal");
-    return;
-  }
-
-  // Phase 1: Old TV snaps off vertically + chill music stops
   sfxCrtOff();
-  stopPortalMusic();
-  ov.classList.remove("hidden", "phase-off", "phase-hold", "phase-on");
-  void ov.offsetWidth;
-  ov.classList.add("phase-off");
-
-  setTimeout(() => {
-    // Phase 2: Blackout hold + epic emblem warm-up + switch to Palitos War START screen & game music
-    ov.classList.remove("phase-off");
+  if (bridge.musicEl) { try { bridge.musicEl.pause(); } catch {} }
+  try { sessionStorage.setItem("ziwhats_crt_boot", "return"); } catch {}
+  const ov = ui.crtOverlay;
+  if (ov) {
+    ov.classList.remove("hidden", "phase-off", "phase-hold", "phase-on");
     void ov.offsetWidth;
-    ov.classList.add("phase-hold");
-    startUnlocked = false;
-    startMenuView = "main";
-    syncStartScreenState();
-    showScreen("portal");
-  }, 440);
+    ov.classList.add("phase-off");
+    setTimeout(() => { window.location.href = "index.html"; }, 430);
+  } else {
+    window.location.href = "index.html";
+  }
+}
 
-  setTimeout(() => {
-    // Phase 3: Slow CRT TV power-on unveiling the particle-filled START screen
-    sfxCrtOn();
-    ov.classList.remove("phase-hold");
-    void ov.offsetWidth;
-    ov.classList.add("phase-on");
-  }, 1480);
-
-  setTimeout(() => {
-    ov.classList.add("hidden");
-    ov.classList.remove("phase-off", "phase-hold", "phase-on");
-    crtTransitioning = false;
-  }, 2380);
+function handleIncomingCrtBoot() {
+  let flag = null;
+  try {
+    flag = sessionStorage.getItem("ziwhats_crt_boot");
+    if (flag === "1") sessionStorage.removeItem("ziwhats_crt_boot");
+  } catch {}
+  if (flag === "1" && ui.crtOverlay) {
+    crtTransitioning = true;
+    ui.crtOverlay.classList.remove("hidden", "phase-off", "phase-on");
+    ui.crtOverlay.classList.add("phase-hold");
+    setTimeout(() => {
+      sfxCrtOn();
+      ui.crtOverlay.classList.remove("phase-hold");
+      void ui.crtOverlay.offsetWidth;
+      ui.crtOverlay.classList.add("phase-on");
+    }, 680);
+    setTimeout(() => {
+      ui.crtOverlay.classList.add("hidden");
+      ui.crtOverlay.classList.remove("phase-on");
+      crtTransitioning = false;
+    }, 1580);
+  }
 }
 
 function showScreen(name) {
   activeScreen = name;
   if (name !== "fight") stopAmbience();
-  [ui.hubScreen, ui.portalScreen, ui.fighterSelectScreen, ui.fightScreen, ui.miniReflex, ui.miniForge].forEach((el) => {
+  [ui.portalScreen, ui.fighterSelectScreen, ui.fightScreen].forEach((el) => {
     if (el) el.classList.add("hidden");
   });
-  if (name === "hub" && ui.hubScreen) ui.hubScreen.classList.remove("hidden");
   if (name === "portal" && ui.portalScreen) ui.portalScreen.classList.remove("hidden");
   if (name === "select" && ui.fighterSelectScreen) ui.fighterSelectScreen.classList.remove("hidden");
   if (name === "fight" && ui.fightScreen) ui.fightScreen.classList.remove("hidden");
-  if (name === "reflex" && ui.miniReflex) ui.miniReflex.classList.remove("hidden");
-  if (name === "forge" && ui.miniForge) ui.miniForge.classList.remove("hidden");
   const inPW = name === "select" || name === "fight";
   ui.btnGameMenu.classList.toggle("hidden", !inPW);
-  ui.btnExitPortal.classList.toggle("hidden", name === "hub");
   ui.headerFps.classList.toggle("hidden", name !== "fight");
   if (ui.moveModal) ui.moveModal.classList.add("hidden");
   applyMusicStateForScreen(name);
 }
+function triggerSelectReveal() {
+  if (selectRevealed) return;
+  selectRevealed = true;
+  sfxCrtOn();
+  if (ui.rosterLockCurtain) {
+    ui.rosterLockCurtain.classList.add("opening");
+    setTimeout(() => ui.rosterLockCurtain.classList.add("hidden"), 480);
+  }
+  if (ui.selectRevealGates) {
+    ui.selectRevealGates.classList.remove("hidden", "opening");
+    void ui.selectRevealGates.offsetWidth;
+    ui.selectRevealGates.classList.add("opening");
+    setTimeout(() => {
+      ui.selectRevealGates.classList.add("hidden");
+      ui.selectRevealGates.classList.remove("opening");
+    }, 820);
+  }
+  updateOnlineUI();
+}
+
+function resetCharacterSelectState() {
+  p1Id = null;
+  p2Id = null;
+  p1Confirmed = false;
+  p2Confirmed = false;
+  guestConfirmed = false;
+  selectRevealed = false;
+  localPickSlot = isOnlineActive() && !localIsHost ? "p2" : "p1";
+  previewAnim.p1 = { id: null, walkP: 0, warmT: 2.2, warmType: 0, warmDur: 0 };
+  previewAnim.p2 = { id: null, walkP: 0, warmT: 2.6, warmType: 1, warmDur: 0 };
+  if (ui.rosterLockCurtain) ui.rosterLockCurtain.classList.remove("hidden", "opening");
+  if (ui.selectRevealGates) ui.selectRevealGates.classList.add("hidden", "opening");
+}
+
 function goToMenuPage(pageNum, broadcast = false) {
   if (broadcast && isOnlineActive() && localIsHost) {
-    if (pageNum === 3 && !guestConfirmed) return;
+    if (pageNum === 3 && (!p1Confirmed || !guestConfirmed)) return;
     net.send({ type: "goto_page", page: pageNum });
   }
+  const prevPage = menuPage;
   menuPage = Math.max(1, Math.min(3, pageNum));
   for (let i = 1; i <= 3; i++) {
-    $(`flow-page-${i}`).classList.toggle("hidden", i !== menuPage);
-    const tab = $(`step-tab-${i}`);
-    tab.classList.toggle("active", i === menuPage);
-    tab.setAttribute("aria-selected", String(i === menuPage));
+    const pg = $(`flow-page-${i}`);
+    if (pg) pg.classList.toggle("hidden", i !== menuPage);
+  }
+  if (menuPage === 2 && prevPage !== 2 && (!isOnlineActive() || !p1Id)) {
+    resetCharacterSelectState();
+  }
+  if (menuPage === 3 && gameMode === "story") {
+    punchLimit = DEFAULT_PUNCH_LIMIT;
+    kickLimit = DEFAULT_KICK_LIMIT;
+    syncLimitInputsOnly();
   }
   if (menuPage === 2 || menuPage === 3) renderRosterSelectors();
   updateOnlineUI();
 }
 // ---- ROSTER & PLANO AMERICANO PORTRAITS ----
 function getEffectiveFighters() {
-  const f1Base = FIGHTERS.find((x) => x.id === p1Id) || FIGHTERS[0];
+  const f1Base = p1Id ? FIGHTERS.find((x) => x.id === p1Id) : null;
   const f2Base = gameMode === "story"
-    ? (FIGHTERS.find((x) => x.id === "ignis") || FIGHTERS[0])
-    : (FIGHTERS.find((x) => x.id === p2Id) || FIGHTERS[5]);
+    ? FIGHTERS.find((x) => x.id === "ignis")
+    : (p2Id ? FIGHTERS.find((x) => x.id === p2Id) : null);
   const c1 = isOnlineActive() ? (localIsHost ? myCosmetics : remoteCosmetics) : myCosmetics;
-  const c2 = isOnlineActive() ? (localIsHost ? remoteCosmetics : myCosmetics) : { tint: "default", aura: "classic", cape: "long", badge: gameMode === "story" ? "JEFE" : "IA" };
-  return [applyCosmeticsToFighter(f1Base, c1), applyCosmeticsToFighter(f2Base, c2)];
+  const c2 = isOnlineActive() ? (localIsHost ? remoteCosmetics : myCosmetics) : (gameMode === "story" ? { tint: "default", aura: "classic", cape: "long", badge: "JEFE" } : p2LocalCosmetics);
+  return [
+    f1Base ? applyCosmeticsToFighter(f1Base, c1) : null,
+    f2Base ? applyCosmeticsToFighter(f2Base, c2) : null
+  ];
 }
 function paintStageThumb(canvasEl, st) {
   const c = canvasEl.getContext("2d");
@@ -682,31 +836,33 @@ function paintStageThumb(canvasEl, st) {
   c.restore();
 }
 function renderCosmeticsUI() {
+  const slot = activeSlotKey();
+  const target = getSlotCosmetics(slot);
   const swatchBox = $("tint-swatches");
   swatchBox.innerHTML = "";
   ARMOR_TINTS.forEach((t) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "swatch-btn" + (myCosmetics.tint === t.id ? " active" : "");
+    b.className = "swatch-btn" + (target.tint === t.id ? " active" : "");
     b.style.background = t.swatch;
     b.title = t.label;
     b.onclick = () => {
       sfxUiClick();
-      myCosmetics.tint = t.id;
+      target.tint = t.id;
       renderCosmeticsUI();
       renderRosterSelectors();
       sendLobbySync();
     };
     swatchBox.appendChild(b);
   });
-   const auraBox = $("aura-options");
+  const auraBox = $("aura-options");
   auraBox.innerHTML = "";
   AURA_STYLES.forEach((a) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "chip-btn" + (myCosmetics.aura === a.id ? " active" : "");
+    b.className = "chip-btn" + (target.aura === a.id ? " active" : "");
     b.textContent = a.label;
-    b.onclick = () => { sfxUiClick(); myCosmetics.aura = a.id; renderCosmeticsUI(); sendLobbySync(); };
+    b.onclick = () => { sfxUiClick(); target.aura = a.id; renderCosmeticsUI(); sendLobbySync(); };
     auraBox.appendChild(b);
   });
   const capeBox = $("cape-options");
@@ -714,9 +870,9 @@ function renderCosmeticsUI() {
   CAPE_STYLES.forEach((cp) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "chip-btn" + (myCosmetics.cape === cp.id ? " active" : "");
+    b.className = "chip-btn" + (target.cape === cp.id ? " active" : "");
     b.textContent = cp.label;
-    b.onclick = () => { sfxUiClick(); myCosmetics.cape = cp.id; renderCosmeticsUI(); sendLobbySync(); };
+    b.onclick = () => { sfxUiClick(); target.cape = cp.id; renderCosmeticsUI(); sendLobbySync(); };
     capeBox.appendChild(b);
   });
 }
@@ -758,21 +914,32 @@ function renderRosterSelectors() {
     hp.textContent = `${f.maxHp} HP`;
     b.append(badges, cv, nm, hp);
     b.onclick = () => {
+      if (!selectRevealed) { triggerSelectReveal(); return; }
       sfxUiClick();
       if (isOn) {
         if (localIsHost) {
           p1Id = f.id;
-            } else {
+          p1Confirmed = false;
+          previewAnim.p1 = { id: f.id, walkP: 0, warmT: 2.4, warmType: 0, warmDur: 0 };
+        } else {
           p2Id = f.id;
-          // Changing god requires guest to re-confirm!
+          p2Confirmed = false;
           guestConfirmed = false;
+          previewAnim.p2 = { id: f.id, walkP: 0, warmT: 2.6, warmType: 1, warmDur: 0 };
         }
         sendLobbySync();
       } else if (gameMode === "story") {
         p1Id = f.id;
+        p1Confirmed = false;
+        previewAnim.p1 = { id: f.id, walkP: 0, warmT: 2.4, warmType: 0, warmDur: 0 };
+      } else if (localPickSlot === "p1") {
+        p1Id = f.id;
+        p1Confirmed = false;
+        previewAnim.p1 = { id: f.id, walkP: 0, warmT: 2.4, warmType: 0, warmDur: 0 };
       } else {
-        if (localPickSlot === "p1") p1Id = f.id;
-        else p2Id = f.id;
+        p2Id = f.id;
+        p2Confirmed = false;
+        previewAnim.p2 = { id: f.id, walkP: 0, warmT: 2.6, warmType: 1, warmDur: 0 };
       }
       renderRosterSelectors();
       updateOnlineUI();
@@ -829,15 +996,17 @@ function renderRosterSelectors() {
   document.querySelectorAll("[data-budget]").forEach((btn) => { btn.disabled = !canAdjustSliders; });
   const [f1, f2] = getEffectiveFighters();
   const st = STAGES.find((x) => x.id === (isOn ? hostStageVote : stageId)) || STAGES[0];
-  $("prev-p1-name").textContent = f1.name;
-  $("prev-p1-ult").textContent = `Ulti: ${f1.ultName} · HP ${f1.maxHp}`;
-  $("prev-p1-badge").textContent = f1.playerBadge || "P1";
-  $("prev-p2-name").textContent = gameMode === "story" ? "Escalera Historia (Jefe: Ignis)" : f2.name;
+  $("prev-p1-name").textContent = f1 ? f1.name : "Sin elegir";
+  $("prev-p1-ult").textContent = f1 ? `Ulti: ${f1.ultName} · HP ${f1.maxHp}` : (selectRevealed ? "Preselecciona un dios" : "Pulsa una tecla");
+  $("prev-p1-badge").textContent = f1 ? (f1.playerBadge || "P1") : "P1";
+  $("prev-p2-name").textContent = gameMode === "story" ? "Escalera Historia (Jefe: Ignis)" : (f2 ? f2.name : "Sin elegir");
   $("prev-p2-ult").textContent = gameMode === "story"
     ? `${FIGHTERS.length - 1} combates · Jefe final más fuerte`
-    : `Ulti: ${f2.ultName} · HP ${f2.maxHp}`;
-  $("prev-p2-badge").textContent = f2.playerBadge || (gameMode === "story" ? "JEFE" : "P2");
-  $("vs-summary").innerHTML = `<strong style="color:#fff6df">${f1.shortName}</strong> <span style="color:var(--gold)">VS</span> <strong style="color:#fca5a5">${gameMode === "story" ? "Escalera" : f2.shortName}</strong> · Arena: <em>${isOn ? "Votación aleatoria" : st.name}</em> · <strong>${punchLimit}P / ${kickLimit}K / ${guardLimit}🛡</strong>`;
+    : (f2 ? `Ulti: ${f2.ultName} · HP ${f2.maxHp}` : "—");
+  $("prev-p2-badge").textContent = gameMode === "story" ? "JEFE" : (f2 ? (f2.playerBadge || "P2") : "P2");
+  const n1 = f1 ? f1.shortName : "P1";
+  const n2 = gameMode === "story" ? "Escalera" : (f2 ? f2.shortName : "P2");
+  $("vs-summary").innerHTML = `<strong style="color:#fff6df">${n1}</strong> <span style="color:var(--gold)">VS</span> <strong style="color:#fca5a5">${n2}</strong> · Arena: <em>${isOn ? "Votación aleatoria" : st.name}</em> · <strong>${punchLimit}P / ${kickLimit}K / ${guardLimit}🛡</strong>`;
   updateOnlineUI();
   }
 
@@ -1122,7 +1291,7 @@ function initMatch(resetStory = true, presetDialogue = null, stageNote = "") {
     ui.storyIndicator.classList.add("hidden");
   }
   const c1 = isOnlineActive() ? (localIsHost ? myCosmetics : remoteCosmetics) : myCosmetics;
-  const c2 = isOnlineActive() ? (localIsHost ? remoteCosmetics : myCosmetics) : { tint: "default", aura: "classic", cape: "long", badge: gameMode === "story" ? "JEFE" : "IA" };
+  const c2 = isOnlineActive() ? (localIsHost ? remoteCosmetics : myCosmetics) : (gameMode === "story" ? { tint: "default", aura: "classic", cape: "long", badge: "JEFE" } : p2LocalCosmetics);
   const st = STAGES.find((s) => s.id === stageId) || STAGES[0];
   ui.stageLabel.textContent = `Arena: ${st.name}${stageNote ? ` (${stageNote})` : ""}`;
   ui.budgetLabel.textContent = `👊${punchLimit} · 🦵${kickLimit} · 🛡${guardLimit} · ⏱${TURN_TIME_LIMIT}s`;
@@ -1153,7 +1322,7 @@ function startNextRound() {
   const f1T = FIGHTERS.find((f) => f.id === state.p1.id);
   const f2T = FIGHTERS.find((f) => f.id === state.p2.id);
   const c1 = isOnlineActive() ? (localIsHost ? myCosmetics : remoteCosmetics) : myCosmetics;
-  const c2 = isOnlineActive() ? (localIsHost ? remoteCosmetics : myCosmetics) : { tint: "default", aura: "classic", cape: "long", badge: gameMode === "story" ? "JEFE" : "IA" };
+  const c2 = isOnlineActive() ? (localIsHost ? remoteCosmetics : myCosmetics) : (gameMode === "story" ? { tint: "default", aura: "classic", cape: "long", badge: "JEFE" } : p2LocalCosmetics);
   state.p1 = createFighterState(f1T, 1, false, {
     cosmetics: c1, armor: state.p1Armor, punches: state.p1.punchesLeft, kicks: state.p1.kicksLeft,
     guards: state.p1.guardsLeft
@@ -1407,6 +1576,8 @@ function execPostmatchChoice(choice, presetLines = null) {
     initMatch(true, presetLines);
   } else if (choice === "chars") {
     clearAllTimers();
+    p1Confirmed = false;
+    p2Confirmed = false;
     guestConfirmed = false;
     showScreen("select");
     goToMenuPage(2, false);
@@ -1418,7 +1589,7 @@ function execPostmatchChoice(choice, presetLines = null) {
       showScreen("select");
       goToMenuPage(1, false);
     } else {
-      openStartMenu("main");
+      openStartMenu();
     }
   }
 }
@@ -1499,8 +1670,8 @@ function startBeamClashWindow(attacker, defender) {
   };
   if (isLocalDefending && defender.sp > 0) {
     ui.clashOverlay.classList.remove("hidden");
-    ui.clashTitle.textContent = `¡ESCUDO EN TIEMPO REAL!`;
-    ui.clashSub.textContent = `Gasta tu SP en ${ULT_CLASH_WINDOW.toFixed(0)}s para mitigar el impacto`;
+    ui.clashTitle.textContent = `¡CONTRAATAQUE ELEMENTAL!`;
+    ui.clashSub.textContent = `Gasta tu SP en ${ULT_CLASH_WINDOW.toFixed(0)}s para chocar poderes (hasta -60% daño)`;
     updateClashUI();
   } else {
     ui.clashOverlay.classList.add("hidden");
@@ -1516,11 +1687,16 @@ function triggerLocalClashFire() {
   activeClash.triggered = true;
   if (activeUlt) {
     activeUlt.spentSp = spent;
+    activeUlt.clashActive = true;
+    activeUlt.clashT = 0;
+    activeUlt.clashProgress = Math.max(0.28, Math.min(0.84, 0.72 - (spent / MAX_SP) * 0.28));
     activeUlt.dmgMult = 1 - (spent / MAX_SP) * CLASH_MAX_REDUCTION;
+    def.targetPose = POSES.beamFire;
+    activeUlt.attacker.targetPose = POSES.beamFire;
   }
   sfxQteDodge();
-  spawnSparks(def.x, def.y - 84, def.beamColor || def.ultColor, 20, 9.5, true);
-  addFloatingText(def.x, def.y - 165, `¡ESCUDO -${Math.round((spent / MAX_SP) * CLASH_MAX_REDUCTION * 100)}%!`, "#5eead4", true);
+  spawnSparks((activeUlt ? (activeUlt.attacker.x + def.x) * 0.5 : def.x), def.y - 84, def.beamColor || def.ultColor, 24, 10.5, true);
+  addFloatingText(def.x, def.y - 165, `¡CHOQUE -${Math.round((spent / MAX_SP) * CLASH_MAX_REDUCTION * 100)}%!`, "#5eead4", true);
   if (isOnlineActive()) net.send({ type: "clash_response", spentSp: spent });
   updateClashUI();
   schedule(() => {
@@ -1658,15 +1834,16 @@ function executeTurnMove(attacker, defender, type, opts = {}) {
     if (type === "charge") {
     attacker.provoked = true;
     attacker.sp = Math.min(MAX_SP, attacker.sp + 14);
-    const healAmt = Math.max(8, Math.round(attacker.maxHp * PROVOKE_HEAL_PCT));
-    const realHeal = Math.min(healAmt, attacker.maxHp - attacker.hp);
+    attacker.punchesLeft += PROVOKE_PUNCH_GAIN;
+    attacker.kicksLeft += PROVOKE_KICK_GAIN;
+    const realHeal = Math.min(PROVOKE_HEAL_FLAT, attacker.maxHp - attacker.hp);
     attacker.hp = Math.min(attacker.maxHp, attacker.hp + realHeal);
     if (attacker.hp / attacker.maxHp >= RAGE_THRESHOLD) attacker.inRage = false;
     attacker.targetPose = POSES.taunt;
     sfxProvoke();
     spawnSparks(attacker.x, attacker.y - 72, "#4ade80", 14, 6, true);
-    addFloatingText(attacker.x, attacker.y - 155, `+14 SP · +${realHeal} HP`, "#86efac", true);
-    ui.combatLog.textContent = `${attacker.shortName} provoca (+14 SP y recupera +${realHeal} HP).`;
+    addFloatingText(attacker.x, attacker.y - 155, `+14 SP · +${realHeal} HP · +2P/+2K`, "#86efac", true);
+    ui.combatLog.textContent = `${attacker.shortName} provoca (+14 SP, +${realHeal} HP, +${PROVOKE_PUNCH_GAIN} puños y +${PROVOKE_KICK_GAIN} patadas).`;
     syncUI();
     schedule(() => { attacker.targetPose = attacker.idlePose; afterMove(); }, 650);
     return;
@@ -1759,10 +1936,15 @@ function updateUltDefenseTimer(u, dt) {
       def.sp = 0;
       activeClash.triggered = true;
       u.spentSp = activeClash.spentSp;
+      u.clashActive = true;
+      u.clashT = 0;
+      u.clashProgress = Math.max(0.28, Math.min(0.84, 0.72 - (u.spentSp / MAX_SP) * 0.28));
       u.dmgMult = 1 - (u.spentSp / MAX_SP) * CLASH_MAX_REDUCTION;
+      def.targetPose = POSES.beamFire;
+      u.attacker.targetPose = POSES.beamFire;
       sfxQteDodge();
-      spawnSparks(def.x, def.y - 84, def.beamColor || def.ultColor, 18, 8.5, true);
-      addFloatingText(def.x, def.y - 165, `¡ESCUDO -${Math.round((u.spentSp / MAX_SP) * CLASH_MAX_REDUCTION * 100)}%!`, "#5eead4", true);
+      spawnSparks((u.attacker.x + def.x) * 0.5, def.y - 84, def.beamColor || def.ultColor, 22, 9.5, true);
+      addFloatingText(def.x, def.y - 165, `¡CHOQUE -${Math.round((u.spentSp / MAX_SP) * CLASH_MAX_REDUCTION * 100)}%!`, "#5eead4", true);
     }
   }
   updateClashUI();
@@ -1790,6 +1972,7 @@ function finishUltWithRecovery(u, a, dt) {
     u.voidOrb.active = false;
     u.crosshair.active = false;
     u.sun.active = false;
+    u.clashActive = false;
     if (def.hp <= 0) {
       att.targetPose = att.idlePose;
       activeUlt = null;
@@ -1924,6 +2107,7 @@ function updateUltSequence(a, dt) {
     } else if (t < 5.25) {
       if (mark("solBoom")) {
         u.sun.active = false;
+    u.clashActive = false;
         hideUltDialogue();
         applyUltFinalDamage(u, {
           sfx: sfxSunExplosion,
@@ -2786,15 +2970,6 @@ function renderLoop(now) {
     updateComboBarUI();
     if (comboTimer <= 0) flushComboBuffer();
   }
-  // Live atmospheric card preview inside Friv-style hub
-  if (activeScreen === "hub" && ui.hubPalitosCanvas) {
-    const hc = setupCanvasDPR(ui.hubPalitosCanvas, 520, 240);
-    hc.save();
-    hc.scale(520 / WORLD_W, 240 / H);
-    drawStageScene(hc, "forest", tick, 560, WORLD_W, H, GROUND_Y, null, 0.12, { ambientGlow: true });
-    drawWeather(hc, "forest", tick, WORLD_W, GROUND_Y, 18);
-    hc.restore();
-  }
   // Live atmospheric backdrop + cinematic drifting particles on Start / Title screen
   if (activeScreen === "portal" && ui.startBgCanvas) {
     const sc = setupCanvasDPR(ui.startBgCanvas, 1120, 540);
@@ -2840,26 +3015,92 @@ function renderLoop(now) {
     }
     sc.restore();
   }
-  // Animated Plano Americano VS Preview on Page 2
+  // Animated Fighter Select Preview: walk-in entrance, constant breathing, periodic head/shoulder warmup!
   if (activeScreen === "select" && menuPage === 2) {
     const pc = setupCanvasDPR(ui.previewCanvas, 1120, 285);
     const [f1, f2] = getEffectiveFighters();
     pc.save();
     pc.scale(1120 / 2200, 1);
-    drawStageScene(pc, isOnlineActive() ? hostStageVote : stageId, tick, 1100, 2200, 285, 260, null, 0, { ambientGlow: false });
+    drawStageScene(pc, isOnlineActive() ? hostStageVote : stageId, tick, 1100, 2200, 285, 260, null, 0, { ambientGlow: true });
     pc.restore();
-    pc.fillStyle = "rgba(0,0,0,0.45)";
+    pc.fillStyle = "rgba(0,0,0,0.42)";
     pc.fillRect(0, 0, 1120, 285);
-    pc.save();
-    pc.beginPath(); pc.rect(0, 0, 560, 285); pc.clip();
-    drawAmericanoPortrait(pc, f1, 560, 285, tick, { side: 1, zoom: 1.05 });
-    pc.restore();
-    pc.save();
-    pc.translate(560, 0);
-    pc.beginPath(); pc.rect(0, 0, 560, 285); pc.clip();
-    drawAmericanoPortrait(pc, f2, 560, 285, tick, { side: -1, zoom: 1.05 });
-    pc.restore();
-     pc.strokeStyle = "#f6c445"; pc.lineWidth = 2;
+
+    const drawSlotFighter = (fighter, anim, slotSide, offsetX) => {
+      if (!fighter) return;
+      if (anim.id !== fighter.id) {
+        anim.id = fighter.id;
+        anim.walkP = 0;
+        anim.warmT = 2.4 + Math.random() * 1.4;
+        anim.warmDur = 0;
+      }
+      if (anim.walkP < 1) {
+        anim.walkP = Math.min(1, anim.walkP + rawDt * 1.75);
+      } else {
+        anim.warmT -= rawDt;
+        if (anim.warmT <= 0 && anim.warmDur <= 0) {
+          anim.warmDur = 0.92;
+          anim.warmType = (anim.warmType + 1) % 2; // 0: head crack, 1: shoulder roll
+          anim.warmT = 3.2 + Math.random() * 1.8;
+        }
+        if (anim.warmDur > 0) anim.warmDur = Math.max(0, anim.warmDur - rawDt);
+      }
+      const ease = 1 - Math.pow(1 - anim.walkP, 3);
+      const startX = slotSide === 1 ? -110 : 670;
+      const targetX = slotSide === 1 ? 305 : 255;
+      const fx = startX + (targetX - startX) * ease;
+      const isWalking = anim.walkP < 0.98;
+      const stride = isWalking ? Math.sin(tick * 0.28) * 18 : 0;
+      const breath = Math.sin(tick * 0.065 + (slotSide === 1 ? 0 : 1.7));
+      const basePose = clonePose(isWalking ? POSES.walk : getIdlePose(fighter.style));
+      if (isWalking) {
+        basePose.frontFoot[0] += stride;
+        basePose.backFoot[0] -= stride;
+        basePose.hipY += Math.abs(Math.sin(tick * 0.28)) * 4;
+      } else {
+        // Constant breathing motion
+        basePose.squashY = 1 + breath * 0.025;
+        basePose.squashX = 1 - breath * 0.015;
+        basePose.hipY += breath * 2.2;
+        basePose.frontHand[1] += breath * 2.8;
+        basePose.backHand[1] += breath * 2.2;
+        // Periodic head / shoulder warmup adjustment
+        if (anim.warmDur > 0) {
+          const wp = Math.sin((anim.warmDur / 0.92) * Math.PI);
+          if (anim.warmType === 0) {
+            basePose.torsoLean += wp * 0.14;
+            basePose.bodyRot += wp * 0.07 * slotSide;
+          } else {
+            basePose.frontHand[1] -= wp * 18;
+            basePose.backHand[1] -= wp * 10;
+            basePose.squashX += wp * 0.04;
+          }
+        }
+      }
+
+      pc.save();
+      pc.translate(offsetX, 0);
+      pc.beginPath(); pc.rect(0, 0, 560, 285); pc.clip();
+      const actor = {
+        ...fighter,
+        side: slotSide,
+        x: fx,
+        y: 256,
+        scaleOverride: 1.55,
+        pose: basePose,
+        flash: 0,
+        hitstun: 0,
+        turnedBack: false
+      };
+      pc.fillStyle = "rgba(0,0,0,0.42)";
+      pc.beginPath(); pc.ellipse(fx, 262, fighter.wideBody ? 58 : 42, 10, 0, 0, Math.PI * 2); pc.fill();
+      drawWarriorBody(pc, actor, fx, 256, tick, { rimColor: getStageRimColor(isOnlineActive() ? hostStageVote : stageId) });
+      pc.restore();
+    };
+
+    drawSlotFighter(f1, previewAnim.p1, 1, 0);
+    drawSlotFighter(f2, previewAnim.p2, -1, 560);
+    pc.strokeStyle = "rgba(246,196,69,0.55)"; pc.lineWidth = 2;
     pc.beginPath(); pc.moveTo(560, 0); pc.lineTo(560, 285); pc.stroke();
   }
   if (activeScreen === "fight" && state) {
@@ -2981,7 +3222,10 @@ function renderLoop(now) {
                                           // ---- UNIQUE CINEMATIC ULTIMATE VFX ----
       if (activeUlt) {
         const u = activeUlt;
-        if (u.spentSp > 0) {
+        if (u.spentSp > 0 && !u.recovering) {
+          u.clashT = (u.clashT || 0) + rawDt;
+          const prog = u.clashProgress || 0.6;
+          drawBeamClash(c, u.attacker, u.defender, prog, true, u.clashT, tick);
           drawDefenderShieldAura(c, u.defender, u.spentSp / MAX_SP, tick);
         }
         if (u.sun && u.sun.active) {
@@ -3093,65 +3337,14 @@ function renderLoop(now) {
 }
 
 
-                                                  // ---- MINIGAMES ----
-let reflexRound = 1, reflexScore = 0, reflexReady = false, reflexTimer = null, reflexStartMs = 0;
-function startReflex() {
-  reflexRound = 1; reflexScore = 0; reflexReady = false;
-  $("reflex-round").textContent = "1"; $("reflex-score").textContent = "0"; $("reflex-ms").textContent = "—";
-  scheduleReflex();
-}
-function scheduleReflex() {
-  const btn = $("reflex-btn"); btn.classList.remove("ready"); btn.textContent = "ESPERA"; reflexReady = false;
-  clearTimeout(reflexTimer);
-  reflexTimer = setTimeout(() => {
-    btn.classList.add("ready"); btn.textContent = "¡GOLPEA!"; reflexReady = true; reflexStartMs = performance.now(); sfxGuardUp();
-  }, 900 + Math.random() * 1400);
-}
-$("reflex-btn").addEventListener("click", () => {
-  if (!reflexReady) { $("reflex-msg").textContent = "¡Muy pronto! Espera al destello dorado."; return; }
-  const ms = Math.round(performance.now() - reflexStartMs);
-  const pts = Math.max(10, Math.round(60 - ms / 18));
-  reflexScore += pts; sfxJab();
-  $("reflex-ms").textContent = `${ms} ms`; $("reflex-score").textContent = String(reflexScore);
-  if (reflexRound >= 5) {
-    $("reflex-btn").classList.remove("ready"); $("reflex-btn").textContent = "FIN";
-    $("reflex-msg").textContent = `¡Completado! Puntuación final: ${reflexScore} pts.`; reflexReady = false; sfxVictory(true);
-  } else {
-    reflexRound++; $("reflex-round").textContent = String(reflexRound);
-    $("reflex-msg").textContent = `¡${ms} ms! (+${pts} pts)`; scheduleReflex();
-  }
-});
-$("reflex-restart").addEventListener("click", () => { sfxUiClick(); startReflex(); });
-let forgePct = 0, forgeHits = 0;
-let forgeBest = null; try { forgeBest = Number(localStorage.getItem(STORAGE_FORGE_KEY)) || null; } catch { forgeBest = null; }
-function syncForgeBestUI() { $("forge-best").textContent = forgeBest !== null ? `${forgeBest} golpes` : "—"; }
-syncForgeBestUI();
-$("forge-btn").addEventListener("click", () => {
-  if (forgePct >= 100) { forgePct = 0; forgeHits = 0; }
-  forgeHits++;
-  const gain = 10 + Math.floor(Math.random() * 6);
-  forgePct = Math.min(100, forgePct + gain); sfxBlocked();
-  const ic = $("anvil-icon"); ic.classList.add("strike"); setTimeout(() => ic.classList.remove("strike"), 100);
-  $("forge-pct").textContent = String(forgePct); $("forge-hits").textContent = String(forgeHits); $("forge-bar").style.width = `${forgePct}%`;
-  if (forgePct >= 100) {
-    sfxVictory(true);
-    if (forgeBest === null || forgeHits < forgeBest) { forgeBest = forgeHits; try { localStorage.setItem(STORAGE_FORGE_KEY, String(forgeBest)); } catch {} syncForgeBestUI(); }
-    $("forge-msg").textContent = `¡Armadura forjada en ${forgeHits} golpes!`;
-  } else $("forge-msg").textContent = `+${gain}% de temple sagrado...`;
-});
-
-
-
-
-                                                        // ---- EVENTS ----
+                                                  // ---- EVENTS ----
 function syncStartScreenState() {
   if (ui.startPressWrap) ui.startPressWrap.classList.toggle("hidden", startUnlocked);
-  if (ui.startMenuWrap) ui.startMenuWrap.classList.toggle("hidden", !startUnlocked || startMenuView !== "main");
-  if (ui.startMinigamesWrap) ui.startMinigamesWrap.classList.toggle("hidden", !startUnlocked || startMenuView !== "minigames");
+  if (ui.startMenuWrap) ui.startMenuWrap.classList.toggle("hidden", !startUnlocked);
+  
 }
-function openStartMenu(view = "main") {
+function openStartMenu() {
   startUnlocked = true;
-  startMenuView = view;
   syncStartScreenState();
   showScreen("portal");
 }
@@ -3186,11 +3379,11 @@ document.addEventListener("keydown", (e) => {
   if (activeScreen === "portal" && !startUnlocked && (e.key === "Enter" || e.key === " ")) {
     e.preventDefault();
     sfxUiClick();
-    openStartMenu("main");
+    openStartMenu();
   }
 });
 
-$("btn-press-start").addEventListener("click", () => { sfxUiClick(); openStartMenu("main"); });
+$("btn-press-start").addEventListener("click", () => { sfxUiClick(); openStartMenu(); });
 $("nav-story").addEventListener("click", () => {
   sfxUiClick();
   gameMode = "story";
@@ -3215,16 +3408,10 @@ $("nav-multiplayer").addEventListener("click", () => {
   goToMenuPage(1, false);
   showScreen("select");
 });
-$("nav-minigames").addEventListener("click", () => { sfxUiClick(); startMenuView = "minigames"; syncStartScreenState(); });
-$("nav-mini-back").addEventListener("click", () => { sfxUiClick(); startMenuView = "main"; syncStartScreenState(); });
 $("nav-settings").addEventListener("click", (e) => { e.stopPropagation(); sfxUiClick(); toggleSettingsDropdown(true); });
+$("nav-back-portal").addEventListener("click", () => { sfxUiClick(); returnToPortalWithCrt(); });
 
-ui.btnExitPortal.addEventListener("click", () => { clearTimeout(reflexTimer); clearAllTimers(); sfxUiClick(); showScreen("hub"); });
-
-// Friv-style hub launchers
-$("hub-launch-palitos").addEventListener("click", () => { sfxUiClick(); launchPalitosWithCrt(); });
-$("hub-launch-reflex").addEventListener("click", () => { sfxUiClick(); showScreen("reflex"); startReflex(); });
-$("hub-launch-forge").addEventListener("click", () => { sfxUiClick(); forgePct = 0; forgeHits = 0; $("forge-pct").textContent = "0"; $("forge-hits").textContent = "0"; $("forge-bar").style.width = "0%"; showScreen("forge"); });
+ui.btnExitPortal.addEventListener("click", () => { sfxUiClick(); returnToPortalWithCrt(); });
 
 // Player name modal & profile pill
 if (ui.nameForm) {
@@ -3258,6 +3445,7 @@ if (ui.btnMusic) {
   ui.btnMusic.addEventListener("click", (e) => {
     e.stopPropagation();
     musicOn = !musicOn;
+    writePref(STORAGE_MUSIC_ON, musicOn ? "1" : "0");
     syncMusicButtonsUI();
     applyMusicStateForScreen(activeScreen);
   });
@@ -3266,6 +3454,7 @@ if (ui.musicVolume) {
   ui.musicVolume.addEventListener("input", () => {
     const v = Math.max(0, Math.min(100, Number(ui.musicVolume.value)));
     musicVol = v / 100;
+    writePref(STORAGE_MUSIC_VOL, String(musicVol));
     if (v === 0 && musicOn) musicOn = false;
     else if (v > 0 && !musicOn) musicOn = true;
     syncMusicButtonsUI();
@@ -3299,44 +3488,76 @@ ui.btnGameMenu.addEventListener("click", () => {
   clearAllTimers();
   sfxUiClick();
   if (isOnlineActive()) { renderRosterSelectors(); goToMenuPage(1, true); showScreen("select"); }
-  else openStartMenu("main");
+  else openStartMenu();
 });
-$("launch-reflex").addEventListener("click", () => { sfxUiClick(); showScreen("reflex"); startReflex(); });
-$("launch-forge").addEventListener("click", () => { sfxUiClick(); forgePct = 0; forgeHits = 0; $("forge-pct").textContent = "0"; $("forge-hits").textContent = "0"; $("forge-bar").style.width = "0%"; showScreen("forge"); });
-$("btn-back-start-from-1").addEventListener("click", () => { sfxUiClick(); openStartMenu("main"); });
+$("btn-back-start-from-1").addEventListener("click", () => { sfxUiClick(); openStartMenu(); });
 
-[1, 2, 3].forEach((n) => $(`step-tab-${n}`).addEventListener("click", () => {
-  if (gameMode !== "online" && n === 1) return;
-  if (isOnlineActive() && !localIsHost && n !== menuPage) return;
-  if (isOnlineActive() && localIsHost && n === 3 && !guestConfirmed) return;
-  sfxUiClick(); goToMenuPage(n, true);
-}));
 $("btn-to-page-2").addEventListener("click", () => { sfxUiClick(); goToMenuPage(2, true); });
 $("btn-to-page-3").addEventListener("click", () => {
-  if (isOnlineActive() && localIsHost && !guestConfirmed) return;
-  if (isOnlineActive() && !localIsHost) return;
+  if (!canProceedToArena()) return;
   sfxUiClick(); goToMenuPage(3, true);
 });
 const handleBackFromPage2 = () => {
   sfxUiClick();
   if (gameMode === "online") goToMenuPage(1, true);
-  else openStartMenu("main");
+  else openStartMenu();
 };
 $("btn-back-to-1").addEventListener("click", handleBackFromPage2);
 $("btn-back-to-1b").addEventListener("click", handleBackFromPage2);
 $("btn-back-to-2").addEventListener("click", () => { sfxUiClick(); goToMenuPage(2, true); });
-// Local P1 / P2 slot selector
-ui.pickSlotP1.addEventListener("click", () => { sfxUiClick(); localPickSlot = "p1"; ui.pickSlotP1.classList.add("active"); ui.pickSlotP2.classList.remove("active"); });
-ui.pickSlotP2.addEventListener("click", () => { sfxUiClick(); localPickSlot = "p2"; ui.pickSlotP2.classList.add("active"); ui.pickSlotP1.classList.remove("active"); });
-// Guest Double Confirmation button
-ui.btnGuestConfirm.addEventListener("click", () => {
-  if (!isOnlineActive() || localIsHost) return;
+// Roster reveal via curtain click or ANY key on page 2
+if (ui.rosterLockCurtain) {
+  ui.rosterLockCurtain.addEventListener("click", () => { sfxUiClick(); triggerSelectReveal(); });
+}
+document.addEventListener("keydown", (e) => {
+  if (activeScreen === "select" && menuPage === 2 && !selectRevealed) {
+    if (e.key === "Escape") return;
+    if (ui.nameModal && !ui.nameModal.classList.contains("hidden")) return;
+    triggerSelectReveal();
+  }
+});
+
+// Dual P1 / P2 slot selector (both in roster view & cosmetics view)
+const switchLocalSlot = (slot) => {
   sfxUiClick();
-  guestConfirmed = !guestConfirmed;
-  sendLobbySync();
+  localPickSlot = slot;
+  renderCosmeticsUI();
   renderRosterSelectors();
   updateOnlineUI();
-});
+};
+ui.pickSlotP1.addEventListener("click", () => switchLocalSlot("p1"));
+ui.pickSlotP2.addEventListener("click", () => switchLocalSlot("p2"));
+if (ui.cosSlotP1) ui.cosSlotP1.addEventListener("click", () => switchLocalSlot("p1"));
+if (ui.cosSlotP2) ui.cosSlotP2.addEventListener("click", () => switchLocalSlot("p2"));
+
+// Double confirmation button for BOTH players -> swaps Roster to Cosmetics!
+if (ui.btnSlotConfirm) {
+  ui.btnSlotConfirm.addEventListener("click", () => {
+    const slot = activeSlotKey();
+    const chosenId = slot === "p1" ? p1Id : p2Id;
+    if (!chosenId) return;
+    sfxUiClick();
+    if (slot === "p1") p1Confirmed = true;
+    else { p2Confirmed = true; if (isOnlineActive()) guestConfirmed = true; }
+    if (isOnlineActive()) sendLobbySync();
+    renderCosmeticsUI();
+    renderRosterSelectors();
+    updateOnlineUI();
+  });
+}
+
+// Back button from Cosmetics -> Roster (unconfirms slot to change god!)
+if (ui.btnChangeGod) {
+  ui.btnChangeGod.addEventListener("click", () => {
+    const slot = activeSlotKey();
+    sfxUiClick();
+    if (slot === "p1") p1Confirmed = false;
+    else { p2Confirmed = false; if (isOnlineActive()) guestConfirmed = false; }
+    if (isOnlineActive()) sendLobbySync();
+    renderRosterSelectors();
+    updateOnlineUI();
+  });
+}
 // Post-match voting & navigation buttons
 ui.btnPmRematch.addEventListener("click", () => handlePostmatchButton("rematch"));
 ui.btnPmChars.addEventListener("click", () => handlePostmatchButton("chars"));
@@ -3346,17 +3567,23 @@ document.querySelectorAll("[data-gfx]").forEach((btn) => {
   btn.addEventListener("click", () => {
     sfxUiClick(); gfxQuality = btn.dataset.gfx;
     document.querySelectorAll("[data-gfx]").forEach((b) => b.classList.toggle("active", b === btn));
-        $("gfx-label-accent").textContent = GRAPHICS_PRESETS[gfxQuality].label;
+        writePref(STORAGE_GFX, gfxQuality);
+    $("gfx-label-accent").textContent = GRAPHICS_PRESETS[gfxQuality].label;
     renderRosterSelectors();
   });
 });
 $("input-player-badge").addEventListener("input", (e) => {
-  myCosmetics.badge = e.target.value.toUpperCase().slice(0, 12);
+  getSlotCosmetics(activeSlotKey()).badge = e.target.value.toUpperCase().slice(0, 12);
   renderRosterSelectors(); sendLobbySync();
 });
 function syncBudgetSliders(p, k, g) {
-  punchLimit = Math.max(5, Math.min(40, Number(p)));
-  kickLimit = Math.max(5, Math.min(40, Number(k)));
+  if (gameMode === "story") {
+    punchLimit = DEFAULT_PUNCH_LIMIT;
+    kickLimit = DEFAULT_KICK_LIMIT;
+  } else {
+    punchLimit = Math.max(5, Math.min(40, Number(p)));
+    kickLimit = Math.max(5, Math.min(40, Number(k)));
+  }
   guardLimit = Math.max(MIN_GUARD_LIMIT, Math.min(MAX_GUARD_LIMIT, Number(g)));
   syncLimitInputsOnly();
   document.querySelectorAll("[data-budget]").forEach((b) => {
@@ -3463,9 +3690,11 @@ ui.btnRematch.addEventListener("click", () => handlePostmatchButton("rematch"));
 ui.btnNext.addEventListener("click", () => {
     if (gameMode === "story" && storyStage < storyQueue.length - 1) { sfxUiClick(); storyStage++; initMatch(false); }
 });
-$("difficulty-select").addEventListener("change", (e) => { difficulty = e.target.value; });
+$("difficulty-select").addEventListener("change", (e) => { difficulty = e.target.value; writePref(STORAGE_DIFF, difficulty); });
 $("sound-toggle").addEventListener("click", (e) => {
   const next = !e.currentTarget.classList.contains("active");
+  sfxEnabled = next;
+  writePref(STORAGE_SFX, next ? "1" : "0");
   setSoundEnabled(next);
   e.currentTarget.classList.toggle("active", next);
   e.currentTarget.setAttribute("aria-pressed", String(next));
@@ -3502,9 +3731,18 @@ window.addEventListener("keydown", (e) => {
 
 syncPlayerProfileUI();
 syncMusicButtonsUI();
+// Sync saved SFX / GFX / Difficulty controls into gear menu
+const sfxBtn = $("sound-toggle");
+if (sfxBtn) { sfxBtn.textContent = sfxEnabled ? "ON" : "OFF"; sfxBtn.classList.toggle("active", sfxEnabled); sfxBtn.setAttribute("aria-pressed", String(sfxEnabled)); }
+const gfxLbl = $("gfx-label-accent");
+if (gfxLbl && GRAPHICS_PRESETS[gfxQuality]) gfxLbl.textContent = GRAPHICS_PRESETS[gfxQuality].label;
+document.querySelectorAll("[data-gfx]").forEach((b) => b.classList.toggle("active", b.dataset.gfx === gfxQuality));
+const diffSel = $("difficulty-select");
+if (diffSel) diffSel.value = difficulty;
+
 syncStartScreenState();
 renderCosmeticsUI();
 renderRosterSelectors();
-showScreen("hub");
-if (!playerName) openNameModal(false);
+showScreen("portal");
+handleIncomingCrtBoot();
 requestAnimationFrame(renderLoop);

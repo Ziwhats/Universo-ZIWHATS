@@ -28,8 +28,10 @@ export const MAX_GUARD_LIMIT = 8;
 export const RAGE_THRESHOLD = 0.35;
 export const RAGE_DMG_MULT = 1.45;
 export const SP_COMBO_MULT = 1.45;
-export const PROVOKE_HEAL_PCT = 0.08;
-export const CLASH_MAX_REDUCTION = 0.65;
+export const PROVOKE_HEAL_FLAT = 6;
+export const PROVOKE_PUNCH_GAIN = 2;
+export const PROVOKE_KICK_GAIN = 2;
+export const CLASH_MAX_REDUCTION = 0.60;
 export const PARRY_COUNTER_MULT = 1.25;
 
 export const GRAPHICS_PRESETS = {
@@ -526,7 +528,7 @@ export const FIGHTERS = [
     lightDmg: 10,
     kickDmg: 13,
     comboDmg: 29,
-    heavyDmg: 50,
+    heavyDmg: 55,
     scale: 1.09,
     wideBody: true,
     armorColor: "#e2e8f0",

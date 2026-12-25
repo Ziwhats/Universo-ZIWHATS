@@ -3,14 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Palitos War: Dioses &amp; Titanes</title>
+  <title>Universo Ziwhats · Sala de Juegos</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%239a3412' stroke='%23f6c445' stroke-width='4'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fff0a8'%3E%E2%9A%94%3C/text%3E%3C/svg%3E" />
-  <meta name="description" content="Arena de combate elemental con 9 deidades, duelos en línea P2P, votación de escenarios, modo historia, choque de ultimates y arenas destructibles." />
+  <meta name="description" content="Portal web de juegos y minijuegos de Universo Ziwhats. Elige un juego para entrar con carga independiente." />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <audio id="bg-music" src="audio/musica.mp3" loop preload="auto"></audio>
-
   <header>
     <div class="brand">
       <span class="brand-crest" aria-hidden="true">⚔</span>
@@ -22,9 +20,6 @@
         <span class="player-dot" aria-hidden="true"></span>
         <span id="header-player-name">Jugador</span>
       </button>
-      <span class="pill-stat hidden" id="header-fps-badge">60 FPS</span>
-      <span class="pill-stat online hidden" id="header-net-badge">Offline</span>
-      <button type="button" class="pill-btn hidden" id="btn-game-menu">Menú</button>
       <button type="button" class="pill-btn exit-btn hidden" id="btn-exit-portal">Portal</button>
 
       <div class="settings-wrap" id="settings-wrap">
@@ -96,7 +91,7 @@
       <div class="hub-greeting" id="hub-greeting">Bienvenido</div>
     </div>
 
-    <div class="hub-grid">
+    <div class="hub-grid-all">
       <button type="button" class="hub-tile featured" id="hub-launch-palitos">
         <canvas class="hub-tile-canvas" id="hub-palitos-canvas" width="520" height="240" aria-hidden="true"></canvas>
         <div class="hub-tile-scrim" aria-hidden="true"></div>
@@ -127,487 +122,38 @@
           <span class="tile-cta">Forjar →</span>
         </div>
       </button>
+
+      <button type="button" class="hub-tile mini-tile maint-tile" id="hub-launch-az">
+        <div class="maint-sign" aria-hidden="true">
+          <span class="maint-icon">🛠️</span>
+          <span>Mantenimiento</span>
+        </div>
+        <div class="hub-mini-art" aria-hidden="true">🔤</div>
+        <div class="hub-tile-body">
+          <span class="tag tag-maint">Próximamente</span>
+          <h2>A-Z</h2>
+          <p>Desafío de palabras y reflejos en desarrollo.</p>
+          <span class="tile-cta cta-muted">En mantenimiento</span>
+        </div>
+      </button>
+
+      <button type="button" class="hub-tile mini-tile maint-tile" id="hub-launch-srp">
+        <div class="maint-sign" aria-hidden="true">
+          <span class="maint-icon">🛠️</span>
+          <span>Mantenimiento</span>
+        </div>
+        <div class="hub-mini-art" aria-hidden="true">🎩</div>
+        <div class="hub-tile-body">
+          <span class="tag tag-maint">Próximamente</span>
+          <h2>Señor P</h2>
+          <p>Nueva aventura interactiva en preparación.</p>
+          <span class="tile-cta cta-muted">En mantenimiento</span>
+        </div>
+      </button>
     </div>
   </section>
 
-  <!-- TITLE / START SCREEN (INSIDE PALITOS WAR) -->
-  <section class="panel start-screen hidden" id="portal-screen">
-    <canvas id="start-bg-canvas" width="1120" height="540" aria-hidden="true"></canvas>
-    <div class="start-vignette" aria-hidden="true"></div>
-    <div class="start-content">
-      <div class="start-emblem-block">
-        <span class="start-kicker">Universo Ziwhats</span>
-        <h1 class="start-title">Palitos War</h1>
-        <div class="start-divider" aria-hidden="true"></div>
-        <span class="start-subtitle">Dioses &amp; Titanes</span>
-      </div>
-
-      <!-- First view: Press START -->
-      <div class="start-press-wrap" id="start-press-wrap">
-        <button type="button" class="press-start-btn" id="btn-press-start">START</button>
-      </div>
-
-      <!-- Vertical options menu (no descriptions) -->
-      <nav class="start-vertical-menu hidden" id="start-menu-wrap" aria-label="Menú principal">
-        <button type="button" class="vmenu-item" id="nav-story">Modo Historia</button>
-        <button type="button" class="vmenu-item" id="nav-free">Duelo Libre</button>
-        <button type="button" class="vmenu-item" id="nav-multiplayer">Multijugador</button>
-        <button type="button" class="vmenu-item" id="nav-minigames">Minijuegos</button>
-        <button type="button" class="vmenu-item" id="nav-settings">Ajustes</button>
-      </nav>
-
-      <!-- Vertical minigames submenu -->
-      <nav class="start-vertical-menu hidden" id="start-minigames-wrap" aria-label="Minijuegos">
-        <button type="button" class="vmenu-item" id="launch-reflex">Reflejos de Arena</button>
-        <button type="button" class="vmenu-item" id="launch-forge">Forja del Titán</button>
-        <button type="button" class="vmenu-item vmenu-back" id="nav-mini-back">Volver</button>
-      </nav>
-    </div>
-  </section>
-
-  <!-- PRE-FIGHT SELECTION FLOW -->
-  <section class="panel hidden" id="fighter-select-screen">
-    <div class="flow-stepper" role="tablist" aria-label="Pasos de preparación">
-      <button type="button" class="step-tab active" data-step="1" id="step-tab-1" role="tab" aria-selected="true">
-        <span class="step-num">01</span>
-        <span class="step-label">Sala Online</span>
-      </button>
-      <div class="step-connector" aria-hidden="true"></div>
-      <button type="button" class="step-tab" data-step="2" id="step-tab-2" role="tab" aria-selected="false">
-        <span class="step-num">02</span>
-        <span class="step-label">Guerrero &amp; Estilo</span>
-      </button>
-      <div class="step-connector" aria-hidden="true"></div>
-      <button type="button" class="step-tab" data-step="3" id="step-tab-3" role="tab" aria-selected="false">
-        <span class="step-num">03</span>
-        <span class="step-label">Arena &amp; Límites</span>
-      </button>
-    </div>
-
-    <!-- PAGE 1: MULTIPLAYER P2P LOBBY -->
-    <div class="flow-page" id="flow-page-1">
-      <div class="top-bar">
-        <div>
-          <h2 class="arena-heading">Multijugador</h2>
-          <p class="arena-sub">Crea una sala o únete con el código de tu rival.</p>
-        </div>
-        <div class="story-badge" id="p1-mode-pill">Modo: Duelo Libre</div>
-      </div>
-
-      <div class="arena-box online-lobby" id="online-lobby-box">
-        <div class="lobby-header">
-          <div>
-            <h3><span>Enlace Directo P2P</span></h3>
-            <p class="arena-note">Comparte el código de sala para enlazar la partida.</p>
-          </div>
-          <div class="net-status-pill" id="net-status-pill">Sin conexión</div>
-        </div>
-
-        <div class="net-subtabs">
-          <button type="button" class="chip-btn active" id="net-tab-code">Código Rápido</button>
-          <button type="button" class="chip-btn" id="net-tab-manual">P2P Manual</button>
-          <span class="net-ping-text" id="net-ping-text">Ping: —</span>
-        </div>
-
-        <div class="net-panel" id="net-panel-code">
-          <div class="net-actions-grid">
-            <div class="net-card">
-              <strong>Crear Sala (Host)</strong>
-              <p>Genera un código de 5 caracteres.</p>
-              <div class="net-row">
-                <button type="button" class="pill-btn active" id="btn-net-create">Crear Sala</button>
-                <span class="room-code-box hidden" id="room-code-display">-----</span>
-                <button type="button" class="pill-btn hidden" id="btn-net-copy">Copiar</button>
-              </div>
-            </div>
-            <div class="net-card">
-              <strong>Unirse (Invitado)</strong>
-              <p>Introduce el código de invitación.</p>
-              <div class="net-row">
-                <input type="text" class="arena-input code-input" id="input-room-code" maxlength="8" placeholder="EJ: K7M9P" autocomplete="off" />
-                <button type="button" class="pill-btn active" id="btn-net-join">Unirse</button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="net-panel hidden" id="net-panel-manual">
-          <p class="arena-note mb-8">Alternativa directa si tu red bloquea el servidor de salas.</p>
-          <div class="net-actions-grid">
-            <div class="net-card">
-              <strong>Host: Oferta</strong>
-              <button type="button" class="pill-btn active" id="btn-sdp-offer">Generar Oferta</button>
-              <textarea class="arena-textarea" id="sdp-offer-out" rows="2" placeholder="Aquí aparecerá tu código Oferta..." readonly></textarea>
-              <input type="text" class="arena-input" id="sdp-answer-in" placeholder="Pega la Respuesta del rival..." />
-              <button type="button" class="pill-btn" id="btn-sdp-finish">Finalizar Enlace</button>
-            </div>
-            <div class="net-card">
-              <strong>Invitado: Respuesta</strong>
-              <input type="text" class="arena-input" id="sdp-offer-in" placeholder="Pega la Oferta del Host..." />
-              <button type="button" class="pill-btn active" id="btn-sdp-answer">Generar Respuesta</button>
-              <textarea class="arena-textarea" id="sdp-answer-out" rows="2" placeholder="Envía esta Respuesta al Host..." readonly></textarea>
-            </div>
-          </div>
-        </div>
-
-        <div class="net-footer">
-          <span class="arena-note" id="net-error-msg"></span>
-          <button type="button" class="pill-btn exit-btn hidden" id="btn-net-disconnect">Desconectar</button>
-        </div>
-      </div>
-
-      <div class="vs-banner">
-        <button type="button" class="pill-btn" id="btn-back-start-from-1">← Inicio</button>
-        <div id="page1-summary" class="arena-note">Enlaza tu sala o avanza para elegir luchadores.</div>
-        <button type="button" class="start-fight-btn" id="btn-to-page-2">Siguiente: Guerrero →</button>
-      </div>
-    </div>
-
-    <!-- PAGE 2: SHARED 9-GOD ROSTER + PORTRAIT PREVIEW + GUEST DOUBLE CONFIRM -->
-    <div class="flow-page hidden" id="flow-page-2">
-      <div class="top-bar">
-        <div>
-          <h2 class="arena-heading">Selección de Dioses</h2>
-          <p class="arena-sub">Ambos jugadores pueden elegir el mismo dios o distintos.</p>
-        </div>
-        <button type="button" class="pill-btn" id="btn-back-to-1">← Volver</button>
-      </div>
-
-      <div class="select-preview-wrap">
-        <canvas id="preview-canvas" width="1120" height="285"></canvas>
-        <div class="preview-vs-badge" aria-hidden="true">VS</div>
-        <div class="preview-labels">
-          <div class="preview-tag p1">
-            <span class="badge-chip" id="prev-p1-badge">CAMPEÓN</span>
-            <strong id="prev-p1-name">Ignis (Dios del Inframundo)</strong>
-            <span id="prev-p1-ult">Ulti: Furia del Coloso Infernal · HP 210</span>
-          </div>
-          <div class="preview-tag p2">
-            <span class="badge-chip p2" id="prev-p2-badge">IA</span>
-            <strong id="prev-p2-name">Rey de Titanes</strong>
-            <span id="prev-p2-ult">Ulti: ¡Puño de Titán! · HP 185</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="arena-box">
-        <div class="shared-roster-head">
-          <h3><span>Los 9 Dioses</span></h3>
-          <div class="roster-pick-tools">
-            <div class="pick-slot-toggle" id="local-slot-toggle">
-              <button type="button" class="chip-btn active" id="pick-slot-p1">Eligiendo: P1</button>
-              <button type="button" class="chip-btn" id="pick-slot-p2">Eligiendo: P2</button>
-            </div>
-            <span class="guest-confirm-pill hidden" id="guest-confirm-pill">Invitado: Sin confirmar</span>
-          </div>
-        </div>
-        <div class="shared-roster-grid" id="shared-roster-grid"></div>
-      </div>
-
-      <div class="arena-box mt-12 cosmetics-confirm-layout">
-        <div class="cosmetics-side">
-          <h3><span>Personalización Cosmética</span><span class="stat-accent p1" id="cosmetic-owner-label">Tu estilo</span></h3>
-          <div class="cosmetics-grid">
-            <div class="cosmetic-group">
-              <label class="cosmetic-label">Tinte de armadura</label>
-              <div class="swatch-row" id="tint-swatches"></div>
-            </div>
-            <div class="cosmetic-group">
-              <label class="cosmetic-label">Aura elemental</label>
-              <div class="preset-row" id="aura-options"></div>
-            </div>
-            <div class="cosmetic-group">
-              <label class="cosmetic-label">Estilo de capa</label>
-              <div class="preset-row" id="cape-options"></div>
-            </div>
-            <div class="cosmetic-group">
-              <label class="cosmetic-label" for="input-player-badge">Emblema / Título</label>
-              <input type="text" class="arena-input" id="input-player-badge" maxlength="12" value="CAMPEÓN" />
-            </div>
-          </div>
-        </div>
-
-        <div class="confirm-box hidden" id="guest-confirm-box">
-          <span class="confirm-box-label">Doble Confirmación</span>
-          <p class="arena-note" id="guest-confirm-hint">1 clic preselecciona tu dios. Confirma para habilitar al Host.</p>
-          <button type="button" class="confirm-god-btn" id="btn-guest-confirm">Confirmar</button>
-        </div>
-      </div>
-
-      <div class="vs-banner">
-        <button type="button" class="pill-btn" id="btn-back-to-1b">← Volver</button>
-        <div id="page2-summary" class="arena-note">Elige tu dios y pasa a la arena.</div>
-        <button type="button" class="start-fight-btn" id="btn-to-page-3">Siguiente: Arena →</button>
-      </div>
-    </div>
-
-    <!-- PAGE 3: 5 ARENAS & 3-COLUMN LIMITS -->
-    <div class="flow-page hidden" id="flow-page-3">
-      <div class="top-bar">
-        <div>
-          <h2 class="arena-heading">Arena &amp; Límites</h2>
-          <p class="arena-sub" id="stage-vote-sub">Elige uno de los 5 escenarios. En multijugador, ambos votan mapa.</p>
-        </div>
-        <button type="button" class="pill-btn" id="btn-back-to-2">← Volver</button>
-      </div>
-
-      <div class="arena-box">
-        <h3><span>Escenarios Disponibles</span><span class="stat-accent p1" id="stage-vote-status"></span></h3>
-        <div class="stage-grid stage-grid-5" id="stage-cards"></div>
-      </div>
-
-      <div class="arena-box mt-12">
-        <div class="top-bar mb-6">
-          <h3><span>Límites por Combate</span></h3>
-          <div class="preset-row">
-            <button type="button" class="chip-btn" data-budget="10">10 / 10</button>
-            <button type="button" class="chip-btn active" data-budget="20">20 / 20</button>
-            <button type="button" class="chip-btn" data-budget="30">30 / 30</button>
-          </div>
-        </div>
-        <div class="budget-grid budget-grid-3">
-          <div class="budget-card">
-            <div class="budget-head">
-              <span>👊 Puños</span>
-              <strong id="punch-limit-val" class="gold-text">20</strong>
-            </div>
-            <input type="range" class="arena-slider" id="punch-limit-slider" min="5" max="40" value="20" />
-            <div class="budget-ticks"><span>5</span><span>20</span><span>40</span></div>
-          </div>
-          <div class="budget-card">
-            <div class="budget-head">
-              <span>🦵 Patadas</span>
-              <strong id="kick-limit-val" class="gold-text">20</strong>
-            </div>
-            <input type="range" class="arena-slider" id="kick-limit-slider" min="5" max="40" value="20" />
-            <div class="budget-ticks"><span>5</span><span>20</span><span>40</span></div>
-          </div>
-          <div class="budget-card">
-            <div class="budget-head">
-              <span>🛡 Bloqueos (Guardia/Parry)</span>
-              <strong id="guard-limit-val" class="gold-text">6</strong>
-            </div>
-            <input type="range" class="arena-slider" id="guard-limit-slider" min="4" max="8" value="6" />
-            <div class="budget-ticks"><span>4 mín</span><span>6</span><span>8 máx</span></div>
-          </div>
-        </div>
-        <p class="arena-note mt-8">La distancia entre luchadores se ajusta automáticamente tras cada intercambio. Los bloqueos tienen límite de 4 a 8 usos por combate.</p>
-      </div>
-
-      <div class="vs-banner">
-        <div id="vs-summary"><strong>VS</strong> — Listo para combatir</div>
-        <button type="button" class="start-fight-btn" id="btn-start-fight">¡Pelear!</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- FIGHT ARENA -->
-  <main class="panel hidden" id="fight-screen">
-    <div class="fight-meta-bar">
-      <div class="story-badge" id="stage-label">Arena: Ruinas de Piedra</div>
-      <div class="story-badge" id="round-label">Ronda 1 · Primero a 2</div>
-      <div class="story-badge" id="budget-label">👊 20 · 🦵 20 · 🛡 6 · ⏱ 10s</div>
-      <div class="story-badge hidden" id="story-indicator">Historia 1 / 8</div>
-    </div>
-
-    <div class="arena-shell">
-      <div class="hud-overlay" id="hud-overlay">
-        <div class="fighter-hud p1">
-          <div class="hud-name-row">
-            <span class="hud-name"><span id="p1-name">Jugador</span> <em class="hud-badge" id="p1-badge-hud"></em> <em class="rage-tag hidden" id="p1-rage-tag">FURIA +45%</em></span>
-            <span class="hud-hp-num" id="p1-hp-text">210 / 210</span>
-          </div>
-          <div class="hp-frame" id="p1-hp-frame">
-            <div class="hp-trail" id="p1-hp-trail"></div>
-            <div class="hp-fill" id="p1-hp-bar"></div>
-          </div>
-          <div class="hud-sub-row">
-            <div class="round-dots" id="p1-dots" aria-label="Rondas ganadas Jugador 1">
-              <i class="dot"></i><i class="dot"></i><i class="dot"></i>
-            </div>
-            <div class="sp-frame">
-              <div class="sp-fill" id="p1-sp-bar"></div>
-              <div class="sp-tick" style="left:25%"></div>
-              <div class="sp-tick" style="left:50%"></div>
-              <div class="sp-tick" style="left:75%"></div>
-            </div>
-            <span class="sp-label" id="p1-sp-text">0 SP</span>
-          </div>
-          <div class="ammo-sub-row">
-            <span class="ammo-label" id="p1-ammo-text">👊20 🦵20 🛡6</span>
-          </div>
-        </div>
-
-        <div class="center-medallion">
-          <div class="center-round" id="center-round-txt">Ronda 1</div>
-          <div class="turn-timer-val" id="turn-timer-val">10s</div>
-          <div class="center-turn player" id="turn-indicator">TU TURNO</div>
-        </div>
-
-        <div class="fighter-hud p2">
-          <div class="hud-name-row">
-            <span class="hud-name"><span id="p2-name">Rival</span> <em class="hud-badge p2" id="p2-badge-hud"></em> <em class="rage-tag hidden" id="p2-rage-tag">FURIA +45%</em></span>
-            <span class="hud-hp-num" id="p2-hp-text">185 / 185</span>
-          </div>
-          <div class="hp-frame" id="p2-hp-frame">
-            <div class="hp-trail" id="p2-hp-trail"></div>
-            <div class="hp-fill" id="p2-hp-bar"></div>
-          </div>
-          <div class="hud-sub-row">
-            <div class="round-dots" id="p2-dots" aria-label="Rondas ganadas Rival">
-              <i class="dot"></i><i class="dot"></i><i class="dot"></i>
-            </div>
-            <div class="sp-frame">
-              <div class="sp-fill" id="p2-sp-bar"></div>
-              <div class="sp-tick" style="left:25%"></div>
-              <div class="sp-tick" style="left:50%"></div>
-              <div class="sp-tick" style="left:75%"></div>
-            </div>
-            <span class="sp-label" id="p2-sp-text">0 SP</span>
-          </div>
-          <div class="ammo-sub-row">
-            <span class="ammo-label" id="p2-ammo-text">👊20 🦵20 🛡6</span>
-          </div>
-        </div>
-      </div>
-
-      <canvas id="arena" width="1120" height="460"></canvas>
-
-      <!-- Ultimate dialogue cut-in -->
-      <div class="ult-dialogue-box hidden" id="ult-dialogue-box">
-        <span class="ult-dlg-speaker" id="ult-dlg-speaker">Solarius</span>
-        <span class="ult-dlg-text" id="ult-dlg-text">¡QUÉMALO!</span>
-      </div>
-
-      <!-- World position minimap strip -->
-      <div class="stage-minimap" aria-hidden="true">
-        <div class="minimap-marker p1" id="mm-p1"></div>
-        <div class="minimap-marker p2" id="mm-p2"></div>
-      </div>
-
-      <!-- Live Combo Chain Bar -->
-      <div class="combo-input-bar hidden" id="combo-input-bar">
-        <div class="combo-seq" id="combo-seq-display"></div>
-        <div class="combo-name" id="combo-name-preview">Pulsa golpes o E (+SP) y [Enter] para lanzar</div>
-        <div class="combo-timer-track"><div class="combo-timer-fill" id="combo-timer-fill"></div></div>
-      </div>
-
-      <!-- Real-time 2s defender SP shield overlay (non-blocking compact) -->
-      <div class="qte-overlay ult-def-compact hidden" id="clash-overlay">
-        <div class="qte-title" id="clash-title">¡ESCUDO EN TIEMPO REAL!</div>
-        <div class="qte-sub" id="clash-sub">Gasta tu SP en 2s para mitigar el impacto</div>
-        <div class="clash-sp-meter">
-          <div class="clash-sp-fill" id="clash-sp-fill"></div>
-          <span id="clash-sp-info">0 SP · Mitiga 0%</span>
-        </div>
-        <div class="qte-bar-track"><div class="qte-bar-fill" id="clash-timer-fill"></div></div>
-        <button type="button" class="qte-btn" id="btn-clash-fire">¡ESCUDO! [ESPACIO]</button>
-      </div>
-
-      <!-- Post-match overlay -->
-      <div class="postmatch-overlay hidden" id="postmatch-overlay">
-        <div class="postmatch-card">
-          <span class="postmatch-kicker" id="pm-kicker">COMBATE FINALIZADO</span>
-          <h2 id="pm-title">¡VICTORIA!</h2>
-          <p class="arena-sub" id="pm-sub">Elige qué hacer ahora sin desconectarte.</p>
-          <div class="postmatch-votes hidden" id="pm-votes-row">
-            <span class="vote-pill host" id="pm-host-vote">Host: Sin votar</span>
-            <span class="vote-pill guest" id="pm-guest-vote">Invitado: Sin votar</span>
-          </div>
-          <div class="postmatch-actions">
-            <button type="button" class="start-fight-btn" id="btn-pm-rematch">Revancha</button>
-            <button type="button" class="pill-btn active pm-btn" id="btn-pm-chars">Selección de Personajes</button>
-            <button type="button" class="pill-btn pm-btn" id="btn-pm-menu">Regresar al Menú</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="intro-overlay hidden" id="story-intro-box">
-        <div class="intro-text-col">
-          <span class="intro-speaker" id="intro-speaker">Solarius</span>
-          <span id="intro-line">...</span>
-        </div>
-        <div class="intro-actions">
-          <button type="button" class="pill-btn active" id="btn-intro-next">Siguiente ▶</button>
-          <button type="button" class="pill-btn" id="btn-intro-skip">Saltar</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- CLEAN 7-ACTION COMBAT DECK (4 + 3) -->
-    <div class="actions-grid-wrap" role="group" aria-label="Acciones de combate">
-      <div class="actions-row actions-4">
-        <button type="button" class="act-btn btn-light" id="btn-light">
-          <span class="act-key">1 / J</span>
-          <span class="act-count" id="count-light">20</span>
-          <span class="act-icon">👊</span>
-          <span class="act-title">Puño</span>
-          <span class="act-meta" id="meta-light">9 daño</span>
-        </button>
-        <button type="button" class="act-btn btn-kick" id="btn-kick">
-          <span class="act-key">2 / K</span>
-          <span class="act-count" id="count-kick">20</span>
-          <span class="act-icon">🦵</span>
-          <span class="act-title">Patada</span>
-          <span class="act-meta" id="meta-kick">12 daño</span>
-        </button>
-        <button type="button" class="act-btn btn-combo" id="btn-combo">
-          <span class="act-key">3 / E</span>
-          <span class="act-icon">⚡</span>
-          <span class="act-title" id="title-combo">Especial / +SP</span>
-          <span class="act-meta" id="meta-combo">35 SP</span>
-        </button>
-        <button type="button" class="act-btn btn-heavy" id="btn-heavy">
-          <span class="act-key">4 / U</span>
-          <span class="act-icon">💥</span>
-          <span class="act-title" id="title-heavy">Ultimate</span>
-          <span class="act-meta" id="meta-heavy">100 SP</span>
-        </button>
-      </div>
-      <div class="actions-row actions-3">
-        <button type="button" class="act-btn btn-guard" id="btn-guard">
-          <span class="act-key">5 / Z</span>
-          <span class="act-count" id="count-guard">6</span>
-          <span class="act-icon">🛡️</span>
-          <span class="act-title">Guardia</span>
-          <span class="act-meta">-65% daño</span>
-        </button>
-        <button type="button" class="act-btn btn-parry" id="btn-parry">
-          <span class="act-key">6 / X</span>
-          <span class="act-count" id="count-parry">6</span>
-          <span class="act-icon">✨</span>
-          <span class="act-title">Contraataque</span>
-          <span class="act-meta">Combo real-time</span>
-        </button>
-        <button type="button" class="act-btn btn-charge" id="btn-charge">
-          <span class="act-key">7 / T</span>
-          <span class="act-icon">🔥</span>
-          <span class="act-title">Provocar</span>
-          <span class="act-meta">+14 SP · +Vida</span>
-        </button>
-      </div>
-    </div>
-
-    <div class="log-box" role="status" aria-live="polite">
-      <span id="combat-log">¡Combate iniciado! Encadena Puño [J], Patada [K] y SP [E].</span>
-      <div class="log-actions">
-        <button type="button" class="pill-btn" id="btn-movelist">Movimientos (M)</button>
-        <button type="button" class="btn-next hidden" id="btn-next">Siguiente Combate ▶</button>
-        <button type="button" class="btn-rematch" id="btn-rematch">Reiniciar (R)</button>
-      </div>
-    </div>
-
-    <div class="movelist-modal hidden" id="movelist-modal" role="dialog" aria-modal="true" aria-labelledby="movelist-title">
-      <div class="movelist-card">
-        <div class="movelist-header">
-          <h3 id="movelist-title">Movimientos</h3>
-          <button type="button" class="pill-btn" id="btn-close-movelist">Cerrar (Esc)</button>
-        </div>
-        <div class="movelist-grid" id="movelist-grid"></div>
-      </div>
-    </div>
-  </main>
-
+  <!-- LIGHTWEIGHT MINIGAMES -->
   <section class="panel hidden mini-center" id="mini-reflex">
     <h2 class="arena-heading">Reflejos de Arena</h2>
     <p class="arena-sub">Ronda <span id="reflex-round">1</span> / 5 · Puntos: <strong id="reflex-score" class="gold-text">0</strong> · Último: <span id="reflex-ms">—</span></p>
@@ -629,7 +175,7 @@
     </div>
   </section>
 
-  <!-- PLAYER NAME ONBOARDING MODAL (SHOWN ON PORTAL ENTRY) -->
+  <!-- PLAYER NAME ONBOARDING MODAL -->
   <div class="name-modal-overlay hidden" id="player-name-modal" role="dialog" aria-modal="true" aria-labelledby="name-modal-title">
     <form class="name-modal-card" id="player-name-form" autocomplete="off">
       <span class="hub-kicker">Universo Ziwhats</span>
@@ -641,7 +187,7 @@
     </form>
   </div>
 
-  <!-- CRT OLD-TV POWER-OFF / SLOW POWER-ON LOADING OVERLAY -->
+  <!-- CRT TRANSITION OVERLAY -->
   <div class="crt-overlay hidden" id="crt-overlay" aria-hidden="true">
     <div class="crt-screen-flash"></div>
     <div class="crt-scanlines"></div>
@@ -653,18 +199,8 @@
     </div>
   </div>
 
-  <!-- MULTIPLAYER JOIN / SYSTEM TOAST -->
   <div class="net-toast hidden" id="net-toast" role="status" aria-live="polite"></div>
 
-  <script>
-    window.ziwhatsAudioBridge = {
-      musicEl: document.getElementById("bg-music"),
-      musicOn: true,
-      volume: 0.25,
-      inPalitos: false
-    };
-  </script>
-
-  <script type="module" src="render_js/main.js"></script>
+  <script type="module" src="render_js/portal.js"></script>
 </body>
 </html>

@@ -3123,3 +3123,244 @@ header {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
+
+/* ---- FIX TOP-BAR WRAPPING SO BADGES NEVER CLIP ---- */
+.top-bar {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.top-bar > * {
+  min-width: 0;
+}
+.story-badge {
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- EXPANDED FRIV PORTAL GRID (WITH MAINTENANCE CARDS) ---- */
+.hub-grid-all {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.hub-grid-all .hub-tile.featured {
+  grid-column: span 2;
+  min-height: 256px;
+}
+.hub-grid-all .hub-tile.mini-tile {
+  min-height: 220px;
+}
+.maint-tile {
+  border-color: rgba(245, 158, 11, 0.42);
+  background:
+    repeating-linear-gradient(-45deg, rgba(245, 158, 11, 0.04) 0px, rgba(245, 158, 11, 0.04) 10px, transparent 10px, transparent 20px),
+    linear-gradient(160deg, #1b1713 0%, #0d0a0c 100%);
+  opacity: 0.9;
+}
+.maint-tile:hover {
+  border-color: #fbbf24;
+  transform: translateY(-2px);
+}
+.maint-sign {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(120, 53, 15, 0.92), rgba(69, 26, 3, 0.96));
+  border: 1px solid #f59e0b;
+  color: #fef3c7;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+}
+.tag-maint {
+  background: rgba(245, 158, 11, 0.16) !important;
+  border-color: rgba(245, 158, 11, 0.5) !important;
+  color: #fde68a !important;
+}
+.cta-muted {
+  color: #fbbf24 !important;
+  opacity: 0.82;
+}
+@media (max-width: 860px) {
+  .hub-grid-all { grid-template-columns: 1fr; }
+  .hub-grid-all .hub-tile.featured { grid-column: span 1; }
+}
+
+/* ---- CHARACTER SELECT: BLINKING P1 / P2 + OPENING GATE REVEAL ---- */
+.select-preview-wrap {
+  position: relative;
+  overflow: hidden;
+}
+.slot-prompt-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  pointer-events: none;
+  z-index: 3;
+}
+.slot-prompt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  transition: opacity 0.25s ease;
+}
+.slot-prompt.hidden-slot {
+  opacity: 0;
+}
+.blink-tag {
+  font-size: 2.3rem;
+  font-weight: 900;
+  letter-spacing: 5px;
+  color: #fef08a;
+  text-shadow: 0 0 24px rgba(250, 204, 21, 0.85), 0 3px 0 #1f1204;
+  animation: p1Blink 0.95s ease-in-out infinite alternate;
+}
+.slot-prompt.p2 .blink-tag {
+  color: #fecaca;
+  text-shadow: 0 0 24px rgba(248, 113, 113, 0.78), 0 3px 0 #260707;
+}
+.slot-prompt small {
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: rgba(255, 248, 220, 0.82);
+  background: rgba(8, 6, 10, 0.65);
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 204, 21, 0.28);
+}
+@keyframes p1Blink {
+  from { opacity: 0.28; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1.06); }
+}
+
+.select-reveal-gates {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  overflow: hidden;
+}
+.gate-half {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background: linear-gradient(180deg, #1b1310 0%, #09070a 100%);
+  border: 1px solid rgba(246, 196, 69, 0.45);
+}
+.gate-left { left: 0; border-right: 2px solid var(--gold); }
+.gate-right { right: 0; border-left: 2px solid var(--gold); }
+.gate-seam-glow {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  transform: translateX(-50%);
+  background: #fffbeb;
+  box-shadow: 0 0 28px 10px rgba(250, 204, 21, 0.75);
+  opacity: 0;
+}
+.select-reveal-gates.opening .gate-left {
+  animation: gateOpenLeft 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.select-reveal-gates.opening .gate-right {
+  animation: gateOpenRight 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.select-reveal-gates.opening .gate-seam-glow {
+  animation: seamFlash 0.65s ease-out forwards;
+}
+@keyframes gateOpenLeft {
+  0% { transform: translateX(0); opacity: 1; }
+  100% { transform: translateX(-105%); opacity: 0.2; }
+}
+@keyframes gateOpenRight {
+  0% { transform: translateX(0); opacity: 1; }
+  100% { transform: translateX(105%); opacity: 0.2; }
+}
+@keyframes seamFlash {
+  0% { opacity: 1; width: 10px; }
+  45% { opacity: 0.9; width: 42px; }
+  100% { opacity: 0; width: 160px; }
+}
+
+/* ---- ROSTER LOCK SHUTTER (OPENS ON ANY KEY PRESS OR CLICK) ---- */
+.roster-grid-shell {
+  position: relative;
+}
+.roster-lock-curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: radial-gradient(circle at 50% 50%, rgba(44, 28, 12, 0.88) 0%, rgba(10, 7, 11, 0.95) 100%);
+  border: 1px solid rgba(246, 196, 69, 0.52);
+  border-radius: 10px;
+  color: var(--gold-bright);
+  cursor: pointer;
+  transition: opacity 0.45s var(--ease-out), transform 0.45s var(--ease-out);
+}
+.roster-lock-curtain.opening {
+  opacity: 0;
+  transform: scale(1.06);
+  pointer-events: none;
+}
+.curtain-p1 {
+  font-size: 2rem;
+  font-weight: 900;
+  letter-spacing: 6px;
+  animation: p1Blink 0.9s ease-in-out infinite alternate;
+}
+.curtain-hint {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  color: #f3e8d2;
+}
+
+/* ---- SWAPPING ROSTER <-> COSMETICS PANEL + DOUBLE CONFIRM BAR ---- */
+.swap-box {
+  min-height: 220px;
+}
+#roster-view, #cosmetics-view {
+  animation: panelFade 0.24s var(--ease-out);
+}
+.confirm-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(201, 151, 56, 0.22);
+}
+.confirm-bar .confirm-god-btn {
+  min-width: 190px;
+}
+.confirm-bar .confirm-god-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  box-shadow: none;
+}
