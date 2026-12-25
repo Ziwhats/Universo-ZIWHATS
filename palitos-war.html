@@ -6,7 +6,7 @@
   <title>Palitos War: Dioses &amp; Titanes · Universo Ziwhats</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%239a3412' stroke='%23f6c445' stroke-width='4'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fff0a8'%3E%E2%9A%94%3C/text%3E%3C/svg%3E" />
   <meta name="description" content="Arena de combate elemental con 9 deidades, duelos en línea P2P, votación de escenarios, modo historia, choque de ultimates y arenas destructibles." />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261225b" />
   <link rel="preload" as="image" href="img/story/greek_01_gods.jpg" />
   <link rel="preload" as="image" href="img/story/greek_02_humans.jpg" />
   <link rel="preload" as="image" href="img/story/greek_03_shadow.jpg" />
@@ -391,11 +391,11 @@
   <section class="panel hidden story-map-screen" id="story-map-screen" aria-label="Mapa del Modo Historia">
     <div class="top-bar story-map-topbar">
       <div>
-        <span class="hub-kicker">Modo Historia · Voltaris (Mortal)</span>
-        <h2 class="arena-heading">Senda hacia Solaris</h2>
+        <span class="hub-kicker">Modo Historia · Voltaris (Dios del Rayo)</span>
+        <h2 class="arena-heading">Senda hacia Solarius</h2>
       </div>
       <div class="story-map-top-actions">
-        <span class="story-badge" id="story-map-progress">0 / 11 nodos</span>
+        <span class="story-badge" id="story-map-progress">0 / 11 niveles</span>
         <button type="button" class="pill-btn" id="btn-story-watch-intro">Ver Prólogo</button>
         <button type="button" class="pill-btn" id="btn-story-map-menu">← Menú</button>
       </div>
@@ -421,12 +421,12 @@
 
     <div class="story-node-card" id="story-node-card">
       <div class="story-node-info">
-        <span class="story-node-tag" id="story-node-tag">Selecciona un camino</span>
+        <span class="story-node-tag" id="story-node-tag">Siguiente nivel</span>
         <h3 id="story-node-title">Senda del Despertar</h3>
-        <p id="story-node-sub">Elige un nodo iluminado para avanzar en tu entrenamiento.</p>
+        <p id="story-node-sub">Elige el siguiente nivel iluminado para avanzar en tu camino.</p>
         <div class="story-node-rewards" id="story-node-rewards"></div>
       </div>
-      <button type="button" class="start-fight-btn" id="btn-story-enter-node">¡Entrar al Combate!</button>
+      <button type="button" class="start-fight-btn" id="btn-story-enter-node">Siguiente nivel →</button>
     </div>
   </section>
 
@@ -675,10 +675,10 @@
         <button type="button" class="pill-btn" id="btn-story-save-close" aria-label="Cerrar">✕</button>
       </div>
       <div class="story-save-summary hidden" id="story-save-summary">
-        <strong id="story-save-progress-txt">Progreso guardado: 0 / 11 nodos</strong>
-        <span id="story-save-gear-txt">Armadura: Sin Armadura · 0 habilidades</span>
+        <strong id="story-save-progress-txt">Progreso guardado: 0 / 11 niveles</strong>
+        <span id="story-save-gear-txt">Armadura: Armadura del Rayo · 0 habilidades</span>
       </div>
-      <p class="arena-note" id="story-save-desc">Comienza como un mortal sin armadura y escala hasta enfrentar a Solaris, el último dios protegido.</p>
+      <p class="arena-note" id="story-save-desc">Controlas a Voltaris, el Dios del Rayo. Ábrete camino contra guardias, golems y protectores hasta Solarius.</p>
       <div class="story-save-actions">
         <button type="button" class="start-fight-btn hidden" id="btn-story-continue">Continuar Partida</button>
         <button type="button" class="start-fight-btn" id="btn-story-new">Nueva Partida</button>
@@ -756,6 +756,6 @@
       inPalitos: true
     };
   </script>
-  <script type="module" src="render_js/main.js"></script>
+  <script type="module" src="render_js/main.js?v=20261225b"></script>
 </body>
 </html>

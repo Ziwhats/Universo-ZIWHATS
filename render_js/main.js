@@ -1327,11 +1327,11 @@ function openStorySaveModal() {
   if (ui.btnStoryContinue) ui.btnStoryContinue.classList.toggle("hidden", !hasSave);
   if (hasSave) {
     const arm = getEquippedArmorObj();
-    if (ui.storySaveProgressTxt) ui.storySaveProgressTxt.textContent = `Progreso guardado: ${storySave.completedNodes.length} / ${STORY_MAP_NODES.length} nodos${storySave.storyBeaten ? " · ¡Completado!" : ""}`;
+    if (ui.storySaveProgressTxt) ui.storySaveProgressTxt.textContent = `Progreso guardado: ${storySave.completedNodes.length} / ${STORY_MAP_NODES.length} niveles${storySave.storyBeaten ? " · ¡Completado!" : ""}`;
     if (ui.storySaveGearTxt) ui.storySaveGearTxt.textContent = `Armadura: ${arm.name} · ${storySave.unlockedSkills.length} habilidades`;
-    if (ui.storySaveDesc) ui.storySaveDesc.textContent = "Continúa tu camino hacia Solaris o empieza una Nueva Partida desde cero (mortal sin armadura).";
+    if (ui.storySaveDesc) ui.storySaveDesc.textContent = "Continúa tu camino hacia Solarius o empieza una Nueva Partida desde cero.";
   } else if (ui.storySaveDesc) {
-    ui.storySaveDesc.textContent = "Eres el futuro Dios del Rayo, aún un hombre mortal sin armadura. Ábrete camino contra guardias, golems y protectores hasta Solaris.";
+    ui.storySaveDesc.textContent = "Controlas a Voltaris, el Dios del Rayo. Ábrete camino contra guardias, golems y protectores hasta Solarius.";
   }
   ui.storySaveModal.classList.remove("hidden");
 }
@@ -1415,13 +1415,13 @@ function drawStoryMapCanvas() {
   const w = cv.width, h = cv.height;
   // Aged Greek parchment / terracotta map backdrop
   const bg = c2.createRadialGradient(w * 0.5, h * 0.5, 40, w * 0.5, h * 0.5, 680);
-  bg.addColorStop(0, "#3b2718");
-  bg.addColorStop(0.6, "#24170e");
+  bg.addColorStop(0, "#46301d");
+  bg.addColorStop(0.58, "#291b10");
   bg.addColorStop(1, "#120b07");
   c2.fillStyle = bg;
   c2.fillRect(0, 0, w, h);
 
-  // Subtle Greek compass grid & mountains
+  // Subtle Greek compass grid
   c2.strokeStyle = "rgba(217,149,62,0.1)";
   c2.lineWidth = 1;
   for (let gx = 80; gx < w; gx += 120) {
@@ -1430,9 +1430,42 @@ function drawStoryMapCanvas() {
   for (let gy = 70; gy < h; gy += 90) {
     c2.beginPath(); c2.moveTo(0, gy); c2.lineTo(w, gy); c2.stroke();
   }
-  // Golden solar crest near Solaris node (right side)
-  const sg = c2.createRadialGradient(w * 0.91, h * 0.5, 10, w * 0.91, h * 0.5, 160);
-  sg.addColorStop(0, "rgba(250,204,21,0.3)");
+  // Ornate inner scroll border
+  c2.strokeStyle = "rgba(246,196,69,0.28)";
+  c2.lineWidth = 2;
+  c2.strokeRect(14, 14, w - 28, h - 28);
+  c2.strokeStyle = "rgba(246,196,69,0.12)";
+  c2.lineWidth = 1;
+  c2.strokeRect(22, 22, w - 44, h - 44);
+
+  // Stylized ancient mountain ridges across the parchment
+  const peaks = [[150, 95], [200, 108], [390, 355], [440, 338], [670, 75], [715, 92], [855, 360], [900, 345]];
+  c2.strokeStyle = "rgba(217,149,62,0.22)";
+  c2.fillStyle = "rgba(20,12,8,0.45)";
+  c2.lineWidth = 1.6;
+  peaks.forEach(([px, py]) => {
+    c2.beginPath();
+    c2.moveTo(px - 36, py + 24); c2.lineTo(px, py - 18); c2.lineTo(px + 36, py + 24);
+    c2.closePath(); c2.fill(); c2.stroke();
+  });
+
+  // Compass rose in bottom-left corner
+  c2.save();
+  c2.translate(92, h - 72);
+  c2.strokeStyle = "rgba(246,196,69,0.28)";
+  c2.lineWidth = 1.3;
+  c2.beginPath(); c2.arc(0, 0, 28, 0, Math.PI * 2); c2.stroke();
+  for (let i = 0; i < 4; i++) {
+    c2.rotate(Math.PI / 2);
+    c2.beginPath(); c2.moveTo(0, -34); c2.lineTo(6, 0); c2.lineTo(0, 8); c2.lineTo(-6, 0); c2.closePath();
+    c2.fillStyle = i === 0 ? "rgba(250,204,21,0.48)" : "rgba(217,149,62,0.22)";
+    c2.fill();
+  }
+  c2.restore();
+
+  // Golden solar crest near Solarius node (right side)
+  const sg = c2.createRadialGradient(w * 0.91, h * 0.5, 10, w * 0.91, h * 0.5, 165);
+  sg.addColorStop(0, "rgba(250,204,21,0.34)");
   sg.addColorStop(1, "rgba(0,0,0,0)");
   c2.fillStyle = sg;
   c2.fillRect(0, 0, w, h);
@@ -1463,7 +1496,7 @@ function drawStoryMapCanvas() {
 }
 function renderStoryMap() {
   if (!storySave) storySave = createInitialStorySave();
-  if (ui.storyMapProgress) ui.storyMapProgress.textContent = `${storySave.completedNodes.length} / ${STORY_MAP_NODES.length} nodos`;
+  if (ui.storyMapProgress) ui.storyMapProgress.textContent = `${storySave.completedNodes.length} / ${STORY_MAP_NODES.length} niveles`;
   // Armor equip buttons
   if (ui.storyArmorRow) {
     ui.storyArmorRow.innerHTML = "";
@@ -1563,14 +1596,14 @@ function renderStoryMap() {
     }
   }
   if (ui.btnStoryEnterNode) {
-    ui.btnStoryEnterNode.textContent = cur.type === "boss" ? "¡Desafiar a Solaris!" : (isDone ? "Repetir Combate" : "¡Entrar al Combate!");
+    ui.btnStoryEnterNode.textContent = cur.type === "boss" ? "¡Desafiar a Solarius!" : (isDone ? "Repetir nivel" : "Siguiente nivel →");
   }
 }
 function startStoryNodeBattle(node) {
   if (!node) return;
   gameMode = "story";
   activeStoryNode = node;
-  p1Id = "rayo"; // Always Voltaris (mortal without armor initially!)
+  p1Id = "voltaris"; // Real Dios del Rayo (never fallback to Ignis!)
   stageId = node.stage || "ruins";
   punchLimit = DEFAULT_PUNCH_LIMIT;
   kickLimit = DEFAULT_KICK_LIMIT;
@@ -2152,12 +2185,13 @@ function initMatch(resetStory = true, presetDialogue = null, stageNote = "") {
   let f2 = FIGHTERS.find((f) => f.id === p2Id) || FIGHTERS[5];
   let extraEnemyTemplates = [];
   let isStoryFiller = false;
+  let isStoryGolemBoss = false;
   ui.btnNext.classList.add("hidden");
   if (gameMode === "story") {
     const node = activeStoryNode || STORY_MAP_NODES[0];
     activeStoryNode = node;
-    // Protagonist is ALWAYS Voltaris (mortal without armor initially!)
-    const baseHero = FIGHTERS.find((f) => f.id === "rayo") || FIGHTERS[0];
+    // Protagonist is ALWAYS Voltaris (real Dios del Rayo — normal head & lightning armor!)
+    const baseHero = FIGHTERS.find((f) => f.id === "voltaris") || FIGHTERS[4];
     const arm = getEquippedArmorObj();
     const skillSp = hasStorySkill("paso_relampago") ? 15 : 0;
     const skillDmg = hasStorySkill("chispa_mortal") ? 1.15 : 1.0;
@@ -2165,13 +2199,13 @@ function initMatch(resetStory = true, presetDialogue = null, stageNote = "") {
     f1 = {
       ...baseHero,
       ...arm.override,
-      name: arm.id === "none" ? "Voltaris (Mortal)" : `Voltaris · ${arm.shortName}`,
-      shortName: arm.id === "none" ? "Mortal" : "Voltaris",
+      name: `Voltaris · ${arm.shortName}`,
+      shortName: "Voltaris",
       maxHp: baseHero.maxHp + arm.hpBonus,
-      lightDmg: Math.round(baseHero.lightDmg * arm.dmgMult * skillDmg),
-      kickDmg: Math.round(baseHero.kickDmg * arm.dmgMult * skillDmg),
-      comboDmg: Math.round(baseHero.comboDmg * arm.dmgMult * skillSpec),
-      heavyDmg: Math.round(baseHero.heavyDmg * arm.dmgMult * skillSpec),
+      lightDmg: Math.max(4, Math.round(baseHero.lightDmg * arm.dmgMult * skillDmg)),
+      kickDmg: Math.max(6, Math.round(baseHero.kickDmg * arm.dmgMult * skillDmg)),
+      comboDmg: Math.max(14, Math.round(baseHero.comboDmg * arm.dmgMult * skillSpec)),
+      heavyDmg: Math.max(26, Math.round(baseHero.heavyDmg * arm.dmgMult * skillSpec)),
       capeStyle: arm.cape,
       auraStyle: arm.aura,
       storyDefMult: arm.defMult,
@@ -2180,20 +2214,23 @@ function initMatch(resetStory = true, presetDialogue = null, stageNote = "") {
     };
     if (node.enemies && node.enemies.length > 0) {
       isStoryFiller = true;
+      isStoryGolemBoss = node.enemies.length === 1 && node.enemies[0] === "golem";
       f2 = STORY_ENEMIES[node.enemies[0]] || STORY_ENEMIES.guardia;
       extraEnemyTemplates = node.enemies.slice(1).map((k) => STORY_ENEMIES[k]).filter(Boolean);
     } else {
-      f2 = FIGHTERS.find((f) => f.id === (node.bossFighterId || "sol")) || FIGHTERS[1];
+      f2 = FIGHTERS.find((f) => f.id === (node.bossFighterId || "solarius")) || FIGHTERS[1];
     }
     ui.storyIndicator.classList.remove("hidden");
-    ui.storyIndicator.textContent = isStoryFiller
-      ? `${node.title} · ${node.enemies.length} Enemigo${node.enemies.length > 1 ? "s" : ""}`
-      : `JEFE FINAL · ${f2.name}`;
+    ui.storyIndicator.textContent = isStoryGolemBoss
+      ? `${node.title} · Jefe Golem`
+      : isStoryFiller
+        ? `${node.title} · ${node.enemies.length} Enemigo${node.enemies.length > 1 ? "s" : ""}`
+        : `JEFE FINAL · ${f2.name}`;
   } else {
     ui.storyIndicator.classList.add("hidden");
   }
   const c1 = gameMode === "story"
-    ? { tint: "default", aura: f1.auraStyle || "off", cape: f1.capeStyle || "none", badge: "MORTAL" }
+    ? { tint: "default", aura: f1.auraStyle || "classic", cape: f1.capeStyle || "short", badge: "RAYO" }
     : (isOnlineActive() ? (localIsHost ? myCosmetics : remoteCosmetics) : myCosmetics);
   const c2 = isOnlineActive()
     ? (localIsHost ? remoteCosmetics : myCosmetics)
@@ -2209,11 +2246,13 @@ function initMatch(resetStory = true, presetDialogue = null, stageNote = "") {
   lastRoundWinnerKey = "p1";
   armorPieces = [];
   const p1Saved = gameMode === "story"
-    ? { cosmetics: c1, sp: f1.storyStartSp || 0, guards: guardLimit + (f1.storyExtraGuards || 0), armor: f1.isUnarmored ? 0 : 100 }
+    ? { cosmetics: c1, sp: f1.storyStartSp || 0, guards: guardLimit + (f1.storyExtraGuards || 0), armor: 100 }
     : { cosmetics: c1 };
   const p1State = createFighterState(f1, 1, false, p1Saved);
-  if (gameMode === "story" && f1.isUnarmored) { p1State.isUnarmored = true; p1State.armorIntegrity = 0; }
-  if (gameMode === "story") { p1State.storyDefMult = f1.storyDefMult || 1; }
+  if (gameMode === "story") {
+    p1State.isUnarmored = false;
+    p1State.storyDefMult = f1.storyDefMult || 1;
+  }
   const extraEnemies = extraEnemyTemplates.map((tpl, idx) =>
     createFighterState(tpl, -1, true, { cosmetics: c2, x: P2_HOME + 94 * (idx + 1) })
   );
@@ -2222,6 +2261,9 @@ function initMatch(resetStory = true, presetDialogue = null, stageNote = "") {
     p2: createFighterState(f2, -1, !isOnlineActive(), { cosmetics: c2 }),
     extraEnemies,
     isStoryFiller,
+    isStoryGolemBoss,
+    golemEnraged: false,
+    golemCarryP1Hp: null,
     p1Armor: p1State.armorIntegrity,
     p2Armor: 100,
     p1ArmorParts: createDefaultArmorParts(),
@@ -2244,43 +2286,68 @@ function initMatch(resetStory = true, presetDialogue = null, stageNote = "") {
 }
 function startNextRound() {
   state.round++;
-  let f1T = FIGHTERS.find((f) => f.id === state.p1.id) || FIGHTERS[0];
-  let f2T = FIGHTERS.find((f) => f.id === state.p2.id) || FIGHTERS[1];
+  let f1T = FIGHTERS.find((f) => f.id === state.p1.id) || FIGHTERS[4];
+  let f2T = (gameMode === "story" && state.isStoryFiller)
+    ? (STORY_ENEMIES[(activeStoryNode && activeStoryNode.enemies[0]) || "golem"] || STORY_ENEMIES.golem)
+    : (FIGHTERS.find((f) => f.id === state.p2.id) || FIGHTERS[1]);
   let c1 = isOnlineActive() ? (localIsHost ? myCosmetics : remoteCosmetics) : myCosmetics;
-  const c2 = isOnlineActive() ? (localIsHost ? remoteCosmetics : myCosmetics) : (gameMode === "story" ? { tint: "default", aura: "classic", cape: "long", badge: "DIOS" } : p2LocalCosmetics);
+  const c2 = isOnlineActive() ? (localIsHost ? remoteCosmetics : myCosmetics) : (gameMode === "story" ? { tint: "default", aura: "classic", cape: f2T.capeStyle || "none", badge: state.isStoryGolemBoss ? "TITÁN" : "DIOS" } : p2LocalCosmetics);
+  const triggerGolemPhase2 = !!(gameMode === "story" && state.isStoryGolemBoss && state.p1Wins >= 1 && !state.golemEnraged);
   if (gameMode === "story") {
-    const baseHero = FIGHTERS.find((f) => f.id === "rayo") || FIGHTERS[0];
+    const baseHero = FIGHTERS.find((f) => f.id === "voltaris") || FIGHTERS[4];
     const arm = getEquippedArmorObj();
     const skillDmg = hasStorySkill("chispa_mortal") ? 1.15 : 1.0;
     const skillSpec = hasStorySkill("tormenta_ascendente") ? 1.25 : 1.0;
     f1T = {
       ...baseHero,
       ...arm.override,
-      name: arm.id === "none" ? "Voltaris (Mortal)" : `Voltaris · ${arm.shortName}`,
-      shortName: arm.id === "none" ? "Mortal" : "Voltaris",
+      name: `Voltaris · ${arm.shortName}`,
+      shortName: "Voltaris",
       maxHp: baseHero.maxHp + arm.hpBonus,
-      lightDmg: Math.round(baseHero.lightDmg * arm.dmgMult * skillDmg),
-      kickDmg: Math.round(baseHero.kickDmg * arm.dmgMult * skillDmg),
-      comboDmg: Math.round(baseHero.comboDmg * arm.dmgMult * skillSpec),
-      heavyDmg: Math.round(baseHero.heavyDmg * arm.dmgMult * skillSpec),
+      lightDmg: Math.max(4, Math.round(baseHero.lightDmg * arm.dmgMult * skillDmg)),
+      kickDmg: Math.max(6, Math.round(baseHero.kickDmg * arm.dmgMult * skillDmg)),
+      comboDmg: Math.max(14, Math.round(baseHero.comboDmg * arm.dmgMult * skillSpec)),
+      heavyDmg: Math.max(26, Math.round(baseHero.heavyDmg * arm.dmgMult * skillSpec)),
       capeStyle: arm.cape,
       auraStyle: arm.aura,
       storyDefMult: arm.defMult
     };
-    c1 = { tint: "default", aura: f1T.auraStyle || "off", cape: f1T.capeStyle || "none", badge: "MORTAL" };
+    c1 = { tint: "default", aura: f1T.auraStyle || "classic", cape: f1T.capeStyle || "short", badge: "RAYO" };
+  }
+  if (triggerGolemPhase2) {
+    state.golemEnraged = true;
+    f2T = {
+      ...f2T,
+      name: "Golem Gigante de Basalto",
+      shortName: "Golem Gigante",
+      maxHp: Math.round(f2T.maxHp * 1.15),
+      lightDmg: Math.round(f2T.lightDmg * 1.3),
+      kickDmg: Math.round(f2T.kickDmg * 1.3),
+      comboDmg: Math.round(f2T.comboDmg * 1.3),
+      heavyDmg: Math.round(f2T.heavyDmg * 1.3)
+    };
   }
   state.p1 = createFighterState(f1T, 1, false, {
-    cosmetics: c1, armor: f1T.isUnarmored ? 0 : state.p1Armor, armorParts: state.p1ArmorParts, punches: state.p1.punchesLeft, kicks: state.p1.kicksLeft,
+    cosmetics: c1, armor: state.p1Armor, armorParts: state.p1ArmorParts, punches: state.p1.punchesLeft, kicks: state.p1.kicksLeft,
     guards: state.p1.guardsLeft
   });
   if (gameMode === "story") {
-    state.p1.isUnarmored = !!f1T.isUnarmored;
+    state.p1.isUnarmored = false;
     state.p1.storyDefMult = f1T.storyDefMult || 1;
+    // Keep the SAME player HP between rounds when fighting the Golem!
+    if (state.isStoryGolemBoss && state.golemCarryP1Hp !== null) {
+      state.p1.hp = Math.max(1, Math.min(state.p1.maxHp, state.golemCarryP1Hp));
+    }
   }
   state.p2 = createFighterState(f2T, -1, !isOnlineActive(), {
     cosmetics: c2, armor: state.p2Armor, armorParts: state.p2ArmorParts, punches: state.p2.punchesLeft, kicks: state.p2.kicksLeft,
     guards: state.p2.guardsLeft
   });
+  if (state.golemEnraged && state.isStoryGolemBoss) {
+    state.p2.scaleOverride = 1.32;
+    state.p2.wideBody = true;
+    state.p2.inRage = true;
+  }
   state.turn = "animating";
   state.winner = null;
   activeUlt = null; actionSeq = null;
@@ -2291,12 +2358,25 @@ function startNextRound() {
   cam = { zoom: 1, x: WORLD_W / 2, y: H / 2, shake: 0 };
   ui.comboBar.classList.add("hidden");
 
-    sfxRoundStart();
-  const isFinal = state.p1Wins === 1 && state.p2Wins === 1;
-  triggerBanner(isFinal ? "RONDA FINAL" : `RONDA ${state.round}`, "¡PELEEN!", isFinal ? "#ef4444" : "#facc15", 1.25);
+  sfxRoundStart();
+  if (triggerGolemPhase2) {
+    cam.shake = 22;
+    screenFlash = { color: "#f59e0b", alpha: 0.45 };
+    sfxColossusGrow();
+    addStageImpact(stageDamage, stageId, state.p2.x, 2.0, GROUND_Y, getGfx().maxDebris);
+    spawnSparks(state.p2.x, state.p2.y - 90, "#fbbf24", 26, 9, true);
+    showUltDialogue("Golem de Basalto", "HUMANOS!!!!");
+    addFloatingText(state.p2.x, state.p2.y - 190, "HUMANOS!!!!", "#fde047", true);
+    triggerBanner("¡SE REARMA!", "GOLEM GIGANTE · HUMANOS!!!!", "#f59e0b", 1.8);
+    ui.combatLog.textContent = `¡El Golem cae y se rearma aún más gigante! "HUMANOS!!!!" Tu HP se mantiene (${state.p1.hp}/${state.p1.maxHp}).`;
+  } else {
+    const isFinal = state.p1Wins === 1 && state.p2Wins === 1;
+    triggerBanner(isFinal ? "RONDA FINAL" : `RONDA ${state.round}`, "¡PELEEN!", isFinal ? "#ef4444" : "#facc15", 1.25);
+  }
   resetTurnTimer();
   syncUI();
   schedule(() => {
+    hideUltDialogue();
     if (activeScreen === "fight" && state && !state.matchOver && state.turn === "animating") {
       provokesThisTurn = 0;
       state.turn = lastRoundWinnerKey || "p1";
@@ -2304,7 +2384,7 @@ function startNextRound() {
       syncUI();
       if (!isOnlineActive() && state.turn === "p2") schedule(executeEnemyTurn, 480);
     }
-  }, 900);
+  }, triggerGolemPhase2 ? 1900 : 900);
 }
                                                   // ---- HUD & COMBO BAR ----
 function renderDots(el, count) {
@@ -2586,7 +2666,10 @@ function finishRound(p1Won) {
   schedule(() => { timeScale = 1; }, 620);
   schedule(() => { sfxVictory(p1Won === (mySideKey() === "p1")); }, 520);
   syncUI();
-  const winsNeeded = (gameMode === "story" && state.isStoryFiller) ? 1 : 2;
+  const winsNeeded = (gameMode === "story" && state.isStoryFiller && !state.isStoryGolemBoss) ? 1 : 2;
+  if (gameMode === "story" && state.isStoryGolemBoss && p1Won && !state.golemEnraged) {
+    state.golemCarryP1Hp = Math.max(1, state.p1.hp);
+  }
   if (state.p1Wins >= winsNeeded || state.p2Wins >= winsNeeded) {
     state.matchOver = true;
     const didIWin = winner === state[mySideKey()];
@@ -2594,7 +2677,7 @@ function finishRound(p1Won) {
       if (didIWin) completeStoryNodeVictory();
       else addProfileReward(8, 12);
       ui.btnPmChars.textContent = didIWin ? "Mapa Historia →" : "Volver al Mapa";
-      ui.btnPmRematch.textContent = didIWin ? "Repetir Nodo" : "Reintentar";
+      ui.btnPmRematch.textContent = didIWin ? "Repetir nivel" : "Reintentar";
       ui.pmBadge.textContent = activeStoryNode ? `MODO HISTORIA · ${activeStoryNode.title}` : "MODO HISTORIA";
     } else {
       ui.btnPmChars.textContent = "Selección de Personajes";
@@ -2607,7 +2690,7 @@ function finishRound(p1Won) {
     ui.pmSub.textContent = isOnlineActive()
       ? (localIsHost ? "Elige la siguiente pantalla (tú decides como Host, sin desconectarte)." : "Vota qué hacer ahora (la decisión del Host es final).")
       : (gameMode === "story" && didIWin && activeStoryNode && activeStoryNode.id === "n5_solaris"
-        ? "¡Derrotaste a Solaris, el último dios protegido! La leyenda del rayo ha nacido."
+        ? "¡Derrotaste a Solarius, el último dios protegido! La leyenda del rayo ha nacido."
         : `${winner.name} se alza con la victoria.`);
     pmHostVote = null; pmGuestVote = null;
     updatePostmatchVotesUI();
@@ -2617,10 +2700,15 @@ function finishRound(p1Won) {
       }
     }, 1150);
   } else {
-    ui.combatLog.textContent = `¡${winner.name} gana Ronda ${state.round}! (${state.p1Wins}-${state.p2Wins})`;
+    if (gameMode === "story" && state.isStoryGolemBoss && p1Won && !state.golemEnraged) {
+      ui.combatLog.textContent = `¡El Golem cae en pedazos... pero algo tiembla bajo las piedras!`;
+      triggerBanner("¡CAYÓ...!", "LAS ROCAS SE MUEVEN...", "#f59e0b", 1.7);
+    } else {
+      ui.combatLog.textContent = `¡${winner.name} gana Ronda ${state.round}! (${state.p1Wins}-${state.p2Wins})`;
+    }
     schedule(() => {
       if (activeScreen === "fight" && state && !state.matchOver) startNextRound();
-    }, 2400);
+    }, (gameMode === "story" && state.isStoryGolemBoss && p1Won && !state.golemEnraged) ? 2000 : 2400);
   }
 }
 

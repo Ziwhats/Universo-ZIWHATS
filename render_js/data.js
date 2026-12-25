@@ -243,13 +243,13 @@ export const DIFFICULTY = {
     clashChance: 0.78
   },
   god: {
-    aiHpMult: 1.12,
-    aiDmgMult: 1.1,
+    aiHpMult: 1.18,
+    aiDmgMult: 1.28,
     ultChance: 0.9,
-    guardChance: 0.3,
-    parryChance: 0.24,
-    comboChance: 0.78,
-    moveChance: 0.42,
+    guardChance: 0.34,
+    parryChance: 0.26,
+    comboChance: 0.8,
+    moveChance: 0.44,
     clashChance: 0.95
   }
 };
