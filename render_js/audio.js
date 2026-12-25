@@ -1,4 +1,11 @@
 let soundEnabled = true;
+let musicEnabled = true;
+let portalMusicVol = 0.25;
+let portalMusicWant = false;
+let portalMusicTimer = null;
+let portalGain = null;
+let portalChordIdx = 0;
+
 let audioCtx = null;
 let masterGain = null;
 let reverbSend = null;
@@ -6,8 +13,7 @@ let noiseBuf = null;
 let ambientNodes = null;
 let currentStageAmbience = null;
 
-function ensureAudio() {
-  if (!soundEnabled) return null;
+function ensureBaseAudio() {
   if (!audioCtx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
@@ -22,7 +28,9 @@ function ensureAudio() {
     masterGain.gain.value = 0.85;
     masterGain.connect(comp);
     comp.connect(audioCtx.destination);
-    // Procedural arena reverb impulse (1.4s lush cavern/coliseum tail)
+    portalGain = audioCtx.createGain();
+    portalGain.gain.value = musicEnabled ? portalMusicVol * 0.65 : 0;
+    portalGain.connect(comp);
     try {
       const rate = audioCtx.sampleRate;
       const len = Math.floor(rate * 1.45);
@@ -44,7 +52,6 @@ function ensureAudio() {
     } catch {
       reverbSend = null;
     }
-    // Reusable 2.5s white noise buffer
     const nLen = Math.floor(audioCtx.sampleRate * 2.5);
     noiseBuf = audioCtx.createBuffer(1, nLen, audioCtx.sampleRate);
     const nd = noiseBuf.getChannelData(0);
@@ -56,10 +63,36 @@ function ensureAudio() {
   return audioCtx;
 }
 
+function ensureAudio() {
+  if (!soundEnabled) return null;
+  return ensureBaseAudio();
+}
+
 export function setSoundEnabled(enabled) {
   soundEnabled = !!enabled;
-  if (!soundEnabled) stopAmbience();
+  if (!soundEnabled) stopAmbience(false);
   else if (currentStageAmbience) startAmbience(currentStageAmbience);
+}
+
+export function setMusicEnabled(enabled) {
+  musicEnabled = !!enabled;
+  if (portalGain && audioCtx) {
+    const t = audioCtx.currentTime;
+    portalGain.gain.cancelScheduledValues(t);
+    portalGain.gain.setTargetAtTime(musicEnabled && portalMusicWant ? portalMusicVol * 0.65 : 0, t, 0.14);
+  }
+  if (musicEnabled && portalMusicWant && !portalMusicTimer) {
+    startPortalMusic();
+  }
+}
+
+export function setPortalMusicVolume(vol01) {
+  portalMusicVol = Math.max(0, Math.min(1, Number(vol01) || 0));
+  if (portalGain && audioCtx) {
+    const t = audioCtx.currentTime;
+    portalGain.gain.cancelScheduledValues(t);
+    portalGain.gain.setTargetAtTime(musicEnabled && portalMusicWant ? portalMusicVol * 0.65 : 0, t, 0.08);
+  }
 }
 
 function connectOut(node, c, reverbAmount = 0) {
@@ -406,4 +439,142 @@ export function sfxDashBlink() {
 export function sfxVoidCollapse() {
   tone(220, 28, 0.65, "sawtooth", 0.22);
   noiseBurst(0.45, 320, 0.7, 0.16);
+}
+
+// ---- CRT TV TRANSITION SFX ----
+export function sfxCrtOff() {
+  const c = ensureAudio();
+  if (!c) return;
+  synthTone(1450, 95, 0.34, { type: "sine", vol: 0.12, reverb: 0.15 });
+  synthTone(220, 48, 0.26, { type: "triangle", vol: 0.18, reverb: 0.1 });
+  synthNoise(0.24, { filterType: "bandpass", freqStart: 1800, freqEnd: 260, q: 1.8, vol: 0.09, reverb: 0.12 });
+}
+
+export function sfxCrtOn() {
+  const c = ensureAudio();
+  if (!c) return;
+  synthTone(58, 320, 0.65, { type: "sine", vol: 0.14, attack: 0.08, reverb: 0.25 });
+  synthTone(440, 880, 0.42, { type: "triangle", vol: 0.09, delay: 0.12, attack: 0.06, reverb: 0.4 });
+  synthTone(659.25, 659.25, 0.55, { type: "sine", vol: 0.08, delay: 0.24, attack: 0.08, reverb: 0.45 });
+  synthNoise(0.22, { filterType: "highpass", freqStart: 1200, freqEnd: 3200, q: 1.2, vol: 0.045, reverb: 0.1 });
+}
+
+// ---- CHILL AMBIENT PORTAL MUSIC (procedurally generated, zero external files) ----
+const CHILL_CHORDS = [
+  [174.61, 220.0, 261.63, 329.63], // Fmaj7
+  [164.81, 196.0, 246.94, 293.66], // Em7
+  [146.83, 174.61, 220.0, 261.63], // Dm7
+  [130.81, 164.81, 196.0, 246.94]  // Cmaj7
+];
+const CHILL_PLUCKS = [
+  [523.25, 659.25, 783.99, 659.25],
+  [493.88, 587.33, 783.99, 587.33],
+  [440.0, 523.25, 659.25, 523.25],
+  [392.0, 493.88, 659.25, 587.33]
+];
+
+function playChillChordBar() {
+  if (!portalMusicWant || !musicEnabled || !audioCtx || !portalGain) return;
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+  const c = audioCtx;
+  const now = c.currentTime;
+  const idx = portalChordIdx % CHILL_CHORDS.length;
+  const chord = CHILL_CHORDS[idx];
+  const plucks = CHILL_PLUCKS[idx];
+  portalChordIdx++;
+
+  // Warm low-pass pad chord (4.4s lush swell)
+  const lp = c.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.setValueAtTime(640, now);
+  lp.Q.value = 0.8;
+  lp.connect(portalGain);
+
+  chord.forEach((freq, i) => {
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = i === 0 ? "triangle" : "sine";
+    osc.frequency.setValueAtTime(freq, now);
+    osc.detune.setValueAtTime((i - 1.5) * 4.5, now);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(i === 0 ? 0.14 : 0.085, now + 0.9);
+    g.gain.setValueAtTime(i === 0 ? 0.12 : 0.075, now + 2.8);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 4.4);
+    osc.connect(g);
+    g.connect(lp);
+    osc.start(now);
+    osc.stop(now + 4.48);
+  });
+
+  // Gentle soft sub-bass pulse
+  const bass = c.createOscillator();
+  const bg = c.createGain();
+  bass.type = "sine";
+  bass.frequency.setValueAtTime(chord[0] * 0.5, now);
+  bg.gain.setValueAtTime(0.0001, now);
+  bg.gain.linearRampToValueAtTime(0.16, now + 0.35);
+  bg.gain.exponentialRampToValueAtTime(0.0001, now + 3.6);
+  bass.connect(bg);
+  bg.connect(portalGain);
+  bass.start(now);
+  bass.stop(now + 3.7);
+
+  // Dreamy Rhodes-like pentatonic arpeggio notes
+  plucks.forEach((freq, i) => {
+    const t = now + 0.35 + i * 0.95;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.068, t + 0.06);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.55);
+    osc.connect(g);
+    g.connect(portalGain);
+    if (reverbSend) {
+      const rg = c.createGain();
+      rg.gain.value = 0.28;
+      g.connect(rg);
+      rg.connect(reverbSend);
+    }
+    osc.start(t);
+    osc.stop(t + 1.62);
+  });
+}
+
+export function startPortalMusic() {
+  portalMusicWant = true;
+  const c = ensureBaseAudio();
+  if (!c) return;
+  if (portalGain) {
+    const t = c.currentTime;
+    portalGain.gain.cancelScheduledValues(t);
+    portalGain.gain.setTargetAtTime(musicEnabled ? portalMusicVol * 0.65 : 0, t, 0.28);
+  }
+  if (portalMusicTimer) return;
+  playChillChordBar();
+  portalMusicTimer = setInterval(playChillChordBar, 4000);
+}
+
+export function stopPortalMusic() {
+  portalMusicWant = false;
+  if (portalMusicTimer) {
+    clearInterval(portalMusicTimer);
+    portalMusicTimer = null;
+  }
+  if (portalGain && audioCtx) {
+    const t = audioCtx.currentTime;
+    portalGain.gain.cancelScheduledValues(t);
+    portalGain.gain.setTargetAtTime(0, t, 0.18);
+  }
+}
+
+export function resumePortalMusicIfNeeded() {
+  if (portalMusicWant && audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  } else if (portalMusicWant && !audioCtx) {
+    startPortalMusic();
+  }
 }

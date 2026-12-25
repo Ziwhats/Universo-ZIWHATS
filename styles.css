@@ -2741,3 +2741,385 @@ header {
 .mb-6 { margin-bottom: 6px; }
 .mb-8 { margin-bottom: 8px; }
 .mt-8 { margin-top: 8px; }
+
+/* ---- HEADER PLAYER PROFILE PILL ---- */
+.pill-player {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: linear-gradient(180deg, rgba(36, 26, 22, 0.92), rgba(16, 12, 12, 0.96));
+  color: var(--gold-bright);
+  border: 1px solid rgba(201, 151, 56, 0.55);
+  border-radius: 999px;
+  padding: 5px 12px 5px 9px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s var(--ease-out);
+}
+.pill-player:hover {
+  border-color: var(--gold);
+  box-shadow: 0 0 14px rgba(246, 196, 69, 0.32);
+  transform: translateY(-1px);
+}
+.player-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.9);
+}
+
+/* ---- FRIV-STYLE MAIN PORTAL HUB ---- */
+.hub-screen {
+  padding: 24px 22px 26px;
+}
+.hub-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 16px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid rgba(201, 151, 56, 0.28);
+}
+.hub-kicker {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 3.4px;
+  text-transform: uppercase;
+  color: #fbbf24;
+  margin-bottom: 4px;
+}
+.hub-greeting {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--gold-bright);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(201, 151, 56, 0.12);
+  border: 1px solid rgba(201, 151, 56, 0.35);
+}
+.hub-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  gap: 16px;
+}
+.hub-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 256px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(201, 151, 56, 0.36);
+  background: linear-gradient(160deg, #1b151a 0%, #0d0a0f 100%);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+  transition: transform 0.2s var(--ease-out), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.hub-tile:hover {
+  transform: translateY(-4px);
+  border-color: var(--gold);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.78), 0 0 26px rgba(246, 196, 69, 0.25);
+}
+.hub-tile.featured {
+  border-color: rgba(246, 196, 69, 0.62);
+}
+.hub-tile-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.hub-tile-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(6, 5, 10, 0.14) 0%, rgba(6, 5, 10, 0.56) 46%, rgba(6, 5, 10, 0.94) 100%);
+  pointer-events: none;
+}
+.hub-mini-art {
+  position: absolute;
+  top: 22px;
+  right: 22px;
+  font-size: 4.2rem;
+  opacity: 0.24;
+  transition: transform 0.28s var(--ease-out), opacity 0.2s ease;
+  pointer-events: none;
+}
+.hub-tile:hover .hub-mini-art {
+  transform: scale(1.12) rotate(-6deg);
+  opacity: 0.42;
+}
+.hub-tile.mini-tile.reflex {
+  background: radial-gradient(circle at 80% 22%, rgba(245, 158, 11, 0.26), transparent 58%), linear-gradient(160deg, #1e1712 0%, #0d090b 100%);
+}
+.hub-tile.mini-tile.forge {
+  background: radial-gradient(circle at 80% 22%, rgba(239, 68, 68, 0.22), transparent 58%), linear-gradient(160deg, #1c1315 0%, #0d090b 100%);
+}
+.hub-tile-body {
+  position: relative;
+  z-index: 2;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hub-tile-body h2 {
+  font-size: 1.24rem;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  color: var(--gold-bright);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+}
+.hub-tile-body p {
+  font-size: 0.84rem;
+  color: #d6ccc2;
+  line-height: 1.42;
+}
+.hub-tile-body .tile-cta {
+  margin-top: 6px;
+  font-size: 0.8rem;
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+@media (max-width: 860px) {
+  .hub-grid { grid-template-columns: 1fr; }
+  .hub-tile { min-height: 190px; }
+}
+
+/* ---- PLAYER NAME ONBOARDING MODAL ---- */
+.name-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(4, 3, 7, 0.84);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: panelFade 0.24s var(--ease-out);
+}
+.name-modal-card {
+  width: 100%;
+  max-width: 420px;
+  background: linear-gradient(180deg, rgba(28, 21, 25, 0.99) 0%, rgba(10, 7, 11, 0.99) 100%);
+  border: 1px solid var(--border-gold);
+  border-radius: 14px;
+  padding: 28px 26px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.92), 0 0 40px rgba(246, 196, 69, 0.16);
+}
+.name-modal-input {
+  width: 100%;
+  margin-top: 6px;
+  text-align: center;
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: 1px;
+  padding: 12px 14px;
+}
+.name-modal-err {
+  min-height: 18px;
+  font-size: 0.78rem;
+  color: #f87171;
+  font-weight: 700;
+}
+.name-modal-submit {
+  width: 100%;
+  margin-top: 4px;
+}
+
+/* ---- CRT OLD-TV POWER-OFF & SLOW POWER-ON LOADING TRANSITION ---- */
+.crt-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: #000000;
+  pointer-events: all;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  opacity: 0;
+}
+.crt-scanlines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.03) 0px,
+    rgba(255, 255, 255, 0.03) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+  opacity: 0.6;
+}
+.crt-screen-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 250, 224, 0.92) 0%, rgba(246, 196, 69, 0.32) 32%, rgba(0, 0, 0, 1) 70%);
+  opacity: 0;
+}
+.crt-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 4px;
+  transform: translateY(-50%) scaleX(0);
+  background: linear-gradient(90deg, transparent 0%, #fff7d6 22%, #ffffff 50%, #fff7d6 78%, transparent 100%);
+  box-shadow: 0 0 28px 8px rgba(255, 240, 175, 0.85), 0 0 80px 18px rgba(246, 196, 69, 0.45);
+  opacity: 0;
+}
+.crt-emblem {
+  position: relative;
+  z-index: 3;
+  text-align: center;
+  opacity: 0;
+  transform: scale(0.92);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.crt-kicker {
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 4.5px;
+  text-transform: uppercase;
+  color: #fde68a;
+}
+.crt-title {
+  font-size: clamp(2rem, 5vw, 3.6rem);
+  font-weight: 900;
+  letter-spacing: 7px;
+  color: var(--gold-bright);
+  text-shadow: 0 0 34px rgba(246, 196, 69, 0.65);
+}
+.crt-bar {
+  width: 220px;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  margin-top: 8px;
+}
+.crt-bar-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #d97706, #fef08a);
+  box-shadow: 0 0 12px #facc15;
+}
+
+/* Phase 1: Old TV snaps off vertically into a bright horizontal line -> pure black */
+.crt-overlay.phase-off {
+  opacity: 1;
+  animation: crtBgIn 0.38s cubic-bezier(0.55, 0, 1, 0.45) forwards;
+}
+.crt-overlay.phase-off .crt-screen-flash {
+  animation: crtSnapFlash 0.42s ease-out forwards;
+}
+.crt-overlay.phase-off .crt-beam {
+  animation: crtCollapseBeam 0.44s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+@keyframes crtBgIn {
+  0% { background: rgba(0, 0, 0, 0.05); }
+  55% { background: rgba(0, 0, 0, 0.92); }
+  100% { background: #000000; }
+}
+@keyframes crtSnapFlash {
+  0% { opacity: 0.72; transform: scaleY(1); }
+  55% { opacity: 0.95; transform: scaleY(0.03); }
+  85% { opacity: 0.55; transform: scaleY(0.01) scaleX(0.35); }
+  100% { opacity: 0; transform: scaleY(0.01) scaleX(0); }
+}
+@keyframes crtCollapseBeam {
+  0% { opacity: 0.95; transform: translateY(-50%) scaleX(1) scaleY(3.2); }
+  50% { opacity: 1; transform: translateY(-50%) scaleX(1) scaleY(1); }
+  85% { opacity: 0.95; transform: translateY(-50%) scaleX(0.08) scaleY(2.2); }
+  100% { opacity: 0; transform: translateY(-50%) scaleX(0) scaleY(0); }
+}
+
+/* Phase 2: Blackout hold + epic emblem ignite & slow warm-up bar */
+.crt-overlay.phase-hold {
+  opacity: 1;
+  background: #000000;
+}
+.crt-overlay.phase-hold .crt-emblem {
+  animation: crtEmblemPulse 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.crt-overlay.phase-hold .crt-bar-fill {
+  animation: crtLoadBar 0.95s ease-in-out forwards;
+}
+@keyframes crtEmblemPulse {
+  0% { opacity: 0; transform: scale(0.9); filter: blur(4px); }
+  35% { opacity: 1; transform: scale(1); filter: blur(0); }
+  82% { opacity: 1; transform: scale(1.02); filter: blur(0); }
+  100% { opacity: 0; transform: scale(1.06); filter: blur(2px); }
+}
+@keyframes crtLoadBar {
+  0% { width: 0%; }
+  100% { width: 100%; }
+}
+
+/* Phase 3: Slow CRT TV power-on unveiling the Start screen */
+.crt-overlay.phase-on {
+  opacity: 1;
+  background: #000000;
+  animation: crtPowerOnFade 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.crt-overlay.phase-on .crt-beam {
+  animation: crtExpandBeam 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes crtExpandBeam {
+  0% { opacity: 1; transform: translateY(-50%) scaleX(0.04) scaleY(1.4); }
+  28% { opacity: 0.95; transform: translateY(-50%) scaleX(1) scaleY(1.2); }
+  72% { opacity: 0.32; transform: translateY(-50%) scaleX(1) scaleY(140); }
+  100% { opacity: 0; transform: translateY(-50%) scaleX(1) scaleY(220); }
+}
+@keyframes crtPowerOnFade {
+  0% { opacity: 1; }
+  45% { opacity: 0.86; }
+  100% { opacity: 0; }
+}
+
+/* ---- MULTIPLAYER JOIN / SYSTEM TOAST ---- */
+.net-toast {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  z-index: 150;
+  background: linear-gradient(180deg, rgba(24, 28, 36, 0.96), rgba(10, 12, 18, 0.98));
+  border: 1px solid #38bdf8;
+  color: #e0f2fe;
+  padding: 10px 22px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.8), 0 0 22px rgba(56, 189, 248, 0.32);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s var(--ease-out);
+}
+.net-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}

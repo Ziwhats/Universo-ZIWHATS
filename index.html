@@ -14,14 +14,18 @@
   <header>
     <div class="brand">
       <span class="brand-crest" aria-hidden="true">⚔</span>
-      <span>Universo Ziwhast</span>
-      <span class="brand-sub">Web Edition</span>
+      <span>Universo Ziwhats</span>
+      <span class="brand-sub">Portal Web</span>
     </div>
     <nav class="header-controls" aria-label="Controles principales">
+      <button type="button" class="pill-player hidden" id="header-player-badge" title="Cambiar nombre de jugador">
+        <span class="player-dot" aria-hidden="true"></span>
+        <span id="header-player-name">Jugador</span>
+      </button>
       <span class="pill-stat hidden" id="header-fps-badge">60 FPS</span>
       <span class="pill-stat online hidden" id="header-net-badge">Offline</span>
       <button type="button" class="pill-btn hidden" id="btn-game-menu">Menú</button>
-      <button type="button" class="pill-btn exit-btn hidden" id="btn-exit-portal">Inicio</button>
+      <button type="button" class="pill-btn exit-btn hidden" id="btn-exit-portal">Portal</button>
 
       <div class="settings-wrap" id="settings-wrap">
         <button type="button" class="gear-btn" id="btn-settings-gear" aria-label="Ajustes" aria-haspopup="true" aria-expanded="false" aria-controls="settings-dropdown" title="Ajustes">
@@ -72,18 +76,67 @@
               <option value="god">Dios</option>
             </select>
           </div>
+
+          <div class="settings-row">
+            <span class="settings-label">Perfil</span>
+            <button type="button" class="pill-btn settings-toggle" id="btn-change-name">Cambiar nombre</button>
+          </div>
         </div>
       </div>
     </nav>
   </header>
 
-  <!-- TITLE / START SCREEN WITH CLEAN VERTICAL MENU -->
-  <section class="panel start-screen" id="portal-screen">
+  <!-- FRIV-STYLE MAIN WEB PORTAL -->
+  <section class="panel hub-screen" id="hub-screen">
+    <div class="hub-top">
+      <div>
+        <span class="hub-kicker">Universo Ziwhats</span>
+        <h1 class="arena-heading">Sala de Juegos</h1>
+      </div>
+      <div class="hub-greeting" id="hub-greeting">Bienvenido</div>
+    </div>
+
+    <div class="hub-grid">
+      <button type="button" class="hub-tile featured" id="hub-launch-palitos">
+        <canvas class="hub-tile-canvas" id="hub-palitos-canvas" width="520" height="240" aria-hidden="true"></canvas>
+        <div class="hub-tile-scrim" aria-hidden="true"></div>
+        <div class="hub-tile-body">
+          <span class="tag">Destacado · Combate</span>
+          <h2>Palitos War: Dioses &amp; Titanes</h2>
+          <p>9 deidades elementales, modo historia, multijugador online y 5 arenas destructibles.</p>
+          <span class="tile-cta">Jugar ahora →</span>
+        </div>
+      </button>
+
+      <button type="button" class="hub-tile mini-tile reflex" id="hub-launch-reflex">
+        <div class="hub-mini-art" aria-hidden="true">⚡</div>
+        <div class="hub-tile-body">
+          <span class="tag">Minijuego</span>
+          <h2>Reflejos de Arena</h2>
+          <p>Reacciona al destello dorado en 5 rondas y mide tus milisegundos.</p>
+          <span class="tile-cta">Probar →</span>
+        </div>
+      </button>
+
+      <button type="button" class="hub-tile mini-tile forge" id="hub-launch-forge">
+        <div class="hub-mini-art" aria-hidden="true">⚒️</div>
+        <div class="hub-tile-body">
+          <span class="tag">Minijuego</span>
+          <h2>Forja del Titán</h2>
+          <p>Templa la armadura sagrada del Rey de Titanes golpe a golpe.</p>
+          <span class="tile-cta">Forjar →</span>
+        </div>
+      </button>
+    </div>
+  </section>
+
+  <!-- TITLE / START SCREEN (INSIDE PALITOS WAR) -->
+  <section class="panel start-screen hidden" id="portal-screen">
     <canvas id="start-bg-canvas" width="1120" height="540" aria-hidden="true"></canvas>
     <div class="start-vignette" aria-hidden="true"></div>
     <div class="start-content">
       <div class="start-emblem-block">
-        <span class="start-kicker">Ziwhast</span>
+        <span class="start-kicker">Universo Ziwhats</span>
         <h1 class="start-title">Palitos War</h1>
         <div class="start-divider" aria-hidden="true"></div>
         <span class="start-subtitle">Dioses &amp; Titanes</span>
@@ -576,63 +629,40 @@
     </div>
   </section>
 
+  <!-- PLAYER NAME ONBOARDING MODAL (SHOWN ON PORTAL ENTRY) -->
+  <div class="name-modal-overlay hidden" id="player-name-modal" role="dialog" aria-modal="true" aria-labelledby="name-modal-title">
+    <form class="name-modal-card" id="player-name-form" autocomplete="off">
+      <span class="hub-kicker">Universo Ziwhats</span>
+      <h2 class="arena-heading" id="name-modal-title">Elige tu nombre</h2>
+      <p class="arena-sub">Se usará automáticamente en el portal y en las salas multijugador.</p>
+      <input type="text" class="arena-input name-modal-input" id="input-player-profile" maxlength="16" placeholder="Ej: Zimmer28" required />
+      <p class="name-modal-err" id="name-modal-err"></p>
+      <button type="submit" class="start-fight-btn name-modal-submit" id="btn-save-player-name">Entrar al Portal</button>
+    </form>
+  </div>
+
+  <!-- CRT OLD-TV POWER-OFF / SLOW POWER-ON LOADING OVERLAY -->
+  <div class="crt-overlay hidden" id="crt-overlay" aria-hidden="true">
+    <div class="crt-screen-flash"></div>
+    <div class="crt-scanlines"></div>
+    <div class="crt-beam"></div>
+    <div class="crt-emblem">
+      <span class="crt-kicker">Universo Ziwhats</span>
+      <div class="crt-title">PALITOS WAR</div>
+      <div class="crt-bar"><div class="crt-bar-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- MULTIPLAYER JOIN / SYSTEM TOAST -->
+  <div class="net-toast hidden" id="net-toast" role="status" aria-live="polite"></div>
+
   <script>
-    (function () {
-      const music = document.getElementById("bg-music");
-      const btnMusic = document.getElementById("btn-music");
-      const volSlider = document.getElementById("music-volume");
-      const volVal = document.getElementById("music-vol-val");
-      if (!music) return;
-
-      music.volume = 0.25;
-      let musicaActiva = true;
-
-      const syncMusicUI = () => {
-        if (btnMusic) {
-          btnMusic.textContent = musicaActiva ? "ON" : "OFF";
-          btnMusic.classList.toggle("active", musicaActiva);
-          btnMusic.setAttribute("aria-pressed", String(musicaActiva));
-        }
-        if (volVal && volSlider) volVal.textContent = volSlider.value + "%";
-      };
-
-      const safePlay = () => {
-        const p = music.play();
-        if (p && typeof p.catch === "function") p.catch(() => {});
-      };
-
-      if (btnMusic) {
-        btnMusic.addEventListener("click", (e) => {
-          e.stopPropagation();
-          musicaActiva = !musicaActiva;
-          if (musicaActiva) safePlay();
-          else music.pause();
-          syncMusicUI();
-        });
-      }
-
-      if (volSlider) {
-        volSlider.addEventListener("input", () => {
-          const v = Math.max(0, Math.min(100, Number(volSlider.value)));
-          music.volume = v / 100;
-          if (v === 0 && musicaActiva) {
-            musicaActiva = false;
-            music.pause();
-          } else if (v > 0 && !musicaActiva) {
-            musicaActiva = true;
-            safePlay();
-          }
-          syncMusicUI();
-        });
-      }
-
-      const startMusic = () => {
-        if (musicaActiva && music.paused) safePlay();
-      };
-      document.addEventListener("pointerdown", startMusic, { once: true });
-      document.addEventListener("keydown", startMusic, { once: true });
-      syncMusicUI();
-    })();
+    window.ziwhatsAudioBridge = {
+      musicEl: document.getElementById("bg-music"),
+      musicOn: true,
+      volume: 0.25,
+      inPalitos: false
+    };
   </script>
 
   <script type="module" src="render_js/main.js"></script>

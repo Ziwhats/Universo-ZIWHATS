@@ -11,7 +11,10 @@ import {
   STAGES, FIGHTERS, DIFFICULTY, getStoryDialogue
 } from "./data.js";
 import {
-  setSoundEnabled, startAmbience, stopAmbience,
+  setSoundEnabled, setMusicEnabled, setPortalMusicVolume,
+  startPortalMusic, stopPortalMusic, resumePortalMusicIfNeeded,
+  sfxCrtOff, sfxCrtOn,
+  startAmbience, stopAmbience,
   sfxUiClick, sfxWhoosh, sfxJab, sfxKick,
   sfxBlocked, sfxGuardUp, sfxProvoke, sfxRoundStart, sfxKO,
   sfxVictory, sfxUltCharge, sfxUltImpact, sfxArmorBreak,
@@ -34,11 +37,27 @@ import {
 } from "./stageRenderer.js";
 import { OnlineManager } from "./network.js";
 const STORAGE_FORGE_KEY = "palitos_war_forge_best_v1";
+const STORAGE_PLAYER_NAME_KEY = "ziwhats_player_name_v1";
 const $ = (id) => document.getElementById(id);
 const ui = {
   btnPmRematch: $("btn-pm-rematch"),
   btnPmChars: $("btn-pm-chars"),
   btnPmMenu: $("btn-pm-menu"),
+  hubScreen: $("hub-screen"),
+  hubPalitosCanvas: $("hub-palitos-canvas"),
+  hubGreeting: $("hub-greeting"),
+  headerPlayerBadge: $("header-player-badge"),
+  headerPlayerName: $("header-player-name"),
+  nameModal: $("player-name-modal"),
+  nameForm: $("player-name-form"),
+  nameInput: $("input-player-profile"),
+  nameErr: $("name-modal-err"),
+  btnChangeName: $("btn-change-name"),
+  crtOverlay: $("crt-overlay"),
+  netToast: $("net-toast"),
+  btnMusic: $("btn-music"),
+  musicVolume: $("music-volume"),
+  musicVolVal: $("music-vol-val"),
   portalScreen: $("portal-screen"),
   fighterSelectScreen: $("fighter-select-screen"),
   flowStepper: document.querySelector(".flow-stepper"),
@@ -154,7 +173,27 @@ const ui = {
 
 
                                  // ---- APP STATE ----
-let activeScreen = "portal";
+let activeScreen = "hub"; // "hub" | "portal" | "select" | "fight" | "reflex" | "forge"
+let playerName = "";
+try { playerName = (localStorage.getItem(STORAGE_PLAYER_NAME_KEY) || "").trim().slice(0, 16); } catch { playerName = ""; }
+let remotePlayerName = "Rival";
+let remoteJoinedAnnounced = false;
+let crtTransitioning = false;
+let netToastTimer = null;
+const bridge = window.ziwhatsAudioBridge || { musicEl: null, musicOn: true, volume: 0.25, inPalitos: false };
+let musicOn = true;
+let musicVol = 0.25;
+let startPointer = { x: 560, y: 270, active: false };
+const startParticles = Array.from({ length: 78 }, (_, i) => ({
+  x: Math.random() * 1120,
+  y: Math.random() * 540,
+  vx: (Math.random() - 0.5) * 0.45,
+  vy: -(0.28 + Math.random() * 0.95),
+  r: 1.1 + Math.random() * 2.9,
+  ph: Math.random() * Math.PI * 2,
+  alpha: 0.25 + Math.random() * 0.65,
+  kind: i % 5 === 0 ? "ember" : i % 3 === 0 ? "gold" : "mist"
+}));
 let startUnlocked = false;
 let startMenuView = "main"; // "main" | "minigames"
 let menuPage = 1;
@@ -205,6 +244,8 @@ const net = new OnlineManager({
       ui.headerNet.textContent = "P2P OK";
       localIsHost = net.role === "host";
       guestConfirmed = false;
+      remoteJoinedAnnounced = false;
+      net.send({ type: "player_join", role: localIsHost ? "host" : "guest", playerName: playerName || (localIsHost ? "Host" : "Invitado") });
       sendLobbySync();
       updateOnlineUI();
       renderRosterSelectors();
@@ -235,6 +276,7 @@ function sendLobbySync() {
   const payload = {
     type: "lobby_sync",
     role: localIsHost ? "host" : "guest",
+    playerName: playerName || (localIsHost ? "Host" : "Invitado"),
     fighterId: localIsHost ? p1Id : p2Id,
     cosmetics: myCosmetics,
     stageVote: localIsHost ? hostStageVote : guestStageVote
@@ -250,13 +292,35 @@ function sendLobbySync() {
 }
 function handleNetworkMessage(msg) {
   if (msg.type === "_peer_closed") {
+    showNetToast(`${remotePlayerName} ha salido de la arena`);
+    remoteJoinedAnnounced = false;
     if (activeScreen === "fight" && state) {
-      ui.combatLog.textContent = "⚠️ El rival cerró la conexión P2P.";
-      triggerBanner("DESCONECTADO", "EL RIVAL SALIÓ", "#ef4444", 2.2);
+      ui.combatLog.textContent = `⚠️ ${remotePlayerName} cerró la conexión P2P.`;
+      triggerBanner("DESCONECTADO", `${remotePlayerName.toUpperCase()} SALIÓ`, "#ef4444", 2.2);
+    }
+    return;
+  }
+  if (msg.type === "player_join") {
+    const joined = (msg.playerName || "Rival").trim().slice(0, 16) || "Rival";
+    remotePlayerName = joined;
+    if (!remoteJoinedAnnounced) {
+      remoteJoinedAnnounced = true;
+      showNetToast(`⚔ ${joined} se ha unido a la arena!`);
+      if (ui.netStatusPill) ui.netStatusPill.textContent = `Enlazado con ${joined} · Sala ${net.roomCode}`;
     }
     return;
   }
   if (msg.type === "lobby_sync") {
+    if (msg.playerName) {
+      const cleaned = String(msg.playerName).trim().slice(0, 16);
+      if (cleaned) {
+        remotePlayerName = cleaned;
+        if (!remoteJoinedAnnounced) {
+          remoteJoinedAnnounced = true;
+          showNetToast(`⚔ ${cleaned} se ha unido a la arena!`);
+        }
+      }
+    }
     if (msg.role === "host") {
       p1Id = msg.fighterId || p1Id;
       remoteCosmetics = { ...remoteCosmetics, ...(msg.cosmetics || {}) };
@@ -448,20 +512,142 @@ function clearAllTimers() {
   ui.postmatchOverlay.classList.add("hidden");
   ui.comboBar.classList.add("hidden");
 }
+function showNetToast(text, duration = 3600) {
+  if (!ui.netToast) return;
+  ui.netToast.textContent = text;
+  ui.netToast.classList.remove("hidden");
+  requestAnimationFrame(() => ui.netToast.classList.add("show"));
+  if (netToastTimer) clearTimeout(netToastTimer);
+  netToastTimer = setTimeout(() => {
+    ui.netToast.classList.remove("show");
+    setTimeout(() => { if (!ui.netToast.classList.contains("show")) ui.netToast.classList.add("hidden"); }, 280);
+  }, duration);
+}
+
+function syncPlayerProfileUI() {
+  const display = playerName || "Jugador";
+  if (ui.headerPlayerName) ui.headerPlayerName.textContent = display;
+  if (ui.headerPlayerBadge) ui.headerPlayerBadge.classList.toggle("hidden", !playerName);
+  if (ui.hubGreeting) ui.hubGreeting.textContent = playerName ? `Hola, ${playerName}` : "Bienvenido";
+  if (playerName && (!myCosmetics.badge || myCosmetics.badge === "CAMPEÓN")) {
+    myCosmetics.badge = playerName.toUpperCase().slice(0, 12);
+    const badgeInput = $("input-player-badge");
+    if (badgeInput) badgeInput.value = myCosmetics.badge;
+  }
+}
+
+function openNameModal(prefill = true) {
+  if (!ui.nameModal) return;
+  if (ui.nameErr) ui.nameErr.textContent = "";
+  if (ui.nameInput) ui.nameInput.value = prefill ? playerName : "";
+  ui.nameModal.classList.remove("hidden");
+  setTimeout(() => ui.nameInput && ui.nameInput.focus(), 60);
+}
+
+function syncMusicButtonsUI() {
+  if (ui.btnMusic) {
+    ui.btnMusic.textContent = musicOn ? "ON" : "OFF";
+    ui.btnMusic.classList.toggle("active", musicOn);
+    ui.btnMusic.setAttribute("aria-pressed", String(musicOn));
+  }
+  if (ui.musicVolume) ui.musicVolume.value = String(Math.round(musicVol * 100));
+  if (ui.musicVolVal) ui.musicVolVal.textContent = `${Math.round(musicVol * 100)}%`;
+}
+
+function applyMusicStateForScreen(name) {
+  const inPalitosGame = name === "portal" || name === "select" || name === "fight";
+  bridge.inPalitos = inPalitosGame;
+  bridge.musicOn = musicOn;
+  bridge.volume = musicVol;
+  setMusicEnabled(musicOn);
+  setPortalMusicVolume(musicVol);
+
+  const el = bridge.musicEl;
+  if (inPalitosGame) {
+    stopPortalMusic();
+    if (el) {
+      el.volume = musicOn ? musicVol : 0;
+      if (musicOn) {
+        const pr = el.play();
+        if (pr && typeof pr.catch === "function") pr.catch(() => {});
+      } else {
+        el.pause();
+      }
+    }
+  } else {
+    if (el) {
+      try { el.pause(); } catch {}
+    }
+    if (musicOn) startPortalMusic();
+    else stopPortalMusic();
+  }
+}
+
+function launchPalitosWithCrt() {
+  if (crtTransitioning) return;
+  crtTransitioning = true;
+  toggleSettingsDropdown(false);
+  const ov = ui.crtOverlay;
+  if (!ov) {
+    crtTransitioning = false;
+    startUnlocked = false;
+    startMenuView = "main";
+    syncStartScreenState();
+    showScreen("portal");
+    return;
+  }
+
+  // Phase 1: Old TV snaps off vertically + chill music stops
+  sfxCrtOff();
+  stopPortalMusic();
+  ov.classList.remove("hidden", "phase-off", "phase-hold", "phase-on");
+  void ov.offsetWidth;
+  ov.classList.add("phase-off");
+
+  setTimeout(() => {
+    // Phase 2: Blackout hold + epic emblem warm-up + switch to Palitos War START screen & game music
+    ov.classList.remove("phase-off");
+    void ov.offsetWidth;
+    ov.classList.add("phase-hold");
+    startUnlocked = false;
+    startMenuView = "main";
+    syncStartScreenState();
+    showScreen("portal");
+  }, 440);
+
+  setTimeout(() => {
+    // Phase 3: Slow CRT TV power-on unveiling the particle-filled START screen
+    sfxCrtOn();
+    ov.classList.remove("phase-hold");
+    void ov.offsetWidth;
+    ov.classList.add("phase-on");
+  }, 1480);
+
+  setTimeout(() => {
+    ov.classList.add("hidden");
+    ov.classList.remove("phase-off", "phase-hold", "phase-on");
+    crtTransitioning = false;
+  }, 2380);
+}
+
 function showScreen(name) {
   activeScreen = name;
   if (name !== "fight") stopAmbience();
-  [ui.portalScreen, ui.fighterSelectScreen, ui.fightScreen, ui.miniReflex, ui.miniForge].forEach((el) => el.classList.add("hidden"));
-  if (name === "portal") ui.portalScreen.classList.remove("hidden");
-  if (name === "select") ui.fighterSelectScreen.classList.remove("hidden");
-  if (name === "fight") ui.fightScreen.classList.remove("hidden");
-  if (name === "reflex") ui.miniReflex.classList.remove("hidden");
-  if (name === "forge") ui.miniForge.classList.remove("hidden");
+  [ui.hubScreen, ui.portalScreen, ui.fighterSelectScreen, ui.fightScreen, ui.miniReflex, ui.miniForge].forEach((el) => {
+    if (el) el.classList.add("hidden");
+  });
+  if (name === "hub" && ui.hubScreen) ui.hubScreen.classList.remove("hidden");
+  if (name === "portal" && ui.portalScreen) ui.portalScreen.classList.remove("hidden");
+  if (name === "select" && ui.fighterSelectScreen) ui.fighterSelectScreen.classList.remove("hidden");
+  if (name === "fight" && ui.fightScreen) ui.fightScreen.classList.remove("hidden");
+  if (name === "reflex" && ui.miniReflex) ui.miniReflex.classList.remove("hidden");
+  if (name === "forge" && ui.miniForge) ui.miniForge.classList.remove("hidden");
   const inPW = name === "select" || name === "fight";
   ui.btnGameMenu.classList.toggle("hidden", !inPW);
-  ui.btnExitPortal.classList.toggle("hidden", name === "portal");
+  ui.btnExitPortal.classList.toggle("hidden", name === "hub");
   ui.headerFps.classList.toggle("hidden", name !== "fight");
   if (ui.moveModal) ui.moveModal.classList.add("hidden");
+  applyMusicStateForScreen(name);
 }
 function goToMenuPage(pageNum, broadcast = false) {
   if (broadcast && isOnlineActive() && localIsHost) {
@@ -1189,8 +1375,10 @@ function updatePostmatchVotesUI() {
   const isOn = isOnlineActive();
   ui.pmVotesRow.classList.toggle("hidden", !isOn);
   if (isOn) {
-    ui.pmHostVote.textContent = `Host: ${voteLabel(pmHostVote)}`;
-    ui.pmGuestVote.textContent = `Invitado: ${voteLabel(pmGuestVote)}`;
+    const hLabel = localIsHost ? (playerName || "Host") : remotePlayerName;
+    const gLabel = localIsHost ? remotePlayerName : (playerName || "Invitado");
+    ui.pmHostVote.textContent = `${hLabel}: ${voteLabel(pmHostVote)}`;
+    ui.pmGuestVote.textContent = `${gLabel}: ${voteLabel(pmGuestVote)}`;
   }
 }
 function handlePostmatchButton(choice) {
@@ -2598,15 +2786,58 @@ function renderLoop(now) {
     updateComboBarUI();
     if (comboTimer <= 0) flushComboBuffer();
   }
-  // Live atmospheric backdrop on Start / Title screen
+  // Live atmospheric card preview inside Friv-style hub
+  if (activeScreen === "hub" && ui.hubPalitosCanvas) {
+    const hc = setupCanvasDPR(ui.hubPalitosCanvas, 520, 240);
+    hc.save();
+    hc.scale(520 / WORLD_W, 240 / H);
+    drawStageScene(hc, "forest", tick, 560, WORLD_W, H, GROUND_Y, null, 0.12, { ambientGlow: true });
+    drawWeather(hc, "forest", tick, WORLD_W, GROUND_Y, 18);
+    hc.restore();
+  }
+  // Live atmospheric backdrop + cinematic drifting particles on Start / Title screen
   if (activeScreen === "portal" && ui.startBgCanvas) {
     const sc = setupCanvasDPR(ui.startBgCanvas, 1120, 540);
     const pan = 560 + Math.sin(tick * 0.0022) * 140;
     sc.save();
-    sc.translate(0, 0);
     sc.scale(1120 / WORLD_W, 540 / H);
     drawStageScene(sc, "forest", tick, pan, WORLD_W, H, GROUND_Y, null, 0.14, { ambientGlow: true });
     drawWeather(sc, "forest", tick, WORLD_W, GROUND_Y, getGfx().weatherCount);
+    sc.restore();
+
+    // Foreground glowing embers, golden stardust & interactive breeze particles
+    const maxP = gfxQuality === "low" ? 32 : gfxQuality === "medium" ? 56 : startParticles.length;
+    sc.save();
+    for (let i = 0; i < maxP; i++) {
+      const sp = startParticles[i];
+      sp.x += sp.vx + Math.sin(tick * 0.018 + sp.ph) * 0.35;
+      sp.y += sp.vy;
+      if (startPointer.active) {
+        const dx = sp.x - startPointer.x;
+        const dy = sp.y - startPointer.y;
+        const distSq = dx * dx + dy * dy;
+        if (distSq > 16 && distSq < 19000) {
+          const push = (1 - distSq / 19000) * 0.85;
+          sp.x += (dx / Math.sqrt(distSq)) * push;
+          sp.y += (dy / Math.sqrt(distSq)) * push;
+        }
+      }
+      if (sp.y < -18) { sp.y = 556; sp.x = Math.random() * 1120; }
+      if (sp.x < -18) sp.x = 1138;
+      if (sp.x > 1138) sp.x = -18;
+      const pulse = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(tick * 0.055 + sp.ph * 2));
+      const a = sp.alpha * pulse;
+      const col = sp.kind === "ember" ? "251,191,36" : sp.kind === "gold" ? "254,240,138" : "190,242,100";
+      if (gfxQuality !== "low") {
+        const rg = sc.createRadialGradient(sp.x, sp.y, 0.2, sp.x, sp.y, sp.r * 5.2);
+        rg.addColorStop(0, `rgba(${col},${a * 0.55})`);
+        rg.addColorStop(1, `rgba(${col},0)`);
+        sc.fillStyle = rg;
+        sc.beginPath(); sc.arc(sp.x, sp.y, sp.r * 5.2, 0, Math.PI * 2); sc.fill();
+      }
+      sc.fillStyle = `rgba(255,251,235,${Math.min(1, a * 1.1)})`;
+      sc.beginPath(); sc.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2); sc.fill();
+    }
     sc.restore();
   }
   // Animated Plano Americano VS Preview on Page 2
@@ -2988,7 +3219,82 @@ $("nav-minigames").addEventListener("click", () => { sfxUiClick(); startMenuView
 $("nav-mini-back").addEventListener("click", () => { sfxUiClick(); startMenuView = "main"; syncStartScreenState(); });
 $("nav-settings").addEventListener("click", (e) => { e.stopPropagation(); sfxUiClick(); toggleSettingsDropdown(true); });
 
-ui.btnExitPortal.addEventListener("click", () => { clearTimeout(reflexTimer); clearAllTimers(); sfxUiClick(); openStartMenu("main"); });
+ui.btnExitPortal.addEventListener("click", () => { clearTimeout(reflexTimer); clearAllTimers(); sfxUiClick(); showScreen("hub"); });
+
+// Friv-style hub launchers
+$("hub-launch-palitos").addEventListener("click", () => { sfxUiClick(); launchPalitosWithCrt(); });
+$("hub-launch-reflex").addEventListener("click", () => { sfxUiClick(); showScreen("reflex"); startReflex(); });
+$("hub-launch-forge").addEventListener("click", () => { sfxUiClick(); forgePct = 0; forgeHits = 0; $("forge-pct").textContent = "0"; $("forge-hits").textContent = "0"; $("forge-bar").style.width = "0%"; showScreen("forge"); });
+
+// Player name modal & profile pill
+if (ui.nameForm) {
+  ui.nameForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const cleaned = (ui.nameInput.value || "").trim().replace(/\s+/g, " ").slice(0, 16);
+    if (cleaned.length < 2) {
+      if (ui.nameErr) ui.nameErr.textContent = "Escribe al menos 2 caracteres.";
+      return;
+    }
+    playerName = cleaned;
+    try { localStorage.setItem(STORAGE_PLAYER_NAME_KEY, playerName); } catch {}
+    myCosmetics.badge = playerName.toUpperCase().slice(0, 12);
+    const badgeInput = $("input-player-badge");
+    if (badgeInput) badgeInput.value = myCosmetics.badge;
+    syncPlayerProfileUI();
+    ui.nameModal.classList.add("hidden");
+    sfxUiClick();
+    resumePortalMusicIfNeeded();
+    if (isOnlineActive()) {
+      net.send({ type: "player_join", role: localIsHost ? "host" : "guest", playerName });
+      sendLobbySync();
+    }
+  });
+}
+if (ui.headerPlayerBadge) ui.headerPlayerBadge.addEventListener("click", () => { sfxUiClick(); openNameModal(true); });
+if (ui.btnChangeName) ui.btnChangeName.addEventListener("click", () => { sfxUiClick(); toggleSettingsDropdown(false); openNameModal(true); });
+
+// Unified Music ON/OFF & volume controls inside gear dropdown
+if (ui.btnMusic) {
+  ui.btnMusic.addEventListener("click", (e) => {
+    e.stopPropagation();
+    musicOn = !musicOn;
+    syncMusicButtonsUI();
+    applyMusicStateForScreen(activeScreen);
+  });
+}
+if (ui.musicVolume) {
+  ui.musicVolume.addEventListener("input", () => {
+    const v = Math.max(0, Math.min(100, Number(ui.musicVolume.value)));
+    musicVol = v / 100;
+    if (v === 0 && musicOn) musicOn = false;
+    else if (v > 0 && !musicOn) musicOn = true;
+    syncMusicButtonsUI();
+    applyMusicStateForScreen(activeScreen);
+  });
+}
+
+// Gentle interactive breeze for START screen particles
+if (ui.portalScreen) {
+  ui.portalScreen.addEventListener("pointermove", (e) => {
+    const rect = ui.portalScreen.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    startPointer.x = ((e.clientX - rect.left) / rect.width) * 1120;
+    startPointer.y = ((e.clientY - rect.top) / rect.height) * 540;
+    startPointer.active = true;
+  });
+  ui.portalScreen.addEventListener("pointerleave", () => { startPointer.active = false; });
+}
+
+// Auto-unlock audio cleanly on first gesture if browser suspended autoplay initially
+const unlockAudioOnce = () => {
+  resumePortalMusicIfNeeded();
+  if (bridge.inPalitos && musicOn && bridge.musicEl && bridge.musicEl.paused) {
+    const pr = bridge.musicEl.play();
+    if (pr && typeof pr.catch === "function") pr.catch(() => {});
+  }
+};
+document.addEventListener("pointerdown", unlockAudioOnce, { passive: true });
+document.addEventListener("keydown", unlockAudioOnce, { passive: true });
 ui.btnGameMenu.addEventListener("click", () => {
   clearAllTimers();
   sfxUiClick();
@@ -3194,8 +3500,11 @@ window.addEventListener("keydown", (e) => {
   else if (k === "r" && (!isOnlineActive() || localIsHost)) handlePostmatchButton("rematch");
 });
 
+syncPlayerProfileUI();
+syncMusicButtonsUI();
 syncStartScreenState();
-showScreen("portal");
 renderCosmeticsUI();
 renderRosterSelectors();
+showScreen("hub");
+if (!playerName) openNameModal(false);
 requestAnimationFrame(renderLoop);
