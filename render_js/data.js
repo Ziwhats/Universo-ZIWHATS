@@ -10,7 +10,6 @@ export const WORLD_MAX_X = WORLD_W - 125;
 export const AUTO_STEP_DIST = 110;
 export const MIN_AUTO_DIST = 330; // 3 pasos mínimos automáticos entre dioses
 export const TURN_TIME_LIMIT = 10; // segundos por turno antes de perderlo
-export const ULT_CLASH_WINDOW = 2.0; // máximo 2 segundos en tiempo real durante la ulti
 
 export const MAX_SP = 100;
 export const ULT_COST = 100;
@@ -31,7 +30,6 @@ export const SP_COMBO_MULT = 1.45;
 export const PROVOKE_HEAL_FLAT = 6;
 export const PROVOKE_PUNCH_GAIN = 2;
 export const PROVOKE_KICK_GAIN = 2;
-export const CLASH_MAX_REDUCTION = 0.60;
 export const PARRY_COUNTER_MULT = 1.25;
 
 export const GRAPHICS_PRESETS = {

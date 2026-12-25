@@ -1,304 +1,304 @@
 export const POSES = {
   idle: {
-    torsoLean: 0.12, hipY: 0, bodyRot: 0, squashX: 1, squashY: 1,
-    backHand: [-16, -12], frontHand: [32, -24],
-    backElbow: [-24, -18], frontElbow: [16, -8],
+    torsoLean: 0.08, hipY: 0, bodyRot: 0, squashX: 1, squashY: 1,
+    backHand: [-26, -6], frontHand: [36, -18],
+    backElbow: [-24, 8], frontElbow: [20, 6],
     backFoot: [-22, 62], frontFoot: [22, 62],
     backKnee: [-12, 30], frontKnee: [18, 28]
   },
   walk: {
-    torsoLean: 0.28, hipY: -2, bodyRot: 0, squashX: 1.02, squashY: 0.98,
-    backHand: [-26, -6], frontHand: [26, -24],
-    backElbow: [-26, -16], frontElbow: [12, -12],
+    torsoLean: 0.2, hipY: -2, bodyRot: 0, squashX: 1.02, squashY: 0.98,
+    backHand: [-30, 8], frontHand: [30, -10],
+    backElbow: [-26, 8], frontElbow: [18, 10],
     backFoot: [-32, 56], frontFoot: [30, 56],
     backKnee: [-18, 26], frontKnee: [24, 24]
   },
   retreat: {
-    torsoLean: -0.22, hipY: 2, bodyRot: -0.04, squashX: 0.98, squashY: 1.01,
-    backHand: [-22, -20], frontHand: [28, -28],
-    backElbow: [-20, -8], frontElbow: [16, -14],
+    torsoLean: -0.18, hipY: 2, bodyRot: -0.04, squashX: 0.98, squashY: 1.01,
+    backHand: [-28, -8], frontHand: [32, -20],
+    backElbow: [-22, 8], frontElbow: [18, 4],
     backFoot: [-32, 58], frontFoot: [24, 58],
     backKnee: [-20, 30], frontKnee: [18, 28]
   },
   crouch: {
-    torsoLean: 0.28, hipY: 22, bodyRot: 0.05, squashX: 1.12, squashY: 0.86,
-    backHand: [-14, -8], frontHand: [28, -14],
-    backElbow: [-18, -12], frontElbow: [14, -4],
+    torsoLean: 0.22, hipY: 22, bodyRot: 0.04, squashX: 1.1, squashY: 0.88,
+    backHand: [-24, 4], frontHand: [32, -6],
+    backElbow: [-22, 10], frontElbow: [18, 10],
     backFoot: [-28, 42], frontFoot: [26, 42],
     backKnee: [-18, 22], frontKnee: [24, 20]
   },
   crouchPunch: {
-    torsoLean: 0.36, hipY: 20, bodyRot: 0.04, squashX: 1.14, squashY: 0.86,
-    backHand: [-22, 0], frontHand: [74, -48],
-    backElbow: [-20, -8], frontElbow: [36, -24],
+    torsoLean: 0.3, hipY: 20, bodyRot: 0.04, squashX: 1.12, squashY: 0.88,
+    backHand: [-28, 10], frontHand: [72, -38],
+    backElbow: [-22, 10], frontElbow: [36, -12],
     backFoot: [-30, 44], frontFoot: [28, 44],
     backKnee: [-18, 22], frontKnee: [26, 20]
   },
   sweep: {
-    torsoLean: -0.34, hipY: 28, bodyRot: -0.1, squashX: 1.18, squashY: 0.82,
-    backHand: [-34, 14], frontHand: [10, -4],
-    backElbow: [-20, 4], frontElbow: [6, -10],
+    torsoLean: -0.3, hipY: 28, bodyRot: -0.1, squashX: 1.15, squashY: 0.84,
+    backHand: [-36, 18], frontHand: [20, 6],
+    backElbow: [-24, 10], frontElbow: [14, 12],
     backFoot: [-14, 38], frontFoot: [84, 32],
     backKnee: [-12, 22], frontKnee: [46, 34]
   },
   jumpAttack: {
-    torsoLean: 0.32, hipY: -12, bodyRot: 0.22, squashX: 0.96, squashY: 1.06,
-    backHand: [-32, -26], frontHand: [62, 12],
-    backElbow: [-24, -18], frontElbow: [32, -4],
+    torsoLean: 0.28, hipY: -12, bodyRot: 0.2, squashX: 0.96, squashY: 1.06,
+    backHand: [-34, -18], frontHand: [60, 12],
+    backElbow: [-24, -4], frontElbow: [32, 6],
     backFoot: [-28, 38], frontFoot: [58, 12],
     backKnee: [-18, 18], frontKnee: [34, 8]
   },
   windupJab: {
-    torsoLean: -0.2, hipY: 3, bodyRot: 0, squashX: 1.05, squashY: 0.95,
-    backHand: [-34, -22], frontHand: [10, -14],
-    backElbow: [-36, -10], frontElbow: [4, -4],
+    torsoLean: -0.18, hipY: 3, bodyRot: 0, squashX: 1.04, squashY: 0.96,
+    backHand: [-34, -14], frontHand: [18, -6],
+    backElbow: [-32, 6], frontElbow: [10, 10],
     backFoot: [-26, 62], frontFoot: [20, 62],
     backKnee: [-16, 30], frontKnee: [18, 28]
   },
   jab: {
-    torsoLean: 0.38, hipY: 2, bodyRot: 0, squashX: 1.08, squashY: 0.94,
-    backHand: [-26, 4], frontHand: [84, -26],
-    backElbow: [-24, -12], frontElbow: [44, -24],
+    torsoLean: 0.32, hipY: 2, bodyRot: 0, squashX: 1.06, squashY: 0.95,
+    backHand: [-30, 12], frontHand: [82, -16],
+    backElbow: [-26, 6], frontElbow: [44, -8],
     backFoot: [-34, 62], frontFoot: [32, 62],
     backKnee: [-20, 32], frontKnee: [28, 28]
   },
   hook: {
-    torsoLean: 0.44, hipY: 4, bodyRot: 0.04, squashX: 1.11, squashY: 0.92,
-    backHand: [76, -30], frontHand: [-22, -6],
-    backElbow: [44, -34], frontElbow: [-22, -16],
+    torsoLean: 0.38, hipY: 4, bodyRot: 0.04, squashX: 1.09, squashY: 0.94,
+    backHand: [-26, 10], frontHand: [76, -24],
+    backElbow: [-22, 6], frontElbow: [42, -6],
     backFoot: [-34, 62], frontFoot: [34, 62],
     backKnee: [-18, 32], frontKnee: [30, 28]
   },
   windupKick: {
-    torsoLean: -0.24, hipY: 8, bodyRot: -0.1, squashX: 1.06, squashY: 0.92,
-    backHand: [-24, -16], frontHand: [18, -32],
-    backElbow: [-22, -24], frontElbow: [8, -16],
+    torsoLean: -0.22, hipY: 8, bodyRot: -0.08, squashX: 1.05, squashY: 0.94,
+    backHand: [-28, -8], frontHand: [26, -24],
+    backElbow: [-22, 6], frontElbow: [16, -2],
     backFoot: [-18, 62], frontFoot: [12, 34],
     backKnee: [-12, 34], frontKnee: [22, 16]
   },
   kick: {
-    torsoLean: -0.46, hipY: -12, bodyRot: -0.16, squashX: 0.95, squashY: 1.08,
-    backHand: [-36, -18], frontHand: [22, -38],
-    backElbow: [-26, -26], frontElbow: [12, -18],
+    torsoLean: -0.42, hipY: -12, bodyRot: -0.14, squashX: 0.95, squashY: 1.07,
+    backHand: [-36, -8], frontHand: [30, -28],
+    backElbow: [-26, 2], frontElbow: [18, -4],
     backFoot: [-10, 64], frontFoot: [80, -24],
     backKnee: [-6, 32], frontKnee: [44, -14]
   },
   roundhouse: {
-    torsoLean: -0.58, hipY: -18, bodyRot: -0.24, squashX: 0.94, squashY: 1.1,
-    backHand: [-40, -10], frontHand: [16, -42],
-    backElbow: [-28, -22], frontElbow: [6, -22],
+    torsoLean: -0.52, hipY: -18, bodyRot: -0.22, squashX: 0.94, squashY: 1.09,
+    backHand: [-40, -2], frontHand: [26, -34],
+    backElbow: [-28, 4], frontElbow: [14, -8],
     backFoot: [-12, 64], frontFoot: [86, -40],
     backKnee: [-8, 32], frontKnee: [46, -26]
   },
   uppercut: {
     torsoLean: 0.14, hipY: -20, bodyRot: -0.06, squashX: 0.92, squashY: 1.12,
-    backHand: [-26, 8], frontHand: [40, -78],
-    backElbow: [-22, -6], frontElbow: [28, -38],
+    backHand: [-30, 14], frontHand: [40, -76],
+    backElbow: [-24, 8], frontElbow: [28, -36],
     backFoot: [-18, 64], frontFoot: [24, 46],
     backKnee: [-12, 34], frontKnee: [28, 22]
   },
   groundSlam: {
-    torsoLean: 0.56, hipY: 12, bodyRot: 0.08, squashX: 1.14, squashY: 0.88,
-    backHand: [22, 36], frontHand: [56, 32],
-    backElbow: [8, 12], frontElbow: [36, 4],
+    torsoLean: 0.5, hipY: 12, bodyRot: 0.08, squashX: 1.12, squashY: 0.9,
+    backHand: [-18, 32], frontHand: [56, 32],
+    backElbow: [-20, 16], frontElbow: [34, 12],
     backFoot: [-30, 62], frontFoot: [30, 62],
     backKnee: [-16, 36], frontKnee: [26, 32]
   },
   guard: {
-    torsoLean: -0.08, hipY: 8, bodyRot: 0, squashX: 1.05, squashY: 0.95,
-    backHand: [24, -36], frontHand: [30, -20],
-    backElbow: [10, -14], frontElbow: [20, -4],
+    torsoLean: -0.06, hipY: 8, bodyRot: 0, squashX: 1.04, squashY: 0.96,
+    backHand: [-10, -24], frontHand: [32, -26],
+    backElbow: [-22, 6], frontElbow: [14, 4],
     backFoot: [-28, 62], frontFoot: [24, 62],
     backKnee: [-18, 34], frontKnee: [22, 32]
   },
   parry: {
-    torsoLean: -0.16, hipY: 6, bodyRot: -0.05, squashX: 1.03, squashY: 0.97,
-    backHand: [32, -46], frontHand: [38, -14],
-    backElbow: [12, -26], frontElbow: [24, -4],
+    torsoLean: -0.14, hipY: 6, bodyRot: -0.04, squashX: 1.02, squashY: 0.98,
+    backHand: [-16, -34], frontHand: [40, -18],
+    backElbow: [-24, -4], frontElbow: [16, 8],
     backFoot: [-26, 62], frontFoot: [28, 62],
     backKnee: [-16, 34], frontKnee: [24, 30]
   },
   taunt: {
-    torsoLean: -0.18, hipY: -4, bodyRot: 0, squashX: 1.04, squashY: 1.04,
-    backHand: [-34, -56], frontHand: [36, -60],
-    backElbow: [-30, -26], frontElbow: [28, -28],
+    torsoLean: -0.14, hipY: -4, bodyRot: 0, squashX: 1.04, squashY: 1.04,
+    backHand: [-36, -54], frontHand: [38, -56],
+    backElbow: [-28, -22], frontElbow: [28, -24],
     backFoot: [-26, 62], frontFoot: [26, 62],
     backKnee: [-16, 30], frontKnee: [16, 30]
   },
   ultCast: {
-    torsoLean: -0.22, hipY: -6, bodyRot: 0, squashX: 0.98, squashY: 1.06,
-    backHand: [-38, -60], frontHand: [40, -62],
-    backElbow: [-30, -30], frontElbow: [30, -30],
+    torsoLean: -0.16, hipY: -6, bodyRot: 0, squashX: 0.98, squashY: 1.06,
+    backHand: [-38, -58], frontHand: [42, -58],
+    backElbow: [-30, -26], frontElbow: [30, -26],
     backFoot: [-28, 62], frontFoot: [28, 62],
     backKnee: [-16, 30], frontKnee: [18, 30]
   },
   beamCharge: {
-    torsoLean: -0.26, hipY: 6, bodyRot: -0.04, squashX: 1.08, squashY: 0.94,
-    backHand: [-32, -6], frontHand: [-20, -18],
-    backElbow: [-26, 6], frontElbow: [-14, -4],
+    torsoLean: -0.22, hipY: 6, bodyRot: -0.03, squashX: 1.06, squashY: 0.95,
+    backHand: [-36, -2], frontHand: [-6, 12],
+    backElbow: [-28, 12], frontElbow: [8, 22],
     backFoot: [-34, 62], frontFoot: [28, 62],
     backKnee: [-20, 34], frontKnee: [22, 32]
   },
   beamFire: {
-    torsoLean: 0.34, hipY: 6, bodyRot: 0.04, squashX: 1.1, squashY: 0.92,
-    backHand: [56, -24], frontHand: [62, -14],
-    backElbow: [28, -22], frontElbow: [34, -12],
+    torsoLean: 0.28, hipY: 6, bodyRot: 0.03, squashX: 1.08, squashY: 0.94,
+    backHand: [26, -12], frontHand: [62, -14],
+    backElbow: [-4, 4], frontElbow: [28, 2],
     backFoot: [-38, 62], frontFoot: [36, 62],
     backKnee: [-22, 34], frontKnee: [30, 32]
   },
   hit: {
-    torsoLean: -0.42, hipY: 4, bodyRot: -0.12, squashX: 1.1, squashY: 0.9,
-    backHand: [-36, -34], frontHand: [10, -24],
-    backElbow: [-28, -16], frontElbow: [-4, -8],
+    torsoLean: -0.36, hipY: 4, bodyRot: -0.1, squashX: 1.08, squashY: 0.92,
+    backHand: [-36, -28], frontHand: [24, -18],
+    backElbow: [-26, -4], frontElbow: [10, 6],
     backFoot: [-30, 62], frontFoot: [22, 60],
     backKnee: [-20, 32], frontKnee: [16, 30]
   },
   hitAir: {
-    torsoLean: -0.6, hipY: -16, bodyRot: -0.55, squashX: 1.04, squashY: 0.96,
-    backHand: [-40, -28], frontHand: [14, -44],
-    backElbow: [-28, -12], frontElbow: [0, -20],
+    torsoLean: -0.52, hipY: -16, bodyRot: -0.5, squashX: 1.03, squashY: 0.97,
+    backHand: [-38, -26], frontHand: [22, -40],
+    backElbow: [-28, -4], frontElbow: [12, -12],
     backFoot: [-16, 56], frontFoot: [26, 48],
     backKnee: [-12, 28], frontKnee: [22, 22]
   },
   victory: {
-    torsoLean: -0.06, hipY: -2, bodyRot: 0, squashX: 1.02, squashY: 1.02,
-    backHand: [-28, -8], frontHand: [26, -72],
-    backElbow: [-24, -20], frontElbow: [26, -36],
+    torsoLean: -0.04, hipY: -2, bodyRot: 0, squashX: 1.02, squashY: 1.02,
+    backHand: [-30, 12], frontHand: [28, -68],
+    backElbow: [-24, 2], frontElbow: [26, -32],
     backFoot: [-24, 62], frontFoot: [24, 62],
     backKnee: [-14, 30], frontKnee: [16, 30]
   },
   ko: {
     torsoLean: -0.2, hipY: 6, bodyRot: -1.48, squashX: 1.05, squashY: 0.95,
-    backHand: [-30, 6], frontHand: [32, -8],
-    backElbow: [-18, -8], frontElbow: [18, -12],
+    backHand: [-30, 10], frontHand: [32, -4],
+    backElbow: [-18, 0], frontElbow: [18, 2],
     backFoot: [-14, 60], frontFoot: [26, 62],
     backKnee: [-8, 32], frontKnee: [18, 32]
-    },
+  },
   wipeFace: {
-    torsoLean: -0.06, hipY: 4, bodyRot: -0.04, squashX: 1.02, squashY: 0.98,
-    backHand: [-22, 4], frontHand: [12, -52],
-    backElbow: [-22, -10], frontElbow: [28, -32],
+    torsoLean: -0.05, hipY: 4, bodyRot: -0.03, squashX: 1.02, squashY: 0.98,
+    backHand: [-26, 16], frontHand: [14, -46],
+    backElbow: [-24, 4], frontElbow: [26, -12],
     backFoot: [-24, 62], frontFoot: [22, 62],
     backKnee: [-14, 32], frontKnee: [18, 30]
   },
   gutHit: {
-    torsoLean: 0.62, hipY: 16, bodyRot: 0.14, squashX: 1.14, squashY: 0.86,
-    backHand: [-18, -8], frontHand: [8, 2],
-    backElbow: [-16, -2], frontElbow: [16, -6],
+    torsoLean: 0.56, hipY: 16, bodyRot: 0.12, squashX: 1.12, squashY: 0.88,
+    backHand: [-24, 8], frontHand: [12, 16],
+    backElbow: [-18, 12], frontElbow: [22, 6],
     backFoot: [-24, 60], frontFoot: [16, 60],
     backKnee: [-12, 34], frontKnee: [14, 30]
   },
   raiseSun: {
-    torsoLean: -0.14, hipY: -10, bodyRot: -0.05, squashX: 0.96, squashY: 1.08,
-    backHand: [-24, -18], frontHand: [18, -94],
-    backElbow: [-24, -8], frontElbow: [16, -54],
+    torsoLean: -0.1, hipY: -10, bodyRot: -0.04, squashX: 0.96, squashY: 1.08,
+    backHand: [-28, -22], frontHand: [22, -88],
+    backElbow: [-24, 2], frontElbow: [20, -48],
     backFoot: [-18, 56], frontFoot: [22, 46],
     backKnee: [-10, 26], frontKnee: [20, 20]
   },
   throwSun: {
-    torsoLean: 0.48, hipY: -4, bodyRot: 0.1, squashX: 1.08, squashY: 0.95,
-    backHand: [-36, -20], frontHand: [86, -28],
-    backElbow: [-28, -12], frontElbow: [44, -22],
+    torsoLean: 0.42, hipY: -4, bodyRot: 0.08, squashX: 1.06, squashY: 0.96,
+    backHand: [-36, -4], frontHand: [84, -22],
+    backElbow: [-26, 8], frontElbow: [44, -8],
     backFoot: [-26, 56], frontFoot: [32, 52],
     backKnee: [-14, 28], frontKnee: [22, 24]
   },
   lookBack: {
-    torsoLean: -0.18, hipY: 0, bodyRot: 0, squashX: 1.02, squashY: 1.0,
-    backHand: [-26, 12], frontHand: [18, 10],
-    backElbow: [-22, -4], frontElbow: [16, -6],
+    torsoLean: -0.14, hipY: 0, bodyRot: 0, squashX: 1.02, squashY: 1.0,
+    backHand: [-28, 22], frontHand: [24, 18],
+    backElbow: [-24, 6], frontElbow: [20, 4],
     backFoot: [-22, 62], frontFoot: [24, 62],
     backKnee: [-12, 30], frontKnee: [16, 30]
   },
   crouchSpring: {
-    torsoLean: 0.36, hipY: 24, bodyRot: 0.06, squashX: 1.16, squashY: 0.82,
-    backHand: [-26, -6], frontHand: [26, 8],
-    backElbow: [-22, -10], frontElbow: [20, -4],
+    torsoLean: 0.32, hipY: 24, bodyRot: 0.05, squashX: 1.14, squashY: 0.84,
+    backHand: [-28, 8], frontHand: [28, 16],
+    backElbow: [-22, 12], frontElbow: [20, 6],
     backFoot: [-30, 40], frontFoot: [26, 40],
     backKnee: [-20, 20], frontKnee: [24, 18]
   },
   diveSlam: {
-    torsoLean: 0.68, hipY: -8, bodyRot: 0.36, squashX: 0.94, squashY: 1.14,
-    backHand: [-32, -32], frontHand: [58, 34],
-    backElbow: [-26, -20], frontElbow: [34, 4],
+    torsoLean: 0.62, hipY: -8, bodyRot: 0.32, squashX: 0.94, squashY: 1.12,
+    backHand: [-34, -24], frontHand: [58, 34],
+    backElbow: [-26, -6], frontElbow: [34, 12],
     backFoot: [-34, 30], frontFoot: [18, 42],
     backKnee: [-22, 16], frontKnee: [16, 18]
   },
   fireBreath: {
-    torsoLean: 0.34, hipY: 6, bodyRot: 0.06, squashX: 1.12, squashY: 0.92,
-    backHand: [-40, -18], frontHand: [-24, -2],
-    backElbow: [-34, -2], frontElbow: [-28, -14],
+    torsoLean: 0.32, hipY: 6, bodyRot: 0.05, squashX: 1.1, squashY: 0.93,
+    backHand: [-38, 2], frontHand: [36, 4],
+    backElbow: [-28, 14], frontElbow: [22, 14],
     backFoot: [-36, 62], frontFoot: [34, 62],
     backKnee: [-22, 32], frontKnee: [28, 30]
   },
   fearStep: {
-    torsoLean: -0.34, hipY: 8, bodyRot: -0.06, squashX: 1.05, squashY: 0.94,
-    backHand: [18, -34], frontHand: [36, -42],
-    backElbow: [6, -12], frontElbow: [18, -16],
+    torsoLean: -0.28, hipY: 8, bodyRot: -0.05, squashX: 1.04, squashY: 0.95,
+    backHand: [-12, -26], frontHand: [38, -32],
+    backElbow: [-22, 2], frontElbow: [18, 0],
     backFoot: [-30, 62], frontFoot: [16, 62],
     backKnee: [-18, 34], frontKnee: [16, 30]
-    }
+  }
 };
 export const IDLE_POSES = {
-  skeleton_boss: { // Ignis: hulking menacing predator stance, low hunched shoulders
-    torsoLean: 0.24, hipY: 6, bodyRot: 0.02, squashX: 1.06, squashY: 0.96,
-    backHand: [-24, -6], frontHand: [38, -10],
-    backElbow: [-30, -22], frontElbow: [22, -26],
+  skeleton_boss: { // Ignis: hulking menacing stance, broad heavy fists low and wide
+    torsoLean: 0.18, hipY: 6, bodyRot: 0.02, squashX: 1.05, squashY: 0.96,
+    backHand: [-34, 6], frontHand: [40, -6],
+    backElbow: [-26, -2], frontElbow: [26, 2],
     backFoot: [-28, 60], frontFoot: [28, 60],
     backKnee: [-18, 28], frontKnee: [22, 26]
   },
   sun: { // Solarius: proud upright hovering stance, radiant raised palm
-    torsoLean: -0.06, hipY: -6, bodyRot: -0.02, squashX: 0.99, squashY: 1.03,
-    backHand: [-28, -28], frontHand: [34, -40],
-    backElbow: [-24, -10], frontElbow: [24, -16],
+    torsoLean: -0.05, hipY: -6, bodyRot: -0.02, squashX: 0.99, squashY: 1.03,
+    backHand: [-30, -18], frontHand: [36, -34],
+    backElbow: [-24, 6], frontElbow: [24, -6],
     backFoot: [-18, 62], frontFoot: [22, 58],
     backKnee: [-10, 30], frontKnee: [18, 28]
-    },
-  ice: { // Glacius: poised crane/martial arts low guard
-    torsoLean: -0.1, hipY: 4, bodyRot: 0, squashX: 1.01, squashY: 0.99,
-    backHand: [-8, -38], frontHand: [40, -18],
-    backElbow: [-18, -16], frontElbow: [22, -4],
+  },
+  ice: { // Glacius: poised martial guard, clean separated arms
+    torsoLean: -0.08, hipY: 4, bodyRot: 0, squashX: 1.01, squashY: 0.99,
+    backHand: [-20, -28], frontHand: [40, -16],
+    backElbow: [-26, 2], frontElbow: [22, 4],
     backFoot: [-26, 62], frontFoot: [24, 62],
     backKnee: [-16, 32], frontKnee: [20, 28]
   },
-  wind: { // Zephyrus: agile sprinter/acrobat lean ready to launch
-    torsoLean: 0.28, hipY: 8, bodyRot: 0.04, squashX: 1.02, squashY: 0.95,
-    backHand: [-36, 4], frontHand: [32, -28],
-    backElbow: [-28, -12], frontElbow: [16, -12],
+  wind: { // Zephyrus: agile sprinter lean ready to launch
+    torsoLean: 0.24, hipY: 8, bodyRot: 0.03, squashX: 1.02, squashY: 0.96,
+    backHand: [-36, 8], frontHand: [36, -22],
+    backElbow: [-26, 4], frontElbow: [18, 2],
     backFoot: [-30, 58], frontFoot: [30, 58],
     backKnee: [-20, 28], frontKnee: [24, 24]
   },
-   lightning: { // Voltaris: energetic boxing guard, tight fast fists
-    torsoLean: 0.16, hipY: 2, bodyRot: 0, squashX: 1.0, squashY: 1.01,
-    backHand: [12, -36], frontHand: [36, -24],
-    backElbow: [-12, -16], frontElbow: [20, -6],
+  lightning: { // Voltaris: energetic boxing guard, tight fast fists
+    torsoLean: 0.14, hipY: 2, bodyRot: 0, squashX: 1.0, squashY: 1.01,
+    backHand: [-12, -26], frontHand: [38, -22],
+    backElbow: [-24, 4], frontElbow: [20, 4],
     backFoot: [-24, 62], frontFoot: [26, 62],
     backKnee: [-14, 30], frontKnee: [20, 28]
   },
-  titan_king: { // Rey de Titanes: regal heavy wide-legged emperor stance
-    torsoLean: -0.12, hipY: 2, bodyRot: 0, squashX: 1.06, squashY: 0.98,
-    backHand: [-30, 6], frontHand: [28, -4],
-    backElbow: [-26, -14], frontElbow: [24, -18],
+  titan_king: { // Rey de Titanes: regal heavy emperor stance, fists at sides/front
+    torsoLean: -0.08, hipY: 2, bodyRot: 0, squashX: 1.05, squashY: 0.98,
+    backHand: [-32, 22], frontHand: [34, 8],
+    backElbow: [-26, 4], frontElbow: [22, 4],
     backFoot: [-32, 62], frontFoot: [32, 62],
     backKnee: [-20, 32], frontKnee: [22, 32]
   },
   agent: { // Agente: compact tactical CQC stealth stance
-    torsoLean: 0.18, hipY: 8, bodyRot: 0.02, squashX: 0.98, squashY: 0.96,
-    backHand: [18, -22], frontHand: [34, -34],
-    backElbow: [-6, -8], frontElbow: [20, -14],
+    torsoLean: 0.16, hipY: 8, bodyRot: 0.02, squashX: 0.98, squashY: 0.96,
+    backHand: [-14, -18], frontHand: [36, -28],
+    backElbow: [-24, 6], frontElbow: [20, -2],
     backFoot: [-22, 58], frontFoot: [22, 58],
     backKnee: [-14, 30], frontKnee: [18, 28]
   },
   earth: { // Terrak: grounded immovable boulder stance
-    torsoLean: 0.12, hipY: 12, bodyRot: 0, squashX: 1.1, squashY: 0.92,
-    backHand: [-34, 4], frontHand: [40, -6],
-    backElbow: [-28, -14], frontElbow: [28, -12],
+    torsoLean: 0.1, hipY: 12, bodyRot: 0, squashX: 1.08, squashY: 0.93,
+    backHand: [-36, 16], frontHand: [42, 4],
+    backElbow: [-28, 2], frontElbow: [26, 4],
     backFoot: [-34, 56], frontFoot: [34, 56],
     backKnee: [-22, 28], frontKnee: [24, 28]
   },
   void: { // Nyx: mystical levitating stance with raised eclipse hand
-    torsoLean: -0.14, hipY: -10, bodyRot: -0.04, squashX: 0.97, squashY: 1.04,
-     backHand: [-30, -24], frontHand: [30, -44],
-    backElbow: [-24, -8], frontElbow: [18, -22],
+    torsoLean: -0.1, hipY: -10, bodyRot: -0.03, squashX: 0.97, squashY: 1.04,
+    backHand: [-32, -16], frontHand: [34, -38],
+    backElbow: [-26, 8], frontElbow: [20, -8],
     backFoot: [-16, 60], frontFoot: [16, 54],
     backKnee: [-10, 28], frontKnee: [14, 24]
   }
@@ -310,65 +310,65 @@ export function getIdlePose(style) {
 // Heroic posing stances for the Plano Americano portraits in Character Select!
 export const PORTRAIT_POSES = {
   skeleton_boss: { // Ignis: imposing wide-chested conqueror raising burning hand
-    torsoLean: -0.1, hipY: 2, bodyRot: 0, squashX: 1.03, squashY: 1.0,
-    backHand: [-32, 6], frontHand: [38, -42],
-    backElbow: [-28, -8], frontElbow: [26, -12],
+    torsoLean: -0.08, hipY: 2, bodyRot: 0, squashX: 1.03, squashY: 1.0,
+    backHand: [-34, 20], frontHand: [40, -38],
+    backElbow: [-28, 2], frontElbow: [26, -6],
     backFoot: [-26, 62], frontFoot: [24, 62],
     backKnee: [-16, 30], frontKnee: [18, 28]
   },
   sun: { // Solarius: proud pointing forward, radiant stance
-    torsoLean: 0.06, hipY: 0, bodyRot: 0, squashX: 1.0, squashY: 1.02,
-    backHand: [-24, 14], frontHand: [44, -26],
-    backElbow: [-24, -2], frontElbow: [22, -16],
+    torsoLean: 0.05, hipY: 0, bodyRot: 0, squashX: 1.0, squashY: 1.02,
+    backHand: [-28, 24], frontHand: [46, -24],
+    backElbow: [-24, 6], frontElbow: [24, -4],
     backFoot: [-22, 62], frontFoot: [24, 62],
     backKnee: [-12, 30], frontKnee: [18, 28]
   },
   ice: { // Glacius: poised defensive martial stance, icy calm
-    torsoLean: -0.08, hipY: 2, bodyRot: 0, squashX: 1.0, squashY: 1.0,
-    backHand: [12, -22], frontHand: [26, -8],
-    backElbow: [-14, -6], frontElbow: [18, 6],
+    torsoLean: -0.06, hipY: 2, bodyRot: 0, squashX: 1.0, squashY: 1.0,
+    backHand: [-18, -18], frontHand: [32, -8],
+    backElbow: [-26, 6], frontElbow: [20, 8],
     backFoot: [-24, 62], frontFoot: [22, 62],
     backKnee: [-14, 30], frontKnee: [18, 28]
   },
   wind: { // Zephyrus: agile leaning forward ready to sprint
-    torsoLean: 0.22, hipY: 2, bodyRot: 0.03, squashX: 0.99, squashY: 1.02,
-    backHand: [-36, -4], frontHand: [34, -34],
-    backElbow: [-24, -14], frontElbow: [18, -12],
+    torsoLean: 0.2, hipY: 2, bodyRot: 0.03, squashX: 0.99, squashY: 1.02,
+    backHand: [-36, 12], frontHand: [36, -30],
+    backElbow: [-26, 2], frontElbow: [20, -4],
     backFoot: [-26, 62], frontFoot: [28, 62],
     backKnee: [-16, 30], frontKnee: [22, 28]
   },
   lightning: { // Voltaris: electric cocked fist + surging sky arm
-    torsoLean: 0.14, hipY: 0, bodyRot: 0, squashX: 1.0, squashY: 1.02,
-    backHand: [-28, -46], frontHand: [36, -12],
-    backElbow: [-26, -20], frontElbow: [24, 4],
+    torsoLean: 0.12, hipY: 0, bodyRot: 0, squashX: 1.0, squashY: 1.02,
+    backHand: [-30, -40], frontHand: [38, -8],
+    backElbow: [-28, -8], frontElbow: [24, 10],
     backFoot: [-24, 62], frontFoot: [24, 62],
     backKnee: [-14, 30], frontKnee: [18, 28]
   },
-  titan_king: { // Rey de Titanes: regal crossed/resting royal pose
-    torsoLean: -0.12, hipY: 0, bodyRot: 0, squashX: 1.02, squashY: 1.02,
-    backHand: [-28, 12], frontHand: [24, -2],
-    backElbow: [-24, -6], frontElbow: [26, -14],
+  titan_king: { // Rey de Titanes: regal heavy emperor stance
+    torsoLean: -0.08, hipY: 0, bodyRot: 0, squashX: 1.02, squashY: 1.02,
+    backHand: [-32, 24], frontHand: [32, 10],
+    backElbow: [-26, 6], frontElbow: [22, 8],
     backFoot: [-26, 62], frontFoot: [26, 62],
     backKnee: [-14, 30], frontKnee: [18, 28]
   },
-  agent: { // Agente: cool tactical collar-adjust / stealth stance
+  agent: { // Agente: cool tactical stance
     torsoLean: 0.04, hipY: 2, bodyRot: 0, squashX: 0.98, squashY: 1.02,
-    backHand: [-18, 16], frontHand: [18, -32],
-    backElbow: [-18, -2], frontElbow: [24, -8],
+    backHand: [-22, 22], frontHand: [26, -26],
+    backElbow: [-22, 6], frontElbow: [22, 0],
     backFoot: [-20, 62], frontFoot: [20, 62],
     backKnee: [-12, 30], frontKnee: [16, 28]
   },
   earth: { // Terrak: grounded boulder-breaker fists low & wide
-    torsoLean: 0.1, hipY: 4, bodyRot: 0, squashX: 1.05, squashY: 0.98,
-    backHand: [-34, 8], frontHand: [38, 6],
-    backElbow: [-28, -10], frontElbow: [28, -8],
+    torsoLean: 0.08, hipY: 4, bodyRot: 0, squashX: 1.05, squashY: 0.98,
+    backHand: [-36, 20], frontHand: [40, 12],
+    backElbow: [-28, 4], frontElbow: [26, 6],
     backFoot: [-28, 62], frontFoot: [28, 62],
     backKnee: [-18, 32], frontKnee: [22, 30]
   },
   void: { // Nyx: mystical levitating palm raised with eclipse aura
-    torsoLean: -0.1, hipY: -4, bodyRot: -0.02, squashX: 0.98, squashY: 1.03,
-    backHand: [-28, -28], frontHand: [34, -36],
-    backElbow: [-24, -12], frontElbow: [22, -16],
+    torsoLean: -0.08, hipY: -4, bodyRot: -0.02, squashX: 0.98, squashY: 1.03,
+    backHand: [-30, -18], frontHand: [36, -34],
+    backElbow: [-26, 6], frontElbow: [22, -6],
     backFoot: [-18, 62], frontFoot: [18, 62],
     backKnee: [-10, 30], frontKnee: [14, 28]
   }
@@ -1181,23 +1181,37 @@ export function drawWarriorBody(c, f, x, y, tick, opts = {}) {
   }
 
 
-  // Back leg
-  drawLimb(c, -4, hipY, p.backKnee[0], hipY + p.backKnee[1], p.backFoot[0], hipY + p.backFoot[1], 8.5 * wide, 7.6 * wide, baseColor, armorDark, trim, null, armorStage, true, f.style);
+  // Mathematically aligned torso rotation & hip/shoulder sockets
+  const lean = p.torsoLean + breathLean;
+  const sinL = Math.sin(lean);
+  const cosL = Math.cos(lean);
+  const shSpan = 12.5 * wide;
+  const shCX = sinL * 35;
+  const shCY = hipY - cosL * 35;
+  const backShX = shCX - cosL * shSpan;
+  const backShY = shCY - sinL * shSpan;
+  const frontShX = shCX + cosL * shSpan;
+  const frontShY = shCY + sinL * shSpan;
+  const armReach = 0.72 + 0.28 * wide;
 
-  // Back arm (sleek stickman arm with colored bracer + rounded hand)
-  const shX = Math.sin(p.torsoLean + breathLean) * 30;
-  const shY = hipY - 36;
-  const bhX = shX + p.backHand[0], bhY = shY + p.backHand[1];
-  drawLimb(c, shX - 6 * wide, shY, shX + p.backElbow[0], shY + p.backElbow[1], bhX, bhY, 6.2 * wide, 5.6 * wide, baseColor, armorDark, trim, null, armorStage, false, f.style);
+  // 1. Back leg (rear hip socket)
+  drawLimb(c, -7 * wide, hipY, p.backKnee[0], hipY + p.backKnee[1], p.backFoot[0], hipY + p.backFoot[1], 8.4 * wide, 7.5 * wide, baseColor, armorDark, trim, null, armorStage, true, f.style);
+
+  // 2. Back arm (anchored cleanly to rear shoulder socket behind chestplate)
+  const bElX = backShX + p.backElbow[0] * armReach;
+  const bElY = backShY + p.backElbow[1];
+  const bhX = backShX + p.backHand[0] * armReach;
+  const bhY = backShY + p.backHand[1];
+  drawLimb(c, backShX, backShY, bElX, bElY, bhX, bhY, 6.2 * wide, 5.5 * wide, baseColor, armorDark, trim, null, armorStage, false, f.style);
   if (!opts.isGhost && !isXray) drawSleekHand(c, f, bhX, bhY, tick, false, wide, armorStage);
 
-  // Torso
+  // 3. Torso (rear pauldron behind chest -> breastplate -> cracks -> belt/tassets -> head)
   c.save();
   c.translate(0, hipY);
-  c.rotate(p.torsoLean + breathLean);
+  c.rotate(lean);
 
   if (!isXray) {
-    drawUniquePauldron(c, f, 14 * wide, -36, wide, armorMain, armorDark, trim, true, armorStage);
+    drawUniquePauldron(c, f, -12.5 * wide, -36, wide, armorMain, armorDark, trim, true, armorStage);
     drawUniqueTorso(c, f, wide, armorMain, armorDark, armorHi, trim, armorStage, isFlash, !!opts.isPortrait);
     if (armorStage >= 1) drawArmorCracks(c, [[[-10 * wide, -33], [-3 * wide, -25], [-7 * wide, -16]]], f.glowColor, armorStage);
     if (armorStage >= 3) {
@@ -1226,16 +1240,25 @@ export function drawWarriorBody(c, f, x, y, tick, opts = {}) {
     c.beginPath(); c.moveTo(13 * wide, 4); c.lineTo(5 * wide, 16); c.lineTo(0, 4); c.closePath(); c.fill(); c.stroke();
   }
 
-  if (!isXray) drawUniquePauldron(c, f, -12 * wide, -37, wide, armorMain, armorDark, trim, false, armorStage);
-  drawHead(c, f, 2, -53, tick, armorStage, isXray);
   c.restore();
 
-  // Front leg
-  drawLimb(c, 4, hipY, p.frontKnee[0], hipY + p.frontKnee[1], p.frontFoot[0], hipY + p.frontFoot[1], 9.0 * wide, 8.2 * wide, baseColor, armorMain, trim, rim, armorStage, true, f.style);
+  // 4. Front leg (front hip socket)
+  drawLimb(c, 7 * wide, hipY, p.frontKnee[0], hipY + p.frontKnee[1], p.frontFoot[0], hipY + p.frontFoot[1], 9.0 * wide, 8.1 * wide, baseColor, armorMain, trim, rim, armorStage, true, f.style);
 
-  // Front arm (sleek stickman arm with colored bracer + rounded hand)
-  const fxHand = shX + p.frontHand[0], fyHand = shY + p.frontHand[1];
-  drawLimb(c, shX + 5 * wide, shY, shX + p.frontElbow[0], shY + p.frontElbow[1], fxHand, fyHand, 6.8 * wide, 6.0 * wide, baseColor, armorMain, trim, rim, armorStage, false, f.style);
+  // 5. Front arm (anchored cleanly to front shoulder socket)
+  const fElX = frontShX + p.frontElbow[0] * armReach;
+  const fElY = frontShY + p.frontElbow[1];
+  const fxHand = frontShX + p.frontHand[0] * armReach;
+  const fyHand = frontShY + p.frontHand[1];
+  drawLimb(c, frontShX, frontShY, fElX, fElY, fxHand, fyHand, 6.8 * wide, 5.9 * wide, baseColor, armorMain, trim, rim, armorStage, false, f.style);
+
+  // 6. Front pauldron capping the outer front shoulder joint, then head on top so jaw/face stay crisp!
+  c.save();
+  c.translate(0, hipY);
+  c.rotate(lean);
+  if (!isXray) drawUniquePauldron(c, f, 14 * wide, -34, wide, armorMain, armorDark, trim, false, armorStage);
+  drawHead(c, f, 2, -53, tick, armorStage, isXray);
+  c.restore();
   if (!opts.isGhost && !isXray) drawSleekHand(c, f, fxHand, fyHand, tick, true, wide, armorStage);
 
   if (f.style === "lightning" && !opts.isGhost && !opts.isReflection && !isXray && auraStyle !== "off" && tick % 6 < 2) {

@@ -1,11 +1,11 @@
 import {
  VIEW_W, WORLD_W, H, GROUND_Y, P1_HOME, P2_HOME, WORLD_MIN_X, WORLD_MAX_X,
-  AUTO_STEP_DIST, MIN_AUTO_DIST, TURN_TIME_LIMIT, ULT_CLASH_WINDOW,
+  AUTO_STEP_DIST, MIN_AUTO_DIST, TURN_TIME_LIMIT,
   MAX_SP, ULT_COST, SPECIAL_COST,
   DEFAULT_PUNCH_LIMIT, DEFAULT_KICK_LIMIT,
   DEFAULT_GUARD_LIMIT, MIN_GUARD_LIMIT, MAX_GUARD_LIMIT,
   RAGE_THRESHOLD, RAGE_DMG_MULT, SP_COMBO_MULT, PROVOKE_HEAL_FLAT, PROVOKE_PUNCH_GAIN, PROVOKE_KICK_GAIN,
-  CLASH_MAX_REDUCTION, PARRY_COUNTER_MULT,
+  PARRY_COUNTER_MULT,
   GRAPHICS_PRESETS, ARMOR_TINTS, AURA_STYLES, CAPE_STYLES,
   applyCosmeticsToFighter,
   STAGES, FIGHTERS, DIFFICULTY, getStoryDialogue
@@ -26,10 +26,10 @@ import {
 } from "./audio.js";
 import {
   POSES, getIdlePose, clonePose, lerpPose, drawWarriorBody, drawAmericanoPortrait,
-  getArmorStage, createArmorPieceDrops, drawDroppedArmorPiece, drawBeamClash,
+  getArmorStage, createArmorPieceDrops, drawDroppedArmorPiece,
   drawGiantSun, drawTitanFist, drawFireBreathCone, drawTornadoVortex,
   drawEarthPillars, drawVoidSingularity, drawTacticalCrosshair,
-  drawDefenderShieldAura, drawSpeedLines, drawLightningBolt
+  drawSpeedLines, drawLightningBolt
 } from "./fighterRenderer.js";
 import {
   drawStageScene, drawWeather, getStageRimColor,
@@ -98,13 +98,6 @@ const ui = {
   comboSeq: $("combo-seq-display"),
   comboName: $("combo-name-preview"),
   comboTimerFill: $("combo-timer-fill"),
-  clashOverlay: $("clash-overlay"),
-  clashTitle: $("clash-title"),
-  clashSub: $("clash-sub"),
-  clashSpFill: $("clash-sp-fill"),
-  clashSpInfo: $("clash-sp-info"),
-  clashTimerFill: $("clash-timer-fill"),
-  btnClashFire: $("btn-clash-fire"),
   btnPmRematch: $("btn-pm-rematch"),
   btnPmChars: $("btn-pm-chars"),
   btnPmMenu: $("btn-pm-menu"),
@@ -249,7 +242,6 @@ let localIsHost = true;
 let guestConfirmed = false;
 let pmHostVote = null;
 let pmGuestVote = null;
-let pendingRemoteClashSp = null;
 function isOnlineActive() {
   return gameMode === "online" && net.connected;
 }
@@ -411,7 +403,6 @@ function handleNetworkMessage(msg) {
     if (introSeq && introSeq.active) finishIntroSequence();
     state.turn = "animating";
     syncUI();
-     pendingRemoteClashSp = null;
     executeTurnMove(att, def, msg.moveType, msg.extra || {});
     return;
   }
@@ -419,25 +410,6 @@ function handleNetworkMessage(msg) {
     const attKey = msg.actor;
     if (state.turn !== attKey) return;
     handleTurnTimeout(attKey, false);
-    return;
-  }
-  if (msg.type === "clash_response") {
-    pendingRemoteClashSp = Math.max(0, Number(msg.spentSp) || 0);
-    if (activeClash && !activeClash.resolved && !activeClash.isLocalDefending) {
-      activeClash.spentSp = pendingRemoteClashSp;
-      activeClash.defender.sp = Math.max(0, activeClash.defender.sp - pendingRemoteClashSp);
-      activeClash.triggered = true;
-      if (activeUlt) {
-        activeUlt.spentSp = pendingRemoteClashSp;
-        activeUlt.clashActive = true;
-        activeUlt.clashT = 0;
-        activeUlt.clashProgress = Math.max(0.28, Math.min(0.84, 0.72 - (pendingRemoteClashSp / MAX_SP) * 0.28));
-        activeUlt.dmgMult = 1 - (pendingRemoteClashSp / MAX_SP) * CLASH_MAX_REDUCTION;
-        activeUlt.defender.targetPose = POSES.beamFire;
-        activeUlt.attacker.targetPose = POSES.beamFire;
-      }
-      updateClashUI()
-       }
     return;
   }
   if (msg.type === "postmatch_vote") {
@@ -616,7 +588,6 @@ function clearAllTimers() {
   introSeq = null;
   actionSeq = null;
   activeUlt = null;
-  activeClash = null;
   comboBuffer = [];
   comboSpBoost = false;
   comboTimer = 0;
@@ -627,7 +598,6 @@ function clearAllTimers() {
   lastTimerSec = TURN_TIME_LIMIT;
   hideUltDialogue();
   ui.storyIntroBox.classList.add("hidden");
-  ui.clashOverlay.classList.add("hidden");
   ui.postmatchOverlay.classList.add("hidden");
   ui.comboBar.classList.add("hidden");
 }
@@ -1033,7 +1003,6 @@ let state = null;
 let introSeq = null;
 let actionSeq = null;
 let activeUlt = null;
-let activeClash = null;
 let banner = null;
 let stageDamage = createStageDamage();
 let particles = [];
@@ -1333,13 +1302,12 @@ function startNextRound() {
   });
   state.turn = "animating";
   state.winner = null;
-  activeUlt = null; activeClash = null; actionSeq = null;
+  activeUlt = null; actionSeq = null;
   hideUltDialogue();
   comboBuffer = []; comboSpBoost = false; comboTimer = 0; counterWindow = 0; lastComboSig = "";
   particles = []; shockwaves = []; smearArcs = []; ghosts = [];
   timeScale = 1; screenFlash = null;
   cam = { zoom: 1, x: WORLD_W / 2, y: H / 2, shake: 0 };
-  ui.clashOverlay.classList.add("hidden");
   ui.comboBar.classList.add("hidden");
 
     sfxRoundStart();
@@ -1457,7 +1425,6 @@ function syncUI() {
   ui.metaHeavy.textContent = `${ULT_COST} SP · Ultimate`;
   ui.turnIndicator.className = "center-turn";
   if (turn === "gameover") { ui.turnIndicator.textContent = "K.O."; ui.turnIndicator.classList.add("enemy"); }
-  else if (activeClash) { ui.turnIndicator.textContent = "¡DEFENSA!"; ui.turnIndicator.classList.add("ult"); }
   else if (counterWindow > 0 && turn === myKey) { ui.turnIndicator.textContent = "¡CONTRA!"; ui.turnIndicator.classList.add("ult"); }
   else if (turn === myKey) { ui.turnIndicator.textContent = "TU TURNO"; ui.turnIndicator.classList.add("player"); }
   else if (turn === oppSideKey()) { ui.turnIndicator.textContent = isOnlineActive() ? "RIVAL" : "TURNO IA"; ui.turnIndicator.classList.add("enemy"); }
@@ -1595,9 +1562,7 @@ function execPostmatchChoice(choice, presetLines = null) {
 }
 function finishRound(p1Won) {
   state.turn = "gameover";
-  activeClash = null;
   counterWindow = 0;
-  ui.clashOverlay.classList.add("hidden");
   ui.comboBar.classList.add("hidden");
     const loser = p1Won ? state.p2 : state.p1;
   const winner = p1Won ? state.p1 : state.p2;
@@ -1639,89 +1604,7 @@ function finishRound(p1Won) {
   }
 }
 
-                                // ---- REAL-TIME DEFENDER-ONLY SP DEFENSE WINDOW (MAX 2.0s, NON-BLOCKING!) ----
-function updateClashUI() {
-  if (!activeClash || activeClash.resolved) return;
-  const q = activeClash;
-  // ONLY show the interactive decision overlay to the defending player!
-  if (!q.isLocalDefending) {
-    ui.clashOverlay.classList.add("hidden");
-    return;
-  }
-  const curSp = Math.round(q.triggered ? q.spentSp : q.defender.sp);
-  const mitPct = Math.round((curSp / MAX_SP) * CLASH_MAX_REDUCTION * 100);
-  ui.clashSpFill.style.width = `${Math.min(100, (curSp / MAX_SP) * 100)}%`;
-  ui.clashSpInfo.textContent = q.triggered
-    ? `¡DEFENSA ACTIVA! ${Math.round(q.spentSp)} SP · -${Math.round((q.spentSp / MAX_SP) * CLASH_MAX_REDUCTION * 100)}% daño`
-    : `${curSp} SP · Mitiga hasta -${mitPct}%`;
-  ui.clashTimerFill.style.width = `${Math.max(0, (1 - q.t / q.windowDur) * 100)}%`;
-  ui.btnClashFire.disabled = q.triggered || q.defender.sp <= 0;
-  ui.btnClashFire.textContent = q.triggered
-    ? "¡ESCUDO ACTIVADO!"
-    : (q.defender.sp > 0 ? `GASTAR ${Math.round(q.defender.sp)} SP [ESPACIO]` : "SIN SP");
-}
-function startBeamClashWindow(attacker, defender) {
-  const isLocalDefending = defender === state[mySideKey()];
-  activeClash = {
-    attacker, defender, isLocalDefending,
-    windowDur: ULT_CLASH_WINDOW, t: 0,
-    triggered: false, resolved: false, spentSp: 0,
-    aiFired: false
-  };
-  if (isLocalDefending && defender.sp > 0) {
-    ui.clashOverlay.classList.remove("hidden");
-    ui.clashTitle.textContent = `¡CONTRAATAQUE ELEMENTAL!`;
-    ui.clashSub.textContent = `Gasta tu SP en ${ULT_CLASH_WINDOW.toFixed(0)}s para chocar poderes (hasta -60% daño)`;
-    updateClashUI();
-  } else {
-    ui.clashOverlay.classList.add("hidden");
-  }
-}
-function triggerLocalClashFire() {
-  if (!activeClash || !activeClash.isLocalDefending || activeClash.triggered || activeClash.resolved) return;
-  const def = activeClash.defender;
-  const spent = Math.max(0, def.sp);
-    if (spent <= 0) return;
-  def.sp = 0;
-  activeClash.spentSp = spent;
-  activeClash.triggered = true;
-  if (activeUlt) {
-    activeUlt.spentSp = spent;
-    activeUlt.clashActive = true;
-    activeUlt.clashT = 0;
-    activeUlt.clashProgress = Math.max(0.28, Math.min(0.84, 0.72 - (spent / MAX_SP) * 0.28));
-    activeUlt.dmgMult = 1 - (spent / MAX_SP) * CLASH_MAX_REDUCTION;
-    def.targetPose = POSES.beamFire;
-    activeUlt.attacker.targetPose = POSES.beamFire;
-  }
-  sfxQteDodge();
-  spawnSparks((activeUlt ? (activeUlt.attacker.x + def.x) * 0.5 : def.x), def.y - 84, def.beamColor || def.ultColor, 24, 10.5, true);
-  addFloatingText(def.x, def.y - 165, `¡CHOQUE -${Math.round((spent / MAX_SP) * CLASH_MAX_REDUCTION * 100)}%!`, "#5eead4", true);
-  if (isOnlineActive()) net.send({ type: "clash_response", spentSp: spent });
-  updateClashUI();
-  schedule(() => {
-    if (activeClash && activeClash.triggered) ui.clashOverlay.classList.add("hidden");
-  }, 450);
-}
-function resolveBeamClashWindow() {
-  if (!activeClash) return activeUlt ? activeUlt.spentSp : 0;
-  const q = activeClash;
-  q.resolved = true;
-    if (!q.isLocalDefending && isOnlineActive() && pendingRemoteClashSp !== null && !q.triggered) {
-    q.spentSp = pendingRemoteClashSp;
-    q.defender.sp = Math.max(0, q.defender.sp - q.spentSp);
-  }
-  ui.clashOverlay.classList.add("hidden");
-  const spent = q.spentSp;
-  pendingRemoteClashSp = null;
-  activeClash = null;
-  if (activeUlt) {
-    activeUlt.spentSp = spent;
-    activeUlt.dmgMult = 1 - (spent / MAX_SP) * CLASH_MAX_REDUCTION;
-  }
-  return spent;
-}
-// ---- TURN TIMEOUT (10s LIMIT!) ----
+                                // ---- TURN TIMEOUT (10s LIMIT!) ----
 function handleTurnTimeout(actorKey, broadcast = true) {
   if (!state || state.turn !== actorKey || actionSeq || activeUlt) return;
   comboBuffer = [];
@@ -1924,34 +1807,6 @@ function finishActionOrCounter(att, def, cb) {
   }
   if (cb) cb();
 }
-function updateUltDefenseTimer(u, dt) {
-  if (!activeClash || activeClash.resolved) return;
-  activeClash.t += dt;
-  const def = u.defender;
-  // AI reacts in real time during the 2s window
-  if (!activeClash.isLocalDefending && !isOnlineActive() && !activeClash.aiFired && activeClash.t > 0.65) {
-    activeClash.aiFired = true;
-    if (def.sp > 0 && Math.random() < DIFFICULTY[difficulty].clashChance) {
-      activeClash.spentSp = def.sp;
-      def.sp = 0;
-      activeClash.triggered = true;
-      u.spentSp = activeClash.spentSp;
-      u.clashActive = true;
-      u.clashT = 0;
-      u.clashProgress = Math.max(0.28, Math.min(0.84, 0.72 - (u.spentSp / MAX_SP) * 0.28));
-      u.dmgMult = 1 - (u.spentSp / MAX_SP) * CLASH_MAX_REDUCTION;
-      def.targetPose = POSES.beamFire;
-      u.attacker.targetPose = POSES.beamFire;
-      sfxQteDodge();
-      spawnSparks((u.attacker.x + def.x) * 0.5, def.y - 84, def.beamColor || def.ultColor, 22, 9.5, true);
-      addFloatingText(def.x, def.y - 165, `¡CHOQUE -${Math.round((u.spentSp / MAX_SP) * CLASH_MAX_REDUCTION * 100)}%!`, "#5eead4", true);
-    }
-  }
-  updateClashUI();
-  if (activeClash.t >= activeClash.windowDur) {
-    resolveBeamClashWindow();
-  }
-}
 function finishUltWithRecovery(u, a, dt) {
   const att = u.attacker;
   const def = u.defender;
@@ -1959,7 +1814,6 @@ function finishUltWithRecovery(u, a, dt) {
     u.recovering = true;
     u.recT = 0;
     hideUltDialogue();
-    resolveBeamClashWindow();
     att.scaleOverride = 1;
     att.turnedBack = false;
     def.frozen = false;
@@ -1972,7 +1826,6 @@ function finishUltWithRecovery(u, a, dt) {
     u.voidOrb.active = false;
     u.crosshair.active = false;
     u.sun.active = false;
-    u.clashActive = false;
     if (def.hp <= 0) {
       att.targetPose = att.idlePose;
       activeUlt = null;
@@ -2005,10 +1858,8 @@ function finishUltWithRecovery(u, a, dt) {
   }
 }
 function applyUltFinalDamage(u, opts = {}) {
-  resolveBeamClashWindow();
   const att = u.attacker;
   const def = u.defender;
-  const mit = Math.round((1 - u.dmgMult) * 100);
   const dmg = dealDamage(att, def, att.heavyDmg * (opts.partMult || 1), opts.spGain || 18, {
     isUlt: true,
     damageMult: u.dmgMult,
@@ -2022,11 +1873,9 @@ function applyUltFinalDamage(u, opts = {}) {
     customSfx: opts.sfx || (() => sfxUltImpact(att.style)),
     stageImpact: opts.stageImpact || 2.5,
     keepPose: !!opts.keepPose,
-    label: u.spentSp > 0 ? `¡ULTI -${mit}%!` : "¡ULTIMATE!"
+    label: "¡ULTIMATE!"
   });
-   ui.combatLog.textContent = u.spentSp > 0
-    ? `💥 ${att.shortName} conecta ${att.ultName} (${dmg} daño · rival redujo -${mit}% con SP).`
-    : `💥 ¡${att.shortName} desata ${att.ultName} (${dmg} daño)!`;
+  ui.combatLog.textContent = `💥 ¡${att.shortName} desata ${att.ultName} (${dmg} daño)!`;
   return dmg;
 }
 function updateUltSequence(a, dt) {
@@ -2036,7 +1885,6 @@ function updateUltSequence(a, dt) {
   u.t += dt;
   const t = u.t;
   const mark = (k) => { if (u.marks[k]) return false; u.marks[k] = true; return true; };
-  updateUltDefenseTimer(u, dt);
   if (u.recovering) {
     finishUltWithRecovery(u, a, dt);
     return;
@@ -2090,7 +1938,6 @@ function updateUltSequence(a, dt) {
       if (mark("solThrow")) {
         showUltDialogue(att.shortName, "¡QUÉMALO!", "#fb923c");
         sfxSunThrow();
-        startBeamClashWindow(att, def);
         u.sunStartX = u.sun.x;
         u.sunStartY = u.sun.y;
       }
@@ -2107,7 +1954,6 @@ function updateUltSequence(a, dt) {
     } else if (t < 5.25) {
       if (mark("solBoom")) {
         u.sun.active = false;
-    u.clashActive = false;
         hideUltDialogue();
         applyUltFinalDamage(u, {
           sfx: sfxSunExplosion,
@@ -2136,7 +1982,6 @@ function updateUltSequence(a, dt) {
       att.targetPose = POSES.walk;
       att.x += (closeX - att.x) * Math.min(1, dt * 18);
       u.camTargetX = def.x; u.camTargetZoom = 1.2;
-      if (mark("voltStart")) startBeamClashWindow(att, def);
     } else if (t < 1.15) {
       // Rapid lightning punches & kicks!
       att.x = closeX;
@@ -2232,7 +2077,6 @@ function updateUltSequence(a, dt) {
         att.turnedBack = false;
         att.targetPose = POSES.lookBack;
         showUltDialogue(att.shortName, "¡PUÑO DE TITÁN!!", "#facc15");
-        startBeamClashWindow(att, def);
         sfxUltCharge("titan_king");
       }
       u.camTargetX = (att.x + def.x) * 0.5;
@@ -2323,7 +2167,6 @@ function updateUltSequence(a, dt) {
         sfxKick();
         spawnSparks(def.x - att.side * 12, def.y - 68, "#f97316", 18, 9, true);
         cam.shake = Math.max(cam.shake, 20);
-        startBeamClashWindow(att, def);
       }
       u.camTargetX = (att.x + def.x) * 0.5;
       u.camTargetZoom = 1.28;
@@ -2409,7 +2252,6 @@ function updateUltSequence(a, dt) {
         att.turnedBack = true;
         att.targetPose = POSES.idle;
         showUltDialogue(att.shortName, "No toques mi espalda.", "#7dd3fc");
-        startBeamClashWindow(att, def);
       }
       u.camTargetX = (att.x + def.x) * 0.5;
       u.camTargetZoom = 1.08;
@@ -2460,7 +2302,6 @@ function updateUltSequence(a, dt) {
       if (mark("wdStart")) {
         sfxWindVortex();
         showUltDialogue(att.shortName, "¡Nadie escapa del viento!", "#6ee7b7");
-        startBeamClashWindow(att, def);
         u.tornado.active = true;
       }
       const p = t / 1.1;
@@ -2511,7 +2352,6 @@ function updateUltSequence(a, dt) {
       if (mark("agLock")) {
             showUltDialogue(att.shortName, "Objetivo fijado.", "#e2e8f0");
         u.crosshair.active = true;
-        startBeamClashWindow(att, def);
       }
       u.crosshair.r = 120 - (t / 0.95) * 48;
       u.camTargetX = def.x; u.camTargetZoom = 1.24;
@@ -2563,7 +2403,6 @@ function updateUltSequence(a, dt) {
         showUltDialogue(att.shortName, "¡La montaña reclama!", "#bef264");
         sfxHeavyStep();
         sfxMapBreak(2.0);
-        startBeamClashWindow(att, def);
         u.earthPillars.active = true;
       }
       u.earthPillars.height = Math.min(185, (t / 0.85) * 185);
@@ -2605,7 +2444,6 @@ function updateUltSequence(a, dt) {
       if (mark("nxStart")) {
         showUltDialogue(att.shortName, "Todo vuelve a la nada.", "#f472b6");
         sfxUltCharge("void");
-        startBeamClashWindow(att, def);
         u.voidOrb.active = true;
       }
       const p = t / 1.2;
@@ -2944,7 +2782,7 @@ function renderLoop(now) {
     fpsAccum = 0; fpsFrames = 0;
   }
   // 10-second turn timer countdown!
-  if (activeScreen === "fight" && state && !(introSeq && introSeq.active) && !activeUlt && !actionSeq && !activeClash && (state.turn === "p1" || state.turn === "p2")) {
+  if (activeScreen === "fight" && state && !(introSeq && introSeq.active) && !activeUlt && !actionSeq && (state.turn === "p1" || state.turn === "p2")) {
     turnTimer -= rawDt;
     const sec = Math.max(0, Math.ceil(turnTimer));
     if (sec !== lastTimerSec) {
@@ -3222,12 +3060,6 @@ function renderLoop(now) {
                                           // ---- UNIQUE CINEMATIC ULTIMATE VFX ----
       if (activeUlt) {
         const u = activeUlt;
-        if (u.spentSp > 0 && !u.recovering) {
-          u.clashT = (u.clashT || 0) + rawDt;
-          const prog = u.clashProgress || 0.6;
-          drawBeamClash(c, u.attacker, u.defender, prog, true, u.clashT, tick);
-          drawDefenderShieldAura(c, u.defender, u.spentSp / MAX_SP, tick);
-        }
         if (u.sun && u.sun.active) {
           drawGiantSun(c, u.sun.x, u.sun.y, u.sun.r, tick, gfx.bloom);
         }
@@ -3676,7 +3508,6 @@ $("btn-intro-next").addEventListener("click", () => {
   else updateIntroUI();
 });
 $("btn-intro-skip").addEventListener("click", () => { sfxUiClick(); finishIntroSequence(); });
-ui.btnClashFire.addEventListener("click", triggerLocalClashFire);
 $("btn-movelist").addEventListener("click", () => { sfxUiClick(); renderMoveListModal(); ui.moveModal.classList.toggle("hidden"); });
 $("btn-close-movelist").addEventListener("click", () => { sfxUiClick(); ui.moveModal.classList.add("hidden"); });
 ui.btnLight.addEventListener("click", () => onPlayerAction("light"));
@@ -3702,13 +3533,6 @@ $("sound-toggle").addEventListener("click", (e) => {
 });
 window.addEventListener("keydown", (e) => {
   if (activeScreen !== "fight") return;
-  if (activeClash && activeClash.isLocalDefending && !activeClash.resolved) {
-    if (e.key === " " || e.key.toLowerCase() === "e" || e.key === "4") {
-      e.preventDefault();
-      triggerLocalClashFire();
-    }
-    return;
-      }
   if (introSeq && introSeq.active && introSeq.phase === "dialogue") {
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("btn-intro-next").click(); }
     if (e.key === "Escape") { e.preventDefault(); finishIntroSequence(); }
