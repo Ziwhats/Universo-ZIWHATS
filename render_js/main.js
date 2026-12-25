@@ -1,11 +1,11 @@
 import {
  VIEW_W, WORLD_W, H, GROUND_Y, P1_HOME, P2_HOME, WORLD_MIN_X, WORLD_MAX_X,
   AUTO_STEP_DIST, MIN_AUTO_DIST, TURN_TIME_LIMIT,
-  MAX_SP, ULT_COST, SPECIAL_COST,
+  MAX_SP, ULT_COST, SPECIAL_COST, SPECIAL_COMBO_COST,
   DEFAULT_PUNCH_LIMIT, DEFAULT_KICK_LIMIT,
   DEFAULT_GUARD_LIMIT, MIN_GUARD_LIMIT, MAX_GUARD_LIMIT,
   RAGE_THRESHOLD, RAGE_DMG_MULT, SP_COMBO_MULT, PROVOKE_HEAL_FLAT, PROVOKE_PUNCH_GAIN, PROVOKE_KICK_GAIN,
-  PARRY_COUNTER_MULT,
+  PROVOKE_MAX_PER_TURN, PROVOKE_PHRASES, TIRED_HP_THRESHOLD, PARRY_COUNTER_MULT, EPIC_SPECIAL_NAMES,
   GRAPHICS_PRESETS, ARMOR_TINTS, AURA_STYLES, CAPE_STYLES,
   applyCosmeticsToFighter,
   STAGES, FIGHTERS, DIFFICULTY, getStoryDialogue
@@ -25,8 +25,8 @@ import {
   sfxDashBlink, sfxVoidCollapse
 } from "./audio.js";
 import {
-  POSES, getIdlePose, clonePose, lerpPose, drawWarriorBody, drawAmericanoPortrait,
-  getArmorStage, createArmorPieceDrops, drawDroppedArmorPiece,
+  POSES, getIdlePose, clonePose, lerpPose, drawWarriorBody, drawAmericanoPortrait, drawElementalBackdrop,
+  ARMOR_PART_KEYS, createDefaultArmorParts, createArmorPartDrop, getArmorStage, createArmorPieceDrops, drawDroppedArmorPiece,
   drawGiantSun, drawTitanFist, drawFireBreathCone, drawTornadoVortex,
   drawEarthPillars, drawVoidSingularity, drawTacticalCrosshair,
   drawSpeedLines, drawLightningBolt
@@ -36,6 +36,10 @@ import {
   createStageDamage, addStageImpact
 } from "./stageRenderer.js";
 import { OnlineManager } from "./network.js";
+import {
+  STORY_ARMORS, STORY_SKILLS, STORY_ENEMIES, STORY_COMICS, STORY_MAP_NODES,
+  createInitialStorySave, loadStorySave, persistStorySave, clearStorySave
+} from "./storyData.js";
 const STORAGE_FORGE_KEY = "palitos_war_forge_best_v1";
 const STORAGE_PLAYER_NAME_KEY = "ziwhats_player_name_v1";
 const $ = (id) => document.getElementById(id);
@@ -46,8 +50,51 @@ const ui = {
   nameForm: $("player-name-form"),
   nameInput: $("input-player-profile"),
   nameErr: $("name-modal-err"),
+  btnCloseProfile: $("btn-close-profile"),
+  profileCoins: $("profile-coins"),
+  profileLevel: $("profile-level"),
+  profileExpText: $("profile-exp-text"),
+  profileExpFill: $("profile-exp-fill"),
   btnChangeName: $("btn-change-name"),
   crtOverlay: $("crt-overlay"),
+  realmLoadingOverlay: $("realm-loading-overlay"),
+  realmLoadingCanvas: $("realm-loading-canvas"),
+  realmLoadingText: $("realm-loading-text"),
+  realmLoadingPct: $("realm-loading-pct"),
+  realmLoadingBarFill: $("realm-loading-bar-fill"),
+  storyFadeOverlay: $("story-fade-overlay"),
+  storySaveModal: $("story-save-modal"),
+  storySaveSummary: $("story-save-summary"),
+  storySaveProgressTxt: $("story-save-progress-txt"),
+  storySaveGearTxt: $("story-save-gear-txt"),
+  storySaveDesc: $("story-save-desc"),
+  btnStoryContinue: $("btn-story-continue"),
+  btnStoryNew: $("btn-story-new"),
+  btnStoryCancel: $("btn-story-cancel"),
+  btnStorySaveClose: $("btn-story-save-close"),
+  storyComicOverlay: $("story-comic-overlay"),
+  storyComicImg: $("story-comic-img"),
+  storyComicChapter: $("story-comic-chapter"),
+  storyComicDots: $("story-comic-dots"),
+  storyComicTitle: $("story-comic-title"),
+  storyComicCaption: $("story-comic-caption"),
+  storyComicLoadWrap: $("story-comic-load-wrap"),
+  storyComicLoadFill: $("story-comic-load-fill"),
+  btnStoryComicContinue: $("btn-story-comic-continue"),
+  btnStoryComicSkip: $("btn-story-comic-skip"),
+  storyMapScreen: $("story-map-screen"),
+  storyMapCanvas: $("story-map-canvas"),
+  storyMapNodes: $("story-map-nodes"),
+  storyMapProgress: $("story-map-progress"),
+  storyArmorRow: $("story-armor-row"),
+  storySkillsRow: $("story-skills-row"),
+  storyNodeTag: $("story-node-tag"),
+  storyNodeTitle: $("story-node-title"),
+  storyNodeSub: $("story-node-sub"),
+  storyNodeRewards: $("story-node-rewards"),
+  btnStoryEnterNode: $("btn-story-enter-node"),
+  btnStoryMapMenu: $("btn-story-map-menu"),
+  btnStoryWatchIntro: $("btn-story-watch-intro"),
   netToast: $("net-toast"),
   btnMusic: $("btn-music"),
   musicVolume: $("music-volume"),
@@ -87,6 +134,12 @@ const ui = {
   cosSlotP1: $("cos-slot-p1"),
   cosSlotP2: $("cos-slot-p2"),
   btnChangeGod: $("btn-change-god"),
+  btnCosmeticsConfirm: $("btn-cosmetics-confirm"),
+  cosmeticsConfirmHint: $("cosmetics-confirm-hint"),
+  victoryAnimOptions: $("victory-anim-options"),
+  capeOptions: $("cape-options"),
+  agenteNoCapeNote: $("agente-no-cape-note"),
+  countCharge: $("count-charge"),
   hudOverlay: $("hud-overlay"),
   storyIntroBox: $("story-intro-box"),
   introSpeaker: $("intro-speaker"),
@@ -176,6 +229,8 @@ const STORAGE_MUSIC_ON = "ziwhats_music_on_v1";
 const STORAGE_MUSIC_VOL = "ziwhats_music_vol_v1";
 const STORAGE_GFX = "ziwhats_gfx_v1";
 const STORAGE_DIFF = "ziwhats_diff_v1";
+const STORAGE_COINS = "ziwhats_coins_v1";
+const STORAGE_EXP = "ziwhats_exp_v1";
 const readPref = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } };
 const writePref = (k, v) => { try { localStorage.setItem(k, String(v)); } catch {} };
 
@@ -206,10 +261,22 @@ const startParticles = Array.from({ length: 78 }, (_, i) => ({
 let menuPage = 1;
 let p1Id = null;
 let p2Id = null;
+let playerCoins = Math.max(0, Number(readPref(STORAGE_COINS, "100")) || 0);
+let playerExp = Math.max(0, Number(readPref(STORAGE_EXP, "0")) || 0);
 let p1Confirmed = false;
 let p2Confirmed = false;
+let p1CosConfirmed = false;
+let p2CosConfirmed = false;
+let guestCosConfirmed = false;
 let selectRevealed = false;
 let localPickSlot = "p1";
+let freePickPhase = "p1"; // "p1" (elige tu guerrero) | "p2" (elige tu enemigo)
+let realmLoadingActive = false;
+let storySave = loadStorySave();
+let selectedStoryNodeId = "n0_aldea";
+let activeStoryNode = null;
+let storyEnemyTurnQueue = [];
+let storyComicState = null; // { slides, idx, ready, onDone }
 let stageId = STAGES[0].id;
 let hostStageVote = STAGES[0].id;
 let guestStageVote = STAGES[0].id;
@@ -219,9 +286,13 @@ let gfxQuality = readPref(STORAGE_GFX, "medium");
 let punchLimit = DEFAULT_PUNCH_LIMIT;
 let kickLimit = DEFAULT_KICK_LIMIT;
 let guardLimit = DEFAULT_GUARD_LIMIT;
-let myCosmetics = { tint: "default", aura: "classic", cape: "long", badge: playerName ? playerName.toUpperCase().slice(0, 12) : "CAMPEÓN" };
-let p2LocalCosmetics = { tint: "default", aura: "classic", cape: "long", badge: "P2" };
-let remoteCosmetics = { tint: "default", aura: "classic", cape: "long", badge: "RIVAL" };
+let myCosmetics = { tint: "default", aura: "classic", cape: "long", victoryAnim: 0, badge: playerName ? playerName.toUpperCase().slice(0, 12) : "CAMPEÓN" };
+let p2LocalCosmetics = { tint: "default", aura: "classic", cape: "long", victoryAnim: 0, badge: "P2" };
+let remoteCosmetics = { tint: "default", aura: "classic", cape: "long", victoryAnim: 0, badge: "RIVAL" };
+let voidAbsorbed = false;
+let provokesThisTurn = 0;
+let provokeZoom = null;
+let lastRoundWinnerKey = "p1";
 let storyQueue = [];
 let storyStage = 0;
 
@@ -305,11 +376,13 @@ function sendLobbySync() {
   };
   if (localIsHost) {
     payload.p1Confirmed = p1Confirmed;
+    payload.p1CosConfirmed = p1CosConfirmed;
     payload.punchLimit = punchLimit;
     payload.kickLimit = kickLimit;
     payload.guardLimit = guardLimit;
   } else {
     payload.guestConfirmed = guestConfirmed;
+    payload.guestCosConfirmed = guestCosConfirmed;
   }
   net.send(payload);
 }
@@ -347,6 +420,7 @@ function handleNetworkMessage(msg) {
     if (msg.role === "host") {
       p1Id = msg.fighterId || null;
       if (typeof msg.p1Confirmed === "boolean") p1Confirmed = msg.p1Confirmed;
+      if (typeof msg.p1CosConfirmed === "boolean") p1CosConfirmed = msg.p1CosConfirmed;
       remoteCosmetics = { ...remoteCosmetics, ...(msg.cosmetics || {}) };
       if (msg.stageVote) hostStageVote = msg.stageVote;
       if (msg.punchLimit) punchLimit = msg.punchLimit;
@@ -356,6 +430,7 @@ function handleNetworkMessage(msg) {
     } else {
       p2Id = msg.fighterId || null;
       p2Confirmed = !!msg.guestConfirmed;
+      guestCosConfirmed = !!msg.guestCosConfirmed;
       remoteCosmetics = { ...remoteCosmetics, ...(msg.cosmetics || {}) };
       if (msg.stageVote) guestStageVote = msg.stageVote;
       if (typeof msg.guestConfirmed === "boolean") guestConfirmed = msg.guestConfirmed;
@@ -390,8 +465,10 @@ function handleNetworkMessage(msg) {
     guardLimit = msg.guardLimit;
     if (msg.p1Cosmetics && !localIsHost) remoteCosmetics = msg.p1Cosmetics;
     if (msg.p2Cosmetics && localIsHost) remoteCosmetics = msg.p2Cosmetics;
-    showScreen("fight");
-    initMatch(true, msg.dialogueLines, msg.stagePickNote);
+    startRealmLoadingAndMatch(() => {
+      showScreen("fight");
+      initMatch(true, msg.dialogueLines, msg.stagePickNote);
+    });
     return;
   }
   if (msg.type === "move" && state) {
@@ -430,9 +507,32 @@ function syncLimitInputsOnly() {
   $("kick-limit-val").textContent = String(kickLimit);
   $("guard-limit-val").textContent = String(guardLimit);
 }
+
+function resetAllCustomizations() {
+  const p1Badge = playerName ? playerName.toUpperCase().slice(0, 12) : "CAMPEÓN";
+  myCosmetics = { tint: "default", aura: "classic", cape: "long", victoryAnim: 0, badge: p1Badge };
+  p2LocalCosmetics = { tint: "default", aura: "classic", cape: "long", victoryAnim: 0, badge: "P2" };
+  p1CosConfirmed = false;
+  p2CosConfirmed = false;
+  guestCosConfirmed = false;
+}
+
+function enforceMirrorColorRule() {
+  if (!p1Id || !p2Id || p1Id !== p2Id) return;
+  if (isOnlineActive()) {
+    if (!localIsHost && myCosmetics.tint === "default") {
+      myCosmetics.tint = "obsidian";
+      sendLobbySync();
+    }
+  } else if (p2LocalCosmetics.tint === "default") {
+    p2LocalCosmetics.tint = "obsidian";
+  }
+}
+
 function activeSlotKey() {
   if (isOnlineActive()) return localIsHost ? "p1" : "p2";
   if (gameMode === "story") return "p1";
+  if (gameMode === "free") return freePickPhase;
   return localPickSlot;
 }
 function isSlotConfirmed(slot) {
@@ -443,45 +543,77 @@ function getSlotCosmetics(slot) {
   if (isOnlineActive()) return myCosmetics;
   return slot === "p1" ? myCosmetics : p2LocalCosmetics;
 }
+function isCosConfirmed(slot) {
+  if (isOnlineActive()) return slot === "p1" ? p1CosConfirmed : guestCosConfirmed;
+  return slot === "p1" ? p1CosConfirmed : p2CosConfirmed;
+}
 function canProceedToArena() {
-  if (gameMode === "story") return !!p1Id && p1Confirmed;
-  if (isOnlineActive()) return localIsHost && !!p1Id && !!p2Id && p1Confirmed && guestConfirmed;
-  return !!p1Id && !!p2Id && p1Confirmed && p2Confirmed;
+  if (gameMode === "story") return !!p1Id && p1Confirmed && p1CosConfirmed;
+  if (isOnlineActive()) return localIsHost && !!p1Id && !!p2Id && p1Confirmed && guestConfirmed && p1CosConfirmed && guestCosConfirmed;
+  return !!p1Id && !!p2Id && p1Confirmed && p2Confirmed && p1CosConfirmed && p2CosConfirmed;
 }
 function updateSelectSwapUI() {
   const slot = activeSlotKey();
+  const isFreeLocal = gameMode === "free" && !isOnlineActive();
   const chosenId = slot === "p1" ? p1Id : p2Id;
   const confirmed = isSlotConfirmed(slot);
 
   if (ui.rosterView) ui.rosterView.classList.toggle("hidden", confirmed);
   if (ui.cosmeticsView) ui.cosmeticsView.classList.toggle("hidden", !confirmed);
 
-  const showDualToggle = gameMode === "free" && !isOnlineActive();
-  if (ui.localSlotToggle) ui.localSlotToggle.classList.toggle("hidden", !showDualToggle);
-  if (ui.cosmeticSlotToggle) ui.cosmeticSlotToggle.classList.toggle("hidden", !showDualToggle);
-  if (ui.pickSlotP1) ui.pickSlotP1.classList.toggle("active", localPickSlot === "p1");
-  if (ui.pickSlotP2) ui.pickSlotP2.classList.toggle("active", localPickSlot === "p2");
-  if (ui.cosSlotP1) ui.cosSlotP1.classList.toggle("active", localPickSlot === "p1");
-  if (ui.cosSlotP2) ui.cosSlotP2.classList.toggle("active", localPickSlot === "p2");
+  // Never show P1/P2 toggle in Duelo Libre (strictly sequential: P1 first, then Enemy P2!)
+  if (ui.localSlotToggle) ui.localSlotToggle.classList.add("hidden");
+  if (ui.cosmeticSlotToggle) ui.cosmeticSlotToggle.classList.add("hidden");
+
+  const page2Head = document.querySelector("#flow-page-2 .arena-heading");
+  const page2Sub = document.querySelector("#flow-page-2 .arena-sub");
+  if (page2Head && page2Sub) {
+    if (isFreeLocal) {
+      if (freePickPhase === "p1") {
+        page2Head.textContent = "Elige tu Guerrero";
+        page2Sub.textContent = confirmed
+          ? "Personaliza tu estilo y confirma para pasar a elegir a tu enemigo."
+          : "Primero selecciona y confirma a tu dios (P1).";
+      } else {
+        page2Head.textContent = "Elige tu Enemigo";
+        page2Sub.textContent = confirmed
+          ? "Personaliza el estilo de tu rival y confirma para ir a la arena."
+          : "Ahora selecciona y confirma al enemigo contra quien pelearás.";
+      }
+    } else if (gameMode === "story") {
+      page2Head.textContent = "Selección de Guerrero";
+      page2Sub.textContent = "Elige y confirma tu dios para iniciar el Modo Historia.";
+    } else {
+      page2Head.textContent = "Selección de Dioses";
+      page2Sub.textContent = "Preselecciona tu dios y confirma para abrir tu personalización.";
+    }
+  }
 
   if (ui.btnSlotConfirm) {
     ui.btnSlotConfirm.disabled = !selectRevealed || !chosenId;
-    ui.btnSlotConfirm.textContent = chosenId
-      ? `Confirmar ${(FIGHTERS.find((f) => f.id === chosenId) || {}).shortName || slot.toUpperCase()}`
-      : "Confirmar Dios";
+    const fObj = chosenId ? FIGHTERS.find((f) => f.id === chosenId) : null;
+    if (isFreeLocal && freePickPhase === "p2") {
+      ui.btnSlotConfirm.textContent = fObj ? `Confirmar Enemigo: ${fObj.shortName}` : "Confirmar Enemigo";
+    } else {
+      ui.btnSlotConfirm.textContent = fObj ? `Confirmar ${fObj.shortName}` : "Confirmar Dios";
+    }
     ui.btnSlotConfirm.classList.toggle("confirmed", confirmed);
   }
   if (ui.slotConfirmHint) {
     ui.slotConfirmHint.textContent = !selectRevealed
       ? "Pulsa cualquier tecla para abrir la selección."
       : !chosenId
-        ? `Elige un dios para ${slot.toUpperCase()} y luego pulsa Confirmar.`
-        : `Preseleccionado. Pulsa Confirmar para abrir la personalización de ${slot.toUpperCase()}.`;
+        ? (isFreeLocal && freePickPhase === "p2"
+          ? "Ahora elige al dios enemigo y luego pulsa Confirmar."
+          : `Elige un dios para ${slot.toUpperCase()} y luego pulsa Confirmar.`)
+        : (isFreeLocal && freePickPhase === "p2"
+          ? "Enemigo preseleccionado. Pulsa Confirmar para abrir su personalización."
+          : `Preseleccionado. Pulsa Confirmar para abrir la personalización de ${slot.toUpperCase()}.`);
   }
 
   // Status pills for BOTH players
   if (ui.p1ConfirmPill) {
-    const label1 = isOnlineActive() ? (localIsHost ? (playerName || "P1") : remotePlayerName) : "P1";
+    const label1 = isOnlineActive() ? (localIsHost ? (playerName || "P1") : remotePlayerName) : (isFreeLocal ? "Tú (P1)" : "P1");
     ui.p1ConfirmPill.textContent = `${label1}: ${p1Confirmed ? "✓ Confirmado" : "Sin confirmar"}`;
     ui.p1ConfirmPill.className = `guest-confirm-pill ${p1Confirmed ? "confirmed" : "pending"}`;
   }
@@ -490,24 +622,49 @@ function updateSelectSwapUI() {
       ui.guestConfirmPill.classList.add("hidden");
     } else {
       ui.guestConfirmPill.classList.remove("hidden");
-      const label2 = isOnlineActive() ? (localIsHost ? remotePlayerName : (playerName || "P2")) : "P2";
+      const label2 = isOnlineActive() ? (localIsHost ? remotePlayerName : (playerName || "P2")) : (isFreeLocal ? "Enemigo (P2)" : "P2");
       const c2 = isOnlineActive() ? guestConfirmed : p2Confirmed;
-      ui.guestConfirmPill.textContent = `${label2}: ${c2 ? "✓ Confirmado" : "Sin confirmar"}`;
+      ui.guestConfirmPill.textContent = `${label2}: ${c2 ? "✓ Confirmado" : (isFreeLocal && freePickPhase === "p1" ? "Después de P1" : "Sin confirmar")}`;
       ui.guestConfirmPill.className = `guest-confirm-pill ${c2 ? "confirmed" : "pending"}`;
     }
   }
 
   // Blinking P1 / P2 overlay visibility inside preview box
   if (ui.promptP1) ui.promptP1.classList.toggle("hidden-slot", !!p1Id);
-  if (ui.promptP2) ui.promptP2.classList.toggle("hidden-slot", gameMode === "story" || !!p2Id);
+  if (ui.promptP2) {
+    const hideP2Prompt = gameMode === "story" || !!p2Id || (isFreeLocal && freePickPhase === "p1");
+    ui.promptP2.classList.toggle("hidden-slot", hideP2Prompt);
+  }
   if (ui.promptP1Sub) ui.promptP1Sub.textContent = selectRevealed ? "Elige tu dios" : "Pulsa cualquier tecla";
-  if (ui.promptP2Sub) ui.promptP2Sub.textContent = selectRevealed ? (isOnlineActive() ? "Esperando rival" : "Elige rival") : "Esperando";
+  if (ui.promptP2Sub) ui.promptP2Sub.textContent = selectRevealed ? (isOnlineActive() ? "Esperando rival" : "Elige enemigo") : "Esperando";
 
   if (ui.rosterLockCurtain) {
     ui.rosterLockCurtain.classList.toggle("hidden", selectRevealed && !ui.rosterLockCurtain.classList.contains("opening"));
   }
+  if (ui.btnCosmeticsConfirm) {
+    const cc = isCosConfirmed(slot);
+    if (isFreeLocal && freePickPhase === "p1") {
+      ui.btnCosmeticsConfirm.textContent = cc ? "✓ Estilo Listo · Elegir Enemigo →" : "Confirmar y Elegir Enemigo →";
+    } else {
+      ui.btnCosmeticsConfirm.textContent = cc ? "✓ Estilo Confirmado" : "Confirmar Estilo";
+    }
+    ui.btnCosmeticsConfirm.classList.toggle("confirmed", cc);
+    if (ui.cosmeticsConfirmHint) {
+      if (isFreeLocal && freePickPhase === "p1") {
+        ui.cosmeticsConfirmHint.textContent = "Ajusta tu estilo y confirma para pasar a seleccionar a tu enemigo.";
+      } else {
+        ui.cosmeticsConfirmHint.textContent = cc
+          ? "Personalización lista. Puedes cambiar algo y volver a confirmar."
+          : "Elige tu estilo y animación de victoria, luego pulsa Confirmar Estilo.";
+      }
+    }
+  }
   const cosOwner = $("cosmetic-owner-label");
-  if (cosOwner) cosOwner.textContent = isOnlineActive() ? (localIsHost ? (playerName || "P1") : (playerName || "P2")) : slot.toUpperCase();
+  if (cosOwner) {
+    cosOwner.textContent = isOnlineActive()
+      ? (localIsHost ? (playerName || "P1") : (playerName || "P2"))
+      : (isFreeLocal ? (slot === "p1" ? "Tú (P1)" : "Enemigo (P2)") : slot.toUpperCase());
+  }
   const badgeInput = $("input-player-badge");
   if (badgeInput && document.activeElement !== badgeInput) {
     badgeInput.value = getSlotCosmetics(slot).badge || "";
@@ -525,19 +682,25 @@ function updateOnlineUI() {
   updateSelectSwapUI();
 
   const canNext = canProceedToArena();
+  const isFreeLocal = gameMode === "free" && !isOnlineActive();
   const btnTo3 = $("btn-to-page-3");
   if (btnTo3) {
     btnTo3.disabled = !canNext;
     if (isOn && net.connected && !localIsHost) btnTo3.textContent = "Host elige arena...";
-    else if (!canNext) btnTo3.textContent = gameMode === "story" ? "Confirma P1..." : "Ambos confirman...";
-    else btnTo3.textContent = "Siguiente: Arena →";
+    else if (!canNext) {
+      if (gameMode === "story") btnTo3.textContent = "Confirma P1...";
+      else if (isFreeLocal) btnTo3.textContent = freePickPhase === "p1" ? "Elige tu guerrero..." : "Confirma tu enemigo...";
+      else btnTo3.textContent = "Ambos confirman...";
+    } else btnTo3.textContent = "Siguiente: Arena →";
   }
 
   $("page2-summary").textContent = canNext
     ? "Listos. Puedes personalizar tu estilo o pasar a elegir arena."
     : (gameMode === "story"
       ? "Preselecciona y confirma tu dios para avanzar."
-      : "Ambos jugadores deben preseleccionar y confirmar su dios.");
+      : isFreeLocal
+        ? (freePickPhase === "p1" ? "Paso 1: selecciona y confirma tu guerrero." : "Paso 2: ahora elige y confirma tu enemigo.")
+        : "Ambos jugadores deben preseleccionar y confirmar su dios.");
 
   $("btn-start-fight").textContent = (isOn && net.connected && !localIsHost)
     ? "Esperando al Host..."
@@ -613,10 +776,24 @@ function showNetToast(text, duration = 3600) {
   }, duration);
 }
 
+function addProfileReward(coins = 0, exp = 0) {
+  playerCoins += coins;
+  playerExp += exp;
+  writePref(STORAGE_COINS, playerCoins);
+  writePref(STORAGE_EXP, playerExp);
+  syncPlayerProfileUI();
+}
 function syncPlayerProfileUI() {
-  const display = playerName || "Jugador";
+  const level = Math.floor(playerExp / 100) + 1;
+  const curExp = playerExp % 100;
+  const display = playerName ? `${playerName} · Nv.${level}` : "Perfil";
   if (ui.headerPlayerName) ui.headerPlayerName.textContent = display;
   if (ui.headerPlayerBadge) ui.headerPlayerBadge.classList.toggle("hidden", !playerName);
+  if (ui.profileCoins) ui.profileCoins.textContent = String(playerCoins);
+  if (ui.profileLevel) ui.profileLevel.textContent = String(level);
+  if (ui.profileExpText) ui.profileExpText.textContent = `${curExp} / 100 EXP`;
+  if (ui.profileExpFill) ui.profileExpFill.style.width = `${curExp}%`;
+  if (ui.btnCloseProfile) ui.btnCloseProfile.classList.toggle("hidden", !playerName);
   if (playerName && (!myCosmetics.badge || myCosmetics.badge === "CAMPEÓN")) {
     myCosmetics.badge = playerName.toUpperCase().slice(0, 12);
     const badgeInput = $("input-player-badge");
@@ -643,7 +820,7 @@ function syncMusicButtonsUI() {
 }
 
 function applyMusicStateForScreen(name) {
-  const inPalitosGame = name === "portal" || name === "select" || name === "fight";
+  const inPalitosGame = name === "portal" || name === "select" || name === "storyMap" || name === "fight";
   bridge.inPalitos = inPalitosGame;
   bridge.musicOn = musicOn;
   bridge.volume = musicVol;
@@ -717,13 +894,14 @@ function handleIncomingCrtBoot() {
 function showScreen(name) {
   activeScreen = name;
   if (name !== "fight") stopAmbience();
-  [ui.portalScreen, ui.fighterSelectScreen, ui.fightScreen].forEach((el) => {
+  [ui.portalScreen, ui.fighterSelectScreen, ui.storyMapScreen, ui.fightScreen].forEach((el) => {
     if (el) el.classList.add("hidden");
   });
   if (name === "portal" && ui.portalScreen) ui.portalScreen.classList.remove("hidden");
   if (name === "select" && ui.fighterSelectScreen) ui.fighterSelectScreen.classList.remove("hidden");
+  if (name === "storyMap" && ui.storyMapScreen) ui.storyMapScreen.classList.remove("hidden");
   if (name === "fight" && ui.fightScreen) ui.fightScreen.classList.remove("hidden");
-  const inPW = name === "select" || name === "fight";
+  const inPW = name === "select" || name === "fight" || name === "storyMap";
   ui.btnGameMenu.classList.toggle("hidden", !inPW);
   ui.headerFps.classList.toggle("hidden", name !== "fight");
   if (ui.moveModal) ui.moveModal.classList.add("hidden");
@@ -755,12 +933,681 @@ function resetCharacterSelectState() {
   p1Confirmed = false;
   p2Confirmed = false;
   guestConfirmed = false;
+  p1CosConfirmed = false;
+  p2CosConfirmed = false;
+  guestCosConfirmed = false;
   selectRevealed = false;
+  freePickPhase = "p1";
   localPickSlot = isOnlineActive() && !localIsHost ? "p2" : "p1";
   previewAnim.p1 = { id: null, walkP: 0, warmT: 2.2, warmType: 0, warmDur: 0 };
   previewAnim.p2 = { id: null, walkP: 0, warmT: 2.6, warmType: 1, warmDur: 0 };
   if (ui.rosterLockCurtain) ui.rosterLockCurtain.classList.remove("hidden", "opening");
   if (ui.selectRevealGates) ui.selectRevealGates.classList.add("hidden", "opening");
+}
+
+// Pre-match cosmic realm loading screen (3.5s–4.5s): 9 gods kneeling before a giant shadow in deep space
+const REALM_GOD_AURA = [
+  "#facc15", // sol
+  "#38bdf8", // hielo
+  "#34d399", // viento
+  "#60a5fa", // rayo
+  "#f59e0b", // titan
+  "#e2e8f0", // agente
+  "#d97706", // tierra
+  "#a855f7", // vacio
+  "#ef4444"  // ignis
+];
+function drawKneelingGodSilhouette(c, x, y, scale, facing, color, pulse) {
+  c.save();
+  c.translate(x, y);
+  c.scale(facing * scale, scale);
+
+  // Elemental ground halo under knee
+  const ag = c.createRadialGradient(0, 2, 1, 0, 2, 26);
+  ag.addColorStop(0, `${color}${Math.round((0.36 + pulse * 0.16) * 255).toString(16).padStart(2, "0")}`);
+  ag.addColorStop(1, "rgba(0,0,0,0)");
+  c.fillStyle = ag;
+  c.beginPath(); c.ellipse(0, 2, 26, 7.5, 0, 0, Math.PI * 2); c.fill();
+
+  // Back kneeling leg + front bent knee
+  c.fillStyle = "#080912";
+  c.strokeStyle = color;
+  c.lineWidth = 1.6;
+  c.beginPath();
+  c.moveTo(-14, 0);
+  c.lineTo(-4, -2);
+  c.lineTo(0, -16);
+  c.lineTo(10, -14);
+  c.lineTo(12, 0);
+  c.lineTo(5, 0);
+  c.lineTo(3, -10);
+  c.lineTo(-10, -8);
+  c.closePath();
+  c.fill();
+
+  // Flowing dark cloak edge
+  c.beginPath();
+  c.moveTo(-6, -34);
+  c.quadraticCurveTo(-22, -22, -24, -1);
+  c.lineTo(-10, -1);
+  c.lineTo(-3, -17);
+  c.closePath();
+  c.fillStyle = "#05060d";
+  c.fill();
+
+  // Bowed torso + shoulders facing center shadow
+  c.beginPath();
+  c.moveTo(-7, -14);
+  c.lineTo(4, -15);
+  c.lineTo(11, -33);
+  c.lineTo(-4, -36);
+  c.closePath();
+  c.fillStyle = "#090b16";
+  c.fill();
+
+  // Reverent arm resting on bent knee
+  c.strokeStyle = "#090b16";
+  c.lineWidth = 5;
+  c.lineCap = "round";
+  c.beginPath();
+  c.moveTo(6, -31);
+  c.lineTo(11, -21);
+  c.lineTo(9, -13);
+  c.stroke();
+
+  // Bowed head with rim light facing the giant entity
+  c.fillStyle = "#090b16";
+  c.beginPath();
+  c.arc(10, -41, 7.2, 0, Math.PI * 2);
+  c.fill();
+
+  // Crisp elemental rim light on front face/crown/shoulder
+  c.strokeStyle = color;
+  c.globalAlpha = 0.72 + pulse * 0.25;
+  c.lineWidth = 1.7;
+  c.beginPath();
+  c.arc(10, -41, 7.3, -1.25, 0.85);
+  c.stroke();
+  c.beginPath();
+  c.moveTo(11, -33);
+  c.lineTo(7, -16);
+  c.stroke();
+
+  c.globalAlpha = 1;
+  c.restore();
+}
+
+function startRealmLoadingAndMatch(onReady) {
+  if (realmLoadingActive) return;
+  const ov = ui.realmLoadingOverlay;
+  const cv = ui.realmLoadingCanvas;
+  if (!ov || !cv) {
+    onReady();
+    return;
+  }
+  realmLoadingActive = true;
+  ov.classList.remove("hidden", "fading");
+  const ctxL = cv.getContext("2d");
+  const w = cv.width, h = cv.height;
+  // Pick randomly between 4 cosmic mythological loading scenes!
+  const sceneId = Math.floor(Math.random() * 4);
+  const totalMs = 3600 + Math.random() * 800;
+  const startTime = performance.now();
+
+  const stars = Array.from({ length: 160 }, (_, i) => ({
+    x: Math.random() * w,
+    y: Math.random() * h,
+    r: 0.6 + Math.random() * 1.9,
+    ph: Math.random() * Math.PI * 2,
+    spd: 1.5 + Math.random() * 3.0,
+    hue: i % 9 === 0 ? "#fde68a" : i % 6 === 0 ? "#c4b5fd" : "#e2e8f0"
+  }));
+  const motes = Array.from({ length: 44 }, () => ({
+    x: w * 0.1 + Math.random() * w * 0.8,
+    y: h * 0.12 + Math.random() * h * 0.72,
+    vy: -(0.24 + Math.random() * 0.58),
+    r: 1 + Math.random() * 2.2,
+    a: 0.25 + Math.random() * 0.55,
+    ph: Math.random() * Math.PI * 2
+  }));
+
+  const sceneLabels = [
+    ["Preparando el Reino Celestial...", "Convocando a los 9 Dioses...", "Sincronizando arena y efectos...", "¡El destino está sellado!"],
+    ["Alineando los Pilares Elementales...", "El Eclipse Despierta...", "Forjando el equilibrio...", "¡Que comience el juicio!"],
+    ["El Juicio del Vacío...", "Las ruinas antiguas tiemblan...", "La Sombra observa desde lo alto...", "¡Prepárate para luchar!"],
+    ["La Senda del Relámpago...", "Un mortal desafía al Olimpo...", "Cargando la tormenta...", "¡Alza tus puños!"]
+  ];
+  const texts = sceneLabels[sceneId];
+  const stagesText = [[0.0, texts[0]], [0.28, texts[1]], [0.58, texts[2]], [0.84, texts[3]]];
+
+  const godSpots = [
+    { x: 165, y: 318, s: 0.90, f: 1 },
+    { x: 248, y: 344, s: 0.98, f: 1 },
+    { x: 342, y: 364, s: 1.05, f: 1 },
+    { x: 444, y: 377, s: 1.10, f: 1 },
+    { x: 560, y: 382, s: 1.12, f: 1 },
+    { x: 676, y: 377, s: 1.10, f: -1 },
+    { x: 778, y: 364, s: 1.05, f: -1 },
+    { x: 872, y: 344, s: 0.98, f: -1 },
+    { x: 955, y: 318, s: 0.90, f: -1 }
+  ];
+
+  function drawGiantShadowEntity(c2, cx, cy, sc, t, pulse) {
+    c2.save();
+    c2.translate(cx, cy);
+    c2.scale(sc, sc);
+    const sway = Math.sin(t * 1.3) * 5;
+    const shGrad = c2.createLinearGradient(0, -295, 0, 0);
+    shGrad.addColorStop(0, "#020206");
+    shGrad.addColorStop(0.7, "#06040d");
+    shGrad.addColorStop(1, "rgba(8,6,18,0.88)");
+    c2.fillStyle = shGrad;
+    c2.beginPath();
+    c2.moveTo(-165, 8);
+    c2.quadraticCurveTo(-185, -108, -118 + sway * 0.4, -182);
+    c2.quadraticCurveTo(-88, -220, -48, -214);
+    c2.lineTo(-34, -248);
+    c2.lineTo(-56, -296);
+    c2.lineTo(-18, -264);
+    c2.lineTo(0, -306);
+    c2.lineTo(18, -264);
+    c2.lineTo(56, -296);
+    c2.lineTo(34, -248);
+    c2.lineTo(48, -214);
+    c2.quadraticCurveTo(88, -220, 118 + sway * 0.4, -182);
+    c2.quadraticCurveTo(185, -108, 165, 8);
+    c2.closePath();
+    c2.fill();
+    c2.strokeStyle = `rgba(246,196,69,${0.18 + pulse * 0.14})`;
+    c2.lineWidth = 2.2;
+    c2.stroke();
+    c2.shadowColor = "#fde68a";
+    c2.shadowBlur = 16;
+    c2.fillStyle = "#fff8d6";
+    c2.beginPath(); c2.moveTo(-26, -230); c2.lineTo(-8, -224); c2.lineTo(-22, -219); c2.closePath(); c2.fill();
+    c2.beginPath(); c2.moveTo(26, -230); c2.lineTo(8, -224); c2.lineTo(22, -219); c2.closePath(); c2.fill();
+    c2.shadowBlur = 0;
+    c2.restore();
+  }
+
+  function drawFrame(now) {
+    const elapsed = now - startTime;
+    const t = elapsed / 1000;
+    const pct = Math.min(1, elapsed / totalMs);
+    const pulse = 0.5 + 0.5 * Math.sin(t * 2.1);
+
+    if (ui.realmLoadingBarFill) ui.realmLoadingBarFill.style.width = `${Math.round(pct * 100)}%`;
+    if (ui.realmLoadingPct) ui.realmLoadingPct.textContent = `${Math.round(pct * 100)}%`;
+    if (ui.realmLoadingText) {
+      let label = stagesText[0][1];
+      for (const [at, txt] of stagesText) { if (pct >= at) label = txt; }
+      ui.realmLoadingText.textContent = label;
+    }
+
+    // Shared deep space backdrop
+    const bg = ctxL.createLinearGradient(0, 0, 0, h);
+    if (sceneId === 1) {
+      bg.addColorStop(0, "#050712"); bg.addColorStop(0.5, "#18102b"); bg.addColorStop(1, "#09040c");
+    } else if (sceneId === 2) {
+      bg.addColorStop(0, "#04020a"); bg.addColorStop(0.5, "#14091f"); bg.addColorStop(1, "#040308");
+    } else if (sceneId === 3) {
+      bg.addColorStop(0, "#020614"); bg.addColorStop(0.52, "#0c1b36"); bg.addColorStop(1, "#04070e");
+    } else {
+      bg.addColorStop(0, "#02030a"); bg.addColorStop(0.45, "#07091b"); bg.addColorStop(1, "#03020a");
+    }
+    ctxL.fillStyle = bg;
+    ctxL.fillRect(0, 0, w, h);
+
+    // Stars
+    for (let i = 0; i < stars.length; i++) {
+      const s = stars[i];
+      ctxL.globalAlpha = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * s.spd + s.ph));
+      ctxL.fillStyle = s.hue;
+      ctxL.beginPath(); ctxL.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctxL.fill();
+    }
+    ctxL.globalAlpha = 1;
+
+    const floatY = Math.sin(t * 1.1) * 4;
+
+    if (sceneId === 0) {
+      // Scene 0: The Realm in space with all 9 gods kneeling before the giant shadow
+      const halo = ctxL.createRadialGradient(w * 0.5, 162, 54, w * 0.5, 162, 230);
+      halo.addColorStop(0, `rgba(255,214,120,${0.26 + pulse * 0.1})`);
+      halo.addColorStop(0.32, "rgba(168,85,247,0.2)");
+      halo.addColorStop(1, "rgba(0,0,0,0)");
+      ctxL.fillStyle = halo; ctxL.beginPath(); ctxL.arc(w * 0.5, 162, 230, 0, Math.PI * 2); ctxL.fill();
+      ctxL.strokeStyle = `rgba(246,196,69,${0.32 + pulse * 0.18})`; ctxL.lineWidth = 2;
+      ctxL.beginPath(); ctxL.arc(w * 0.5, 162, 118 + Math.sin(t * 1.4) * 2, 0, Math.PI * 2); ctxL.stroke();
+
+      ctxL.save(); ctxL.translate(0, floatY);
+      ctxL.fillStyle = "#0e0c18";
+      ctxL.beginPath();
+      ctxL.moveTo(86, 336); ctxL.lineTo(190, 398); ctxL.lineTo(395, 434); ctxL.lineTo(560, 452);
+      ctxL.lineTo(760, 432); ctxL.lineTo(1034, 336); ctxL.closePath(); ctxL.fill();
+      const platGrad = ctxL.createLinearGradient(0, 260, 0, 405);
+      platGrad.addColorStop(0, "#1c192b"); platGrad.addColorStop(1, "#0b0914");
+      ctxL.fillStyle = platGrad; ctxL.beginPath(); ctxL.ellipse(w * 0.5, 334, 478, 72, 0, 0, Math.PI * 2); ctxL.fill();
+      ctxL.strokeStyle = "rgba(246,196,69,0.28)"; ctxL.lineWidth = 2; ctxL.stroke();
+      drawGiantShadowEntity(ctxL, w * 0.5, 326, 1.0, t, pulse);
+      for (let i = 0; i < godSpots.length; i++) {
+        const sp = godSpots[i];
+        const f = FIGHTERS[i];
+        const auraCol = (f && f.trimColor) || REALM_GOD_AURA[i % REALM_GOD_AURA.length];
+        drawKneelingGodSilhouette(ctxL, sp.x, sp.y, sp.s, sp.f, auraCol, 0.5 + 0.5 * Math.sin(t * 2.4 + i * 0.7));
+      }
+      ctxL.restore();
+    } else if (sceneId === 1) {
+      // Scene 1: Eclipse of the 9 Elemental Obelisks
+      const ec = ctxL.createRadialGradient(w * 0.5, 165, 30, w * 0.5, 165, 290);
+      ec.addColorStop(0, `rgba(251,191,36,${0.48 + pulse * 0.14})`);
+      ec.addColorStop(0.35, "rgba(192,38,211,0.26)");
+      ec.addColorStop(1, "rgba(0,0,0,0)");
+      ctxL.fillStyle = ec; ctxL.fillRect(0, 0, w, h);
+      // Twin colliding moons
+      ctxL.fillStyle = "#fde68a"; ctxL.beginPath(); ctxL.arc(w * 0.5 - 22, 165, 76, 0, Math.PI * 2); ctxL.fill();
+      ctxL.fillStyle = "#080512"; ctxL.beginPath(); ctxL.arc(w * 0.5 + 6, 165, 72, 0, Math.PI * 2); ctxL.fill();
+      // Orbiting elemental rings
+      ctxL.save(); ctxL.translate(w * 0.5, 165); ctxL.rotate(t * 0.18);
+      ctxL.strokeStyle = "rgba(253,224,71,0.34)"; ctxL.lineWidth = 2;
+      ctxL.beginPath(); ctxL.ellipse(0, 0, 215, 58, 0.25, 0, Math.PI * 2); ctxL.stroke();
+      ctxL.restore();
+      // 9 towering obelisks across the bottom horizon
+      for (let i = 0; i < 9; i++) {
+        const px = 110 + i * 112;
+        const ph = 115 + Math.sin(i * 1.1) * 42 + floatY * 0.8;
+        const col = REALM_GOD_AURA[i];
+        ctxL.fillStyle = "#120c1c";
+        ctxL.fillRect(px - 18, h - ph, 36, ph);
+        ctxL.strokeStyle = col; ctxL.lineWidth = 2;
+        ctxL.strokeRect(px - 18, h - ph, 36, ph);
+        ctxL.fillStyle = col; ctxL.globalAlpha = 0.55 + pulse * 0.35;
+        ctxL.beginPath(); ctxL.arc(px, h - ph + 24, 6, 0, Math.PI * 2); ctxL.fill();
+        ctxL.globalAlpha = 1;
+      }
+    } else if (sceneId === 2) {
+      // Scene 2: The Judgment of the Void over shattered Greek columns
+      const vg = ctxL.createRadialGradient(w * 0.5, 150, 24, w * 0.5, 150, 310);
+      vg.addColorStop(0, "rgba(168,85,247,0.42)");
+      vg.addColorStop(0.5, "rgba(88,28,135,0.2)");
+      vg.addColorStop(1, "rgba(0,0,0,0)");
+      ctxL.fillStyle = vg; ctxL.fillRect(0, 0, w, h);
+      drawGiantShadowEntity(ctxL, w * 0.5, 345 + floatY * 0.5, 0.92, t, pulse);
+      // Giant dark judgment orb held above
+      const orbR = 34 + pulse * 10;
+      const og = ctxL.createRadialGradient(w * 0.5, 148, 5, w * 0.5, 148, orbR * 2.2);
+      og.addColorStop(0, "#ffffff"); og.addColorStop(0.3, "#c084fc"); og.addColorStop(1, "rgba(0,0,0,0)");
+      ctxL.fillStyle = og; ctxL.beginPath(); ctxL.arc(w * 0.5, 148, orbR * 2.2, 0, Math.PI * 2); ctxL.fill();
+      ctxL.fillStyle = "#0a0414"; ctxL.beginPath(); ctxL.arc(w * 0.5, 148, orbR * 0.72, 0, Math.PI * 2); ctxL.fill();
+      // Shattered floating marble columns left & right
+      [[155, 290, -0.22], [270, 325, 0.1], [850, 318, -0.14], [965, 285, 0.2]].forEach(([cx, cy, rot], idx) => {
+        ctxL.save(); ctxL.translate(cx, cy + Math.sin(t * 1.4 + idx) * 7); ctxL.rotate(rot);
+        ctxL.fillStyle = "#1f1829"; ctxL.strokeStyle = "rgba(217,149,62,0.4)"; ctxL.lineWidth = 1.6;
+        ctxL.fillRect(-16, -65, 32, 130); ctxL.strokeRect(-16, -65, 32, 130);
+        ctxL.restore();
+      });
+    } else {
+      // Scene 3: Path of Lightning — lone unarmored mortal facing a distant shadow throne across a stormy abyss
+      const lg = ctxL.createRadialGradient(w * 0.72, 195, 20, w * 0.72, 195, 260);
+      lg.addColorStop(0, "rgba(56,189,248,0.28)");
+      lg.addColorStop(0.55, "rgba(246,196,69,0.12)");
+      lg.addColorStop(1, "rgba(0,0,0,0)");
+      ctxL.fillStyle = lg; ctxL.fillRect(0, 0, w, h);
+      // Distant shadow on the right horizon
+      drawGiantShadowEntity(ctxL, w * 0.76, 330, 0.62, t, pulse);
+      // Jagged cosmic lightning bolts slicing the sky
+      if (Math.sin(t * 9.5) > 0.35 || Math.sin(t * 3.1) > 0.7) {
+        ctxL.strokeStyle = "#e0f2fe"; ctxL.lineWidth = 3;
+        ctxL.shadowColor = "#38bdf8"; ctxL.shadowBlur = 16;
+        ctxL.beginPath();
+        ctxL.moveTo(310, 0); ctxL.lineTo(290, 95); ctxL.lineTo(332, 165); ctxL.lineTo(295, 260);
+        ctxL.stroke();
+        ctxL.beginPath();
+        ctxL.moveTo(520, 0); ctxL.lineTo(498, 120); ctxL.lineTo(548, 210); ctxL.lineTo(510, 295);
+        ctxL.stroke();
+        ctxL.shadowBlur = 0;
+      }
+      // Left cliff silhouette
+      ctxL.fillStyle = "#080d1a";
+      ctxL.beginPath();
+      ctxL.moveTo(0, h); ctxL.lineTo(0, 275); ctxL.lineTo(240, 295); ctxL.lineTo(355, 345); ctxL.lineTo(410, h);
+      ctxL.closePath(); ctxL.fill();
+      ctxL.strokeStyle = "rgba(56,189,248,0.45)"; ctxL.lineWidth = 2; ctxL.stroke();
+      // Standing lone mortal silhouette on cliff facing the distant shadow
+      ctxL.save(); ctxL.translate(232, 295);
+      ctxL.fillStyle = "#0b1120";
+      ctxL.fillRect(-7, -38, 14, 38);
+      ctxL.beginPath(); ctxL.arc(0, -48, 9, 0, Math.PI * 2); ctxL.fill();
+      // Flowing headband ribbon in the storm wind
+      ctxL.strokeStyle = "#fde047"; ctxL.lineWidth = 2.5;
+      ctxL.beginPath(); ctxL.moveTo(-6, -50); ctxL.quadraticCurveTo(-24, -46 + Math.sin(t * 7) * 6, -42, -38); ctxL.stroke();
+      ctxL.restore();
+    }
+
+    // Floating embers / motes across all 4 scenes
+    for (let i = 0; i < motes.length; i++) {
+      const m = motes[i];
+      m.y += m.vy;
+      if (m.y < 18) m.y = h - 42;
+      ctxL.globalAlpha = m.a * (0.55 + 0.45 * Math.sin(t * 2 + m.ph));
+      ctxL.fillStyle = sceneId === 3 ? "#7dd3fc" : (i % 3 === 0 ? "#fde68a" : "#c4b5fd");
+      ctxL.beginPath(); ctxL.arc(m.x + Math.sin(t + m.ph) * 6, m.y, m.r, 0, Math.PI * 2); ctxL.fill();
+    }
+    ctxL.globalAlpha = 1;
+
+    if (pct < 1) {
+      requestAnimationFrame(drawFrame);
+    } else {
+      ov.classList.add("fading");
+      setTimeout(() => {
+        ov.classList.add("hidden");
+        ov.classList.remove("fading");
+        realmLoadingActive = false;
+        onReady();
+      }, 320);
+    }
+  }
+  requestAnimationFrame(drawFrame);
+}
+
+// ============================================================
+// STORY MODE: SLOW FADE, SAVE/CONTINUE, GREEK COMIC & MAP
+// ============================================================
+function getEquippedArmorObj() {
+  const id = (storySave && storySave.equippedArmor) || "none";
+  return STORY_ARMORS.find((a) => a.id === id) || STORY_ARMORS[0];
+}
+function hasStorySkill(skillId) {
+  return !!(storySave && Array.isArray(storySave.unlockedSkills) && storySave.unlockedSkills.includes(skillId));
+}
+function openStorySaveModal() {
+  storySave = loadStorySave();
+  if (!ui.storySaveModal) return;
+  const hasSave = !!storySave;
+  if (ui.storySaveSummary) ui.storySaveSummary.classList.toggle("hidden", !hasSave);
+  if (ui.btnStoryContinue) ui.btnStoryContinue.classList.toggle("hidden", !hasSave);
+  if (hasSave) {
+    const arm = getEquippedArmorObj();
+    if (ui.storySaveProgressTxt) ui.storySaveProgressTxt.textContent = `Progreso guardado: ${storySave.completedNodes.length} / ${STORY_MAP_NODES.length} nodos${storySave.storyBeaten ? " · ¡Completado!" : ""}`;
+    if (ui.storySaveGearTxt) ui.storySaveGearTxt.textContent = `Armadura: ${arm.name} · ${storySave.unlockedSkills.length} habilidades`;
+    if (ui.storySaveDesc) ui.storySaveDesc.textContent = "Continúa tu camino hacia Solaris o empieza una Nueva Partida desde cero (mortal sin armadura).";
+  } else if (ui.storySaveDesc) {
+    ui.storySaveDesc.textContent = "Eres el futuro Dios del Rayo, aún un hombre mortal sin armadura. Ábrete camino contra guardias, golems y protectores hasta Solaris.";
+  }
+  ui.storySaveModal.classList.remove("hidden");
+}
+function openStoryEntry() {
+  if (!ui.storyFadeOverlay) { openStorySaveModal(); return; }
+  ui.storyFadeOverlay.classList.add("active");
+  setTimeout(() => {
+    openStorySaveModal();
+    ui.storyFadeOverlay.classList.remove("active");
+  }, 850);
+}
+function playStoryComic(comicId, onDone) {
+  const slides = STORY_COMICS[comicId];
+  if (!slides || slides.length === 0 || !ui.storyComicOverlay) {
+    if (onDone) onDone();
+    return;
+  }
+  storyComicState = { comicId, slides, idx: 0, ready: false, loadTimer: null, onDone };
+  ui.storyComicOverlay.classList.remove("hidden");
+  renderStoryComicSlide();
+}
+function renderStoryComicSlide() {
+  if (!storyComicState) return;
+  const { slides, idx } = storyComicState;
+  const sl = slides[idx];
+  storyComicState.ready = false;
+  if (ui.storyComicImg) ui.storyComicImg.src = sl.img;
+  if (ui.storyComicChapter) ui.storyComicChapter.textContent = sl.chapter;
+  if (ui.storyComicTitle) ui.storyComicTitle.textContent = sl.title;
+  if (ui.storyComicCaption) ui.storyComicCaption.textContent = sl.caption;
+  if (ui.storyComicDots) {
+    ui.storyComicDots.innerHTML = "";
+    slides.forEach((_, i) => {
+      const d = document.createElement("span");
+      d.className = "story-comic-dot" + (i === idx ? " active" : "");
+      ui.storyComicDots.appendChild(d);
+    });
+  }
+  if (ui.storyComicLoadWrap) ui.storyComicLoadWrap.classList.remove("hidden");
+  if (ui.btnStoryComicContinue) ui.btnStoryComicContinue.classList.add("hidden");
+  if (ui.storyComicLoadFill) ui.storyComicLoadFill.style.width = "0%";
+  const start = performance.now();
+  const dur = 1850;
+  function tickBar(now) {
+    if (!storyComicState || storyComicState.idx !== idx) return;
+    const p = Math.min(1, (now - start) / dur);
+    if (ui.storyComicLoadFill) ui.storyComicLoadFill.style.width = `${Math.round(p * 100)}%`;
+    if (p < 1) {
+      requestAnimationFrame(tickBar);
+    } else {
+      storyComicState.ready = true;
+      if (ui.storyComicLoadWrap) ui.storyComicLoadWrap.classList.add("hidden");
+      if (ui.btnStoryComicContinue) ui.btnStoryComicContinue.classList.remove("hidden");
+    }
+  }
+  requestAnimationFrame(tickBar);
+}
+function advanceStoryComic(forceSkip = false) {
+  if (!storyComicState) return;
+  if (!forceSkip && !storyComicState.ready) return;
+  sfxUiClick();
+  if (!forceSkip && storyComicState.idx < storyComicState.slides.length - 1) {
+    storyComicState.idx++;
+    renderStoryComicSlide();
+    return;
+  }
+  const { comicId, onDone } = storyComicState;
+  storyComicState = null;
+  if (ui.storyComicOverlay) ui.storyComicOverlay.classList.add("hidden");
+  if (storySave && !storySave.seenComics.includes(comicId)) {
+    storySave.seenComics.push(comicId);
+    if (comicId === "intro") storySave.introSeen = true;
+    persistStorySave(storySave);
+  }
+  if (onDone) onDone();
+}
+function drawStoryMapCanvas() {
+  const cv = ui.storyMapCanvas;
+  if (!cv) return;
+  const c2 = cv.getContext("2d");
+  const w = cv.width, h = cv.height;
+  // Aged Greek parchment / terracotta map backdrop
+  const bg = c2.createRadialGradient(w * 0.5, h * 0.5, 40, w * 0.5, h * 0.5, 680);
+  bg.addColorStop(0, "#3b2718");
+  bg.addColorStop(0.6, "#24170e");
+  bg.addColorStop(1, "#120b07");
+  c2.fillStyle = bg;
+  c2.fillRect(0, 0, w, h);
+
+  // Subtle Greek compass grid & mountains
+  c2.strokeStyle = "rgba(217,149,62,0.1)";
+  c2.lineWidth = 1;
+  for (let gx = 80; gx < w; gx += 120) {
+    c2.beginPath(); c2.moveTo(gx, 0); c2.lineTo(gx, h); c2.stroke();
+  }
+  for (let gy = 70; gy < h; gy += 90) {
+    c2.beginPath(); c2.moveTo(0, gy); c2.lineTo(w, gy); c2.stroke();
+  }
+  // Golden solar crest near Solaris node (right side)
+  const sg = c2.createRadialGradient(w * 0.91, h * 0.5, 10, w * 0.91, h * 0.5, 160);
+  sg.addColorStop(0, "rgba(250,204,21,0.3)");
+  sg.addColorStop(1, "rgba(0,0,0,0)");
+  c2.fillStyle = sg;
+  c2.fillRect(0, 0, w, h);
+
+  // Curved path lines connecting every node
+  STORY_MAP_NODES.forEach((node) => {
+    const x1 = (node.x / 100) * w;
+    const y1 = (node.y / 100) * h;
+    node.next.forEach((nextId) => {
+      const target = STORY_MAP_NODES.find((n) => n.id === nextId);
+      if (!target) return;
+      const x2 = (target.x / 100) * w;
+      const y2 = (target.y / 100) * h;
+      const done = storySave && storySave.completedNodes.includes(node.id);
+      const open = storySave && storySave.unlockedNodes.includes(nextId);
+      c2.save();
+      c2.beginPath();
+      const mx = (x1 + x2) * 0.5;
+      c2.moveTo(x1, y1);
+      c2.bezierCurveTo(mx, y1, mx, y2, x2, y2);
+      c2.strokeStyle = done && open ? "#fde047" : (open ? "rgba(245,158,11,0.55)" : "rgba(214,197,163,0.18)");
+      c2.lineWidth = done ? 4 : 2.5;
+      if (!done) c2.setLineDash([8, 6]);
+      c2.stroke();
+      c2.restore();
+    });
+  });
+}
+function renderStoryMap() {
+  if (!storySave) storySave = createInitialStorySave();
+  if (ui.storyMapProgress) ui.storyMapProgress.textContent = `${storySave.completedNodes.length} / ${STORY_MAP_NODES.length} nodos`;
+  // Armor equip buttons
+  if (ui.storyArmorRow) {
+    ui.storyArmorRow.innerHTML = "";
+    STORY_ARMORS.forEach((arm) => {
+      const owned = storySave.unlockedArmors.includes(arm.id);
+      const eq = storySave.equippedArmor === arm.id;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip-btn" + (eq ? " active" : "");
+      b.disabled = !owned;
+      b.textContent = owned ? (eq ? `✓ ${arm.shortName}` : arm.shortName) : `🔒 ${arm.shortName}`;
+      b.title = owned ? arm.desc : "Desbloquéala avanzando en el mapa";
+      b.onclick = () => {
+        if (!owned) return;
+        sfxUiClick();
+        storySave.equippedArmor = arm.id;
+        persistStorySave(storySave);
+        renderStoryMap();
+      };
+      ui.storyArmorRow.appendChild(b);
+    });
+  }
+  // Skill badges
+  if (ui.storySkillsRow) {
+    ui.storySkillsRow.innerHTML = "";
+    if (storySave.unlockedSkills.length === 0) {
+      const sp = document.createElement("span");
+      sp.className = "story-skill-pill empty";
+      sp.textContent = "Aún sin habilidades";
+      ui.storySkillsRow.appendChild(sp);
+    } else {
+      storySave.unlockedSkills.forEach((sid) => {
+        const sk = STORY_SKILLS[sid];
+        if (!sk) return;
+        const sp = document.createElement("span");
+        sp.className = "story-skill-pill";
+        sp.title = sk.desc;
+        sp.textContent = `${sk.icon} ${sk.name}`;
+        ui.storySkillsRow.appendChild(sp);
+      });
+    }
+  }
+  drawStoryMapCanvas();
+  // Select first available uncompleted node if current selection is locked
+  if (!storySave.unlockedNodes.includes(selectedStoryNodeId)) {
+    selectedStoryNodeId = storySave.unlockedNodes.find((id) => !storySave.completedNodes.includes(id)) || storySave.unlockedNodes[0] || "n0_aldea";
+  }
+  if (ui.storyMapNodes) {
+    ui.storyMapNodes.innerHTML = "";
+    STORY_MAP_NODES.forEach((node) => {
+      const isDone = storySave.completedNodes.includes(node.id);
+      const isOpen = storySave.unlockedNodes.includes(node.id);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "map-node-btn"
+        + (node.type === "boss" ? " boss" : "")
+        + (isDone ? " completed" : (isOpen ? " available" : " locked"))
+        + (node.id === selectedStoryNodeId ? " selected" : "");
+      btn.style.left = `${node.x}%`;
+      btn.style.top = `${node.y}%`;
+      btn.disabled = !isOpen;
+      btn.title = node.title;
+      btn.innerHTML = `<span>${isDone ? "✓" : node.icon}</span><span class="map-node-label">${node.title}</span>`;
+      btn.onclick = () => {
+        if (!isOpen) return;
+        sfxUiClick();
+        selectedStoryNodeId = node.id;
+        renderStoryMap();
+      };
+      ui.storyMapNodes.appendChild(btn);
+    });
+  }
+  // Selected node preview card
+  const cur = STORY_MAP_NODES.find((n) => n.id === selectedStoryNodeId) || STORY_MAP_NODES[0];
+  const isDone = storySave.completedNodes.includes(cur.id);
+  if (ui.storyNodeTag) {
+    ui.storyNodeTag.textContent = cur.type === "boss" ? "Combate Final · Jefe" : (cur.type === "elite" ? "Encuentro Élite" : "Combate del Mapa");
+  }
+  if (ui.storyNodeTitle) ui.storyNodeTitle.textContent = `${cur.title}${isDone ? " (Completado)" : ""}`;
+  if (ui.storyNodeSub) ui.storyNodeSub.textContent = cur.subtitle;
+  if (ui.storyNodeRewards) {
+    ui.storyNodeRewards.innerHTML = "";
+    const addChip = (txt) => {
+      const el = document.createElement("span");
+      el.className = "story-reward-chip";
+      el.textContent = txt;
+      ui.storyNodeRewards.appendChild(el);
+    };
+    addChip(`🪙 +${cur.rewardCoins}`);
+    addChip(`⭐ +${cur.rewardExp} EXP`);
+    if (cur.rewardArmor) {
+      const a = STORY_ARMORS.find((x) => x.id === cur.rewardArmor);
+      if (a) addChip(`🛡 Armadura: ${a.name}`);
+    }
+    if (cur.rewardSkill && STORY_SKILLS[cur.rewardSkill]) {
+      addChip(`${STORY_SKILLS[cur.rewardSkill].icon} ${STORY_SKILLS[cur.rewardSkill].name}`);
+    }
+  }
+  if (ui.btnStoryEnterNode) {
+    ui.btnStoryEnterNode.textContent = cur.type === "boss" ? "¡Desafiar a Solaris!" : (isDone ? "Repetir Combate" : "¡Entrar al Combate!");
+  }
+}
+function startStoryNodeBattle(node) {
+  if (!node) return;
+  gameMode = "story";
+  activeStoryNode = node;
+  p1Id = "rayo"; // Always Voltaris (mortal without armor initially!)
+  stageId = node.stage || "ruins";
+  punchLimit = DEFAULT_PUNCH_LIMIT;
+  kickLimit = DEFAULT_KICK_LIMIT;
+  guardLimit = DEFAULT_GUARD_LIMIT;
+  showScreen("fight");
+  initMatch(true, null, node.title);
+}
+function completeStoryNodeVictory() {
+  if (!storySave || !activeStoryNode) return;
+  const n = activeStoryNode;
+  const unlockedMsg = [];
+  if (!storySave.completedNodes.includes(n.id)) {
+    storySave.completedNodes.push(n.id);
+    storySave.battlesWon = (storySave.battlesWon || 0) + 1;
+    addProfileReward(n.rewardCoins || 25, n.rewardExp || 35);
+    unlockedMsg.push(`+${n.rewardCoins} 🪙 · +${n.rewardExp} EXP`);
+  }
+  n.next.forEach((nextId) => {
+    if (!storySave.unlockedNodes.includes(nextId)) storySave.unlockedNodes.push(nextId);
+  });
+  if (n.rewardArmor && !storySave.unlockedArmors.includes(n.rewardArmor)) {
+    storySave.unlockedArmors.push(n.rewardArmor);
+    storySave.equippedArmor = n.rewardArmor;
+    const arm = STORY_ARMORS.find((a) => a.id === n.rewardArmor);
+    if (arm) unlockedMsg.push(`¡Armadura desbloqueada: ${arm.name}!`);
+  }
+  if (n.rewardSkill && !storySave.unlockedSkills.includes(n.rewardSkill)) {
+    storySave.unlockedSkills.push(n.rewardSkill);
+    const sk = STORY_SKILLS[n.rewardSkill];
+    if (sk) unlockedMsg.push(`¡Habilidad: ${sk.name}!`);
+  }
+  if (n.id === "n5_solaris") {
+    storySave.storyBeaten = true;
+    unlockedMsg.push("¡Venciste a Solaris, el último dios protegido!");
+  }
+  persistStorySave(storySave);
+  if (unlockedMsg.length > 0) showNetToast(unlockedMsg.join(" · "), 4800);
 }
 
 function goToMenuPage(pageNum, broadcast = false) {
@@ -806,25 +1653,39 @@ function paintStageThumb(canvasEl, st) {
   c.restore();
 }
 function renderCosmeticsUI() {
+  enforceMirrorColorRule();
   const slot = activeSlotKey();
   const target = getSlotCosmetics(slot);
+  const chosenId = slot === "p1" ? p1Id : p2Id;
+  const fighterObj = FIGHTERS.find((f) => f.id === chosenId) || FIGHTERS[0];
+  const isMirrorP2 = !!(p1Id && p2Id && p1Id === p2Id && slot === "p2");
+  const unconfirmCos = () => {
+    if (slot === "p1") p1CosConfirmed = false;
+    else { p2CosConfirmed = false; if (isOnlineActive()) guestCosConfirmed = false; }
+  };
+
   const swatchBox = $("tint-swatches");
   swatchBox.innerHTML = "";
   ARMOR_TINTS.forEach((t) => {
+    const locked = isMirrorP2 && t.id === "default";
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "swatch-btn" + (target.tint === t.id ? " active" : "");
+    b.className = "swatch-btn" + (target.tint === t.id ? " active" : "") + (locked ? " locked" : "");
     b.style.background = t.swatch;
-    b.title = t.label;
+    b.title = locked ? "Reservado para P1 (mismo dios)" : t.label;
+    b.disabled = locked;
     b.onclick = () => {
+      if (locked) return;
       sfxUiClick();
       target.tint = t.id;
+      unconfirmCos();
       renderCosmeticsUI();
       renderRosterSelectors();
       sendLobbySync();
     };
     swatchBox.appendChild(b);
   });
+
   const auraBox = $("aura-options");
   auraBox.innerHTML = "";
   AURA_STYLES.forEach((a) => {
@@ -832,19 +1693,50 @@ function renderCosmeticsUI() {
     b.type = "button";
     b.className = "chip-btn" + (target.aura === a.id ? " active" : "");
     b.textContent = a.label;
-    b.onclick = () => { sfxUiClick(); target.aura = a.id; renderCosmeticsUI(); sendLobbySync(); };
+    b.onclick = () => { sfxUiClick(); target.aura = a.id; unconfirmCos(); renderCosmeticsUI(); updateOnlineUI(); sendLobbySync(); };
     auraBox.appendChild(b);
   });
+
   const capeBox = $("cape-options");
-  capeBox.innerHTML = "";
-  CAPE_STYLES.forEach((cp) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "chip-btn" + (target.cape === cp.id ? " active" : "");
-    b.textContent = cp.label;
-    b.onclick = () => { sfxUiClick(); target.cape = cp.id; renderCosmeticsUI(); sendLobbySync(); };
-    capeBox.appendChild(b);
-  });
+  const isAgent = fighterObj.style === "agent";
+  if (capeBox) {
+    capeBox.classList.toggle("hidden", isAgent);
+    capeBox.innerHTML = "";
+    if (!isAgent) {
+      CAPE_STYLES.forEach((cp) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "chip-btn" + (target.cape === cp.id ? " active" : "");
+        b.textContent = cp.label;
+        b.onclick = () => { sfxUiClick(); target.cape = cp.id; unconfirmCos(); renderCosmeticsUI(); updateOnlineUI(); sendLobbySync(); };
+        capeBox.appendChild(b);
+      });
+    } else {
+      target.cape = "none";
+    }
+  }
+  if (ui.agenteNoCapeNote) ui.agenteNoCapeNote.classList.toggle("hidden", !isAgent);
+
+  // 2 mutually exclusive Victory Animations per god
+  if (ui.victoryAnimOptions) {
+    ui.victoryAnimOptions.innerHTML = "";
+    const anims = fighterObj.victoryAnims || [{ id: 0, name: "Clásica" }, { id: 1, name: "Triunfal" }];
+    anims.forEach((va, idx) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip-btn" + ((target.victoryAnim || 0) === idx ? " active" : "");
+      b.textContent = va.name;
+      b.onclick = () => {
+        sfxUiClick();
+        target.victoryAnim = idx;
+        unconfirmCos();
+        renderCosmeticsUI();
+        updateOnlineUI();
+        sendLobbySync();
+      };
+      ui.victoryAnimOptions.appendChild(b);
+    });
+  }
 }
 function renderRosterSelectors() {
   const grid = $("shared-roster-grid");
@@ -902,7 +1794,7 @@ function renderRosterSelectors() {
         p1Id = f.id;
         p1Confirmed = false;
         previewAnim.p1 = { id: f.id, walkP: 0, warmT: 2.4, warmType: 0, warmDur: 0 };
-      } else if (localPickSlot === "p1") {
+      } else if (activeSlotKey() === "p1") {
         p1Id = f.id;
         p1Confirmed = false;
         previewAnim.p1 = { id: f.id, walkP: 0, warmT: 2.4, warmType: 0, warmDur: 0 };
@@ -911,6 +1803,7 @@ function renderRosterSelectors() {
         p2Confirmed = false;
         previewAnim.p2 = { id: f.id, walkP: 0, warmT: 2.6, warmType: 1, warmDur: 0 };
       }
+      enforceMirrorColorRule();
       renderRosterSelectors();
       updateOnlineUI();
     };
@@ -1076,6 +1969,7 @@ function createFighterState(template, side, isAI = false, saved = {}) {
     hp: maxHp,
     sp: saved.sp || 0,
     armorIntegrity: saved.armor !== undefined ? saved.armor : 100,
+    armorParts: saved.armorParts ? { ...saved.armorParts } : createDefaultArmorParts(),
     punchesLeft: saved.punches !== undefined ? saved.punches : punchLimit,
     kicksLeft: saved.kicks !== undefined ? saved.kicks : kickLimit,
     guardsLeft: saved.guards !== undefined ? saved.guards : guardLimit,
@@ -1153,17 +2047,26 @@ function spawnGhost(f) {
   while (ghosts.length > getGfx().maxGhosts) ghosts.shift();
 }
 function applyArmorDamage(defender, amount) {
-  // PURELY VISUAL — does not affect HP, damage, or HUD percentage!
-  const prevStage = getArmorStage(defender.armorIntegrity);
-  defender.armorIntegrity = Math.max(0, defender.armorIntegrity - amount);
-  const newStage = getArmorStage(defender.armorIntegrity);
-  if (defender === state.p1) state.p1Armor = defender.armorIntegrity;
-  if (defender === state.p2) state.p2Armor = defender.armorIntegrity;
-  if (newStage > prevStage) {
+  // Slow, deliberate 6-piece armor destruction (pauldrons, chest, pants, knees, shins, helmet)
+  if (!defender.armorParts) defender.armorParts = createDefaultArmorParts();
+  const intact = ARMOR_PART_KEYS.filter((k) => defender.armorParts[k] > 0);
+  if (intact.length === 0) return;
+  const scaled = Math.max(1, amount * 1.15);
+  // Pick a weighted intact piece (outer pieces like pauldrons/chest/shins take hits first, helmet last)
+  const targetPart = intact[Math.floor(Math.random() * intact.length)];
+  const prev = defender.armorParts[targetPart];
+  defender.armorParts[targetPart] = Math.max(0, prev - scaled);
+  const avg = Math.round(ARMOR_PART_KEYS.reduce((acc, k) => acc + defender.armorParts[k], 0) / ARMOR_PART_KEYS.length);
+  defender.armorIntegrity = avg;
+  if (defender === state.p1) { state.p1Armor = avg; state.p1ArmorParts = { ...defender.armorParts }; }
+  if (defender === state.p2) { state.p2Armor = avg; state.p2ArmorParts = { ...defender.armorParts }; }
+  if (prev > 0 && defender.armorParts[targetPart] <= 0) {
     sfxArmorBreak();
-    armorPieces.push(...createArmorPieceDrops(defender, newStage));
-    while (armorPieces.length > getGfx().maxShards) armorPieces.shift();
-    cam.shake = Math.max(cam.shake, 11);
+    armorPieces.push(createArmorPartDrop(defender, targetPart));
+    while (armorPieces.length > 6) armorPieces.shift();
+    cam.shake = Math.max(cam.shake, 10);
+    const labelMap = { pauldrons: "¡HOMBRERA!", chest: "¡PETO!", pants: "¡PANTALÓN!", knees: "¡RODILLERA!", shins: "¡PANTORRILLA!", helmet: "¡CASCO!" };
+    addFloatingText(defender.x, defender.y - 165, labelMap[targetPart] || "¡ARMADURA!", "#fde68a", false);
   }
 }
 function checkAndApplyRage(f) {
@@ -1245,33 +2148,84 @@ function initMatch(resetStory = true, presetDialogue = null, stageNote = "") {
   clearAllTimers();
   pmHostVote = null;
   pmGuestVote = null;
-  const f1 = FIGHTERS.find((f) => f.id === p1Id) || FIGHTERS[0];
+  let f1 = FIGHTERS.find((f) => f.id === p1Id) || FIGHTERS[0];
   let f2 = FIGHTERS.find((f) => f.id === p2Id) || FIGHTERS[5];
+  let extraEnemyTemplates = [];
+  let isStoryFiller = false;
   ui.btnNext.classList.add("hidden");
   if (gameMode === "story") {
-    if (resetStory) {
-      storyQueue = buildStoryQueue(f1.id);
-      storyStage = 0;
-  }
-    f2 = storyQueue[storyStage] || FIGHTERS[0];
+    const node = activeStoryNode || STORY_MAP_NODES[0];
+    activeStoryNode = node;
+    // Protagonist is ALWAYS Voltaris (mortal without armor initially!)
+    const baseHero = FIGHTERS.find((f) => f.id === "rayo") || FIGHTERS[0];
+    const arm = getEquippedArmorObj();
+    const skillSp = hasStorySkill("paso_relampago") ? 15 : 0;
+    const skillDmg = hasStorySkill("chispa_mortal") ? 1.15 : 1.0;
+    const skillSpec = hasStorySkill("tormenta_ascendente") ? 1.25 : 1.0;
+    f1 = {
+      ...baseHero,
+      ...arm.override,
+      name: arm.id === "none" ? "Voltaris (Mortal)" : `Voltaris · ${arm.shortName}`,
+      shortName: arm.id === "none" ? "Mortal" : "Voltaris",
+      maxHp: baseHero.maxHp + arm.hpBonus,
+      lightDmg: Math.round(baseHero.lightDmg * arm.dmgMult * skillDmg),
+      kickDmg: Math.round(baseHero.kickDmg * arm.dmgMult * skillDmg),
+      comboDmg: Math.round(baseHero.comboDmg * arm.dmgMult * skillSpec),
+      heavyDmg: Math.round(baseHero.heavyDmg * arm.dmgMult * skillSpec),
+      capeStyle: arm.cape,
+      auraStyle: arm.aura,
+      storyDefMult: arm.defMult,
+      storyStartSp: arm.spStart + skillSp,
+      storyExtraGuards: hasStorySkill("paso_relampago") ? 1 : 0
+    };
+    if (node.enemies && node.enemies.length > 0) {
+      isStoryFiller = true;
+      f2 = STORY_ENEMIES[node.enemies[0]] || STORY_ENEMIES.guardia;
+      extraEnemyTemplates = node.enemies.slice(1).map((k) => STORY_ENEMIES[k]).filter(Boolean);
+    } else {
+      f2 = FIGHTERS.find((f) => f.id === (node.bossFighterId || "sol")) || FIGHTERS[1];
+    }
     ui.storyIndicator.classList.remove("hidden");
-    ui.storyIndicator.textContent = `Historia ${storyStage + 1} / ${storyQueue.length}`;
+    ui.storyIndicator.textContent = isStoryFiller
+      ? `${node.title} · ${node.enemies.length} Enemigo${node.enemies.length > 1 ? "s" : ""}`
+      : `JEFE FINAL · ${f2.name}`;
   } else {
     ui.storyIndicator.classList.add("hidden");
   }
-  const c1 = isOnlineActive() ? (localIsHost ? myCosmetics : remoteCosmetics) : myCosmetics;
-  const c2 = isOnlineActive() ? (localIsHost ? remoteCosmetics : myCosmetics) : (gameMode === "story" ? { tint: "default", aura: "classic", cape: "long", badge: "JEFE" } : p2LocalCosmetics);
+  const c1 = gameMode === "story"
+    ? { tint: "default", aura: f1.auraStyle || "off", cape: f1.capeStyle || "none", badge: "MORTAL" }
+    : (isOnlineActive() ? (localIsHost ? myCosmetics : remoteCosmetics) : myCosmetics);
+  const c2 = isOnlineActive()
+    ? (localIsHost ? remoteCosmetics : myCosmetics)
+    : (gameMode === "story" ? { tint: "default", aura: "classic", cape: f2.capeStyle || "short", badge: isStoryFiller ? "ENEMIGO" : "DIOS" } : p2LocalCosmetics);
   const st = STAGES.find((s) => s.id === stageId) || STAGES[0];
   ui.stageLabel.textContent = `Arena: ${st.name}${stageNote ? ` (${stageNote})` : ""}`;
   ui.budgetLabel.textContent = `👊${punchLimit} · 🦵${kickLimit} · 🛡${guardLimit} · ⏱${TURN_TIME_LIMIT}s`;
   startAmbience(stageId);
-    stageDamage = createStageDamage();
+  stageDamage = createStageDamage();
+  voidAbsorbed = false;
+  provokesThisTurn = 0;
+  provokeZoom = null;
+  lastRoundWinnerKey = "p1";
   armorPieces = [];
+  const p1Saved = gameMode === "story"
+    ? { cosmetics: c1, sp: f1.storyStartSp || 0, guards: guardLimit + (f1.storyExtraGuards || 0), armor: f1.isUnarmored ? 0 : 100 }
+    : { cosmetics: c1 };
+  const p1State = createFighterState(f1, 1, false, p1Saved);
+  if (gameMode === "story" && f1.isUnarmored) { p1State.isUnarmored = true; p1State.armorIntegrity = 0; }
+  if (gameMode === "story") { p1State.storyDefMult = f1.storyDefMult || 1; }
+  const extraEnemies = extraEnemyTemplates.map((tpl, idx) =>
+    createFighterState(tpl, -1, true, { cosmetics: c2, x: P2_HOME + 94 * (idx + 1) })
+  );
   state = {
-    p1: createFighterState(f1, 1, false, { cosmetics: c1 }),
+    p1: p1State,
     p2: createFighterState(f2, -1, !isOnlineActive(), { cosmetics: c2 }),
-    p1Armor: 100,
+    extraEnemies,
+    isStoryFiller,
+    p1Armor: p1State.armorIntegrity,
     p2Armor: 100,
+    p1ArmorParts: createDefaultArmorParts(),
+    p2ArmorParts: createDefaultArmorParts(),
     p1Wins: 0,
     p2Wins: 0,
     round: 1,
@@ -1283,21 +2237,48 @@ function initMatch(resetStory = true, presetDialogue = null, stageNote = "") {
   screenFlash = null; hitstopTimer = 0; timeScale = 1;
   cam = { zoom: 1.08, x: WORLD_W / 2, y: 230, shake: 0 };
   resetTurnTimer();
-  ui.combatLog.textContent = `¡Nuevo combate! ${punchLimit}P / ${kickLimit}K / ${guardLimit}🛡 · ${TURN_TIME_LIMIT}s por turno · ${stageNote || st.name}`;
+  ui.combatLog.textContent = isStoryFiller
+    ? `¡${activeStoryNode.title}! Enfrentas a ${activeStoryNode.enemies.length} enemigo${activeStoryNode.enemies.length > 1 ? "s" : ""} a la vez.`
+    : `¡Nuevo combate! ${punchLimit}P / ${kickLimit}K / ${guardLimit}🛡 · ${TURN_TIME_LIMIT}s por turno · ${stageNote || st.name}`;
   startIntroSequence(state.p1, state.p2, presetDialogue);
 }
 function startNextRound() {
-   state.round++;
-  const f1T = FIGHTERS.find((f) => f.id === state.p1.id);
-  const f2T = FIGHTERS.find((f) => f.id === state.p2.id);
-  const c1 = isOnlineActive() ? (localIsHost ? myCosmetics : remoteCosmetics) : myCosmetics;
-  const c2 = isOnlineActive() ? (localIsHost ? remoteCosmetics : myCosmetics) : (gameMode === "story" ? { tint: "default", aura: "classic", cape: "long", badge: "JEFE" } : p2LocalCosmetics);
+  state.round++;
+  let f1T = FIGHTERS.find((f) => f.id === state.p1.id) || FIGHTERS[0];
+  let f2T = FIGHTERS.find((f) => f.id === state.p2.id) || FIGHTERS[1];
+  let c1 = isOnlineActive() ? (localIsHost ? myCosmetics : remoteCosmetics) : myCosmetics;
+  const c2 = isOnlineActive() ? (localIsHost ? remoteCosmetics : myCosmetics) : (gameMode === "story" ? { tint: "default", aura: "classic", cape: "long", badge: "DIOS" } : p2LocalCosmetics);
+  if (gameMode === "story") {
+    const baseHero = FIGHTERS.find((f) => f.id === "rayo") || FIGHTERS[0];
+    const arm = getEquippedArmorObj();
+    const skillDmg = hasStorySkill("chispa_mortal") ? 1.15 : 1.0;
+    const skillSpec = hasStorySkill("tormenta_ascendente") ? 1.25 : 1.0;
+    f1T = {
+      ...baseHero,
+      ...arm.override,
+      name: arm.id === "none" ? "Voltaris (Mortal)" : `Voltaris · ${arm.shortName}`,
+      shortName: arm.id === "none" ? "Mortal" : "Voltaris",
+      maxHp: baseHero.maxHp + arm.hpBonus,
+      lightDmg: Math.round(baseHero.lightDmg * arm.dmgMult * skillDmg),
+      kickDmg: Math.round(baseHero.kickDmg * arm.dmgMult * skillDmg),
+      comboDmg: Math.round(baseHero.comboDmg * arm.dmgMult * skillSpec),
+      heavyDmg: Math.round(baseHero.heavyDmg * arm.dmgMult * skillSpec),
+      capeStyle: arm.cape,
+      auraStyle: arm.aura,
+      storyDefMult: arm.defMult
+    };
+    c1 = { tint: "default", aura: f1T.auraStyle || "off", cape: f1T.capeStyle || "none", badge: "MORTAL" };
+  }
   state.p1 = createFighterState(f1T, 1, false, {
-    cosmetics: c1, armor: state.p1Armor, punches: state.p1.punchesLeft, kicks: state.p1.kicksLeft,
+    cosmetics: c1, armor: f1T.isUnarmored ? 0 : state.p1Armor, armorParts: state.p1ArmorParts, punches: state.p1.punchesLeft, kicks: state.p1.kicksLeft,
     guards: state.p1.guardsLeft
   });
+  if (gameMode === "story") {
+    state.p1.isUnarmored = !!f1T.isUnarmored;
+    state.p1.storyDefMult = f1T.storyDefMult || 1;
+  }
   state.p2 = createFighterState(f2T, -1, !isOnlineActive(), {
-    cosmetics: c2, armor: state.p2Armor, punches: state.p2.punchesLeft, kicks: state.p2.kicksLeft,
+    cosmetics: c2, armor: state.p2Armor, armorParts: state.p2ArmorParts, punches: state.p2.punchesLeft, kicks: state.p2.kicksLeft,
     guards: state.p2.guardsLeft
   });
   state.turn = "animating";
@@ -1317,7 +2298,11 @@ function startNextRound() {
   syncUI();
   schedule(() => {
     if (activeScreen === "fight" && state && !state.matchOver && state.turn === "animating") {
-      state.turn = "p1"; resetTurnTimer(); syncUI();
+      provokesThisTurn = 0;
+      state.turn = lastRoundWinnerKey || "p1";
+      resetTurnTimer();
+      syncUI();
+      if (!isOnlineActive() && state.turn === "p2") schedule(executeEnemyTurn, 480);
     }
   }, 900);
 }
@@ -1420,7 +2405,7 @@ function syncUI() {
   ui.metaLight.textContent = availP > 0 ? `${me.lightDmg} daño` : "AGOTADO";
   ui.metaKick.textContent = availK > 0 ? `${me.kickDmg} daño` : "AGOTADO";
   ui.titleCombo.textContent = comboBuffer.length > 0 ? (comboSpBoost ? "SP ACTIVO ✓" : "+SP al Combo") : me.specialName;
-  ui.metaCombo.textContent = comboBuffer.length > 0 ? `${SPECIAL_COST} SP · +45%` : `${SPECIAL_COST} SP · Especial`;
+  ui.metaCombo.textContent = comboBuffer.length > 0 ? `${SPECIAL_COMBO_COST} SP · +2 Hits Épicos` : `${SPECIAL_COST} SP · Especial`;
   ui.titleHeavy.textContent = me.ultName;
   ui.metaHeavy.textContent = `${ULT_COST} SP · Ultimate`;
   ui.turnIndicator.className = "center-turn";
@@ -1432,13 +2417,16 @@ function syncUI() {
     const myTurn = turn === myKey;
   ui.btnLight.disabled = !myTurn || availP <= 0;
   ui.btnKick.disabled = !myTurn || availK <= 0;
-  ui.btnCombo.disabled = !myTurn || (me.sp < SPECIAL_COST && !comboSpBoost);
+  const reqSp = comboBuffer.length > 0 ? SPECIAL_COMBO_COST : SPECIAL_COST;
+  ui.btnCombo.disabled = !myTurn || (me.sp < reqSp && !comboSpBoost);
   ui.btnCombo.classList.toggle("ready", myTurn && me.sp >= SPECIAL_COST);
   ui.btnHeavy.disabled = !myTurn || me.sp < ULT_COST || comboBuffer.length > 0;
   ui.btnHeavy.classList.toggle("ready", myTurn && me.sp >= ULT_COST && comboBuffer.length === 0);
   ui.btnGuard.disabled = !myTurn || availG <= 0 || comboBuffer.length > 0;
   ui.btnParry.disabled = !myTurn || availG <= 0 || comboBuffer.length > 0;
-  ui.btnCharge.disabled = !myTurn || comboBuffer.length > 0;
+  const provLeft = Math.max(0, PROVOKE_MAX_PER_TURN - provokesThisTurn);
+  if (ui.countCharge) { ui.countCharge.textContent = String(provLeft); ui.countCharge.className = "act-count" + (provLeft === 0 ? " empty" : provLeft === 1 ? " low" : ""); }
+  ui.btnCharge.disabled = !myTurn || comboBuffer.length > 0 || provLeft <= 0;
   // Update minimap markers
   ui.mmP1.style.left = `${((p1.x - 0) / WORLD_W) * 100}%`;
   ui.mmP2.style.left = `${((p2.x - 0) / WORLD_W) * 100}%`;
@@ -1452,15 +2440,19 @@ function dealDamage(attacker, defender, rawDmg, spGainDef, opts = {}) {
   const provoked = defender.provoked;
   let mult = 1;
   if (opts.breakGuard && blocked) mult = 0.72;
-  else if (blocked) mult = 0.35;
+  else if (blocked) mult = (gameMode === "story" && defender === state.p1 && hasStorySkill("muro_voluntad")) ? 0.25 : 0.35;
   else if (parried) mult = 0.45;
   else if (provoked) mult = 0.72;
+  if (defender.storyDefMult && defender.storyDefMult !== 1) mult *= defender.storyDefMult;
   // Elemental Rage bonus (+45% damage when attacker < 35% HP!)
   if (attacker.inRage) mult *= RAGE_DMG_MULT;
   if (attacker.isCounterAttacking) mult *= PARRY_COUNTER_MULT;
   if (opts.damageMult !== undefined) mult *= opts.damageMult;
   const dmg = Math.max(1, Math.round(rawDmg * mult));
   defender.hp = Math.max(0, defender.hp - dmg);
+  if (blocked && gameMode === "story" && defender === state.p1 && hasStorySkill("muro_voluntad") && defender.hp > 0) {
+    defender.hp = Math.min(defender.maxHp, defender.hp + 4);
+  }
   defender.sp = Math.min(MAX_SP, defender.sp + (blocked ? spGainDef + 4 : spGainDef));
   if (opts.spGainAtt) attacker.sp = Math.min(MAX_SP, attacker.sp + opts.spGainAtt);
   defender.provoked = false;
@@ -1543,6 +2535,19 @@ function execPostmatchChoice(choice, presetLines = null) {
     initMatch(true, presetLines);
   } else if (choice === "chars") {
     clearAllTimers();
+    if (gameMode === "story") {
+      const wonNode = state && state.p1Wins >= (state.isStoryFiller ? 1 : 2);
+      const pendingComic = (wonNode && activeStoryNode && activeStoryNode.comicAfter && (!storySave || !storySave.seenComics.includes(activeStoryNode.comicAfter)))
+        ? activeStoryNode.comicAfter
+        : null;
+      const goMap = () => {
+        showScreen("storyMap");
+        renderStoryMap();
+      };
+      if (pendingComic) playStoryComic(pendingComic, goMap);
+      else goMap();
+      return;
+    }
     p1Confirmed = false;
     p2Confirmed = false;
     guestConfirmed = false;
@@ -1564,13 +2569,14 @@ function finishRound(p1Won) {
   state.turn = "gameover";
   counterWindow = 0;
   ui.comboBar.classList.add("hidden");
-    const loser = p1Won ? state.p2 : state.p1;
+  const loser = p1Won ? state.p2 : state.p1;
   const winner = p1Won ? state.p1 : state.p2;
   state.winner = winner;
+  lastRoundWinnerKey = p1Won ? "p1" : "p2";
   loser.defeated = true; loser.guarding = false; loser.parrying = false;
   loser.targetPose = POSES.ko;
   loser.vx = -loser.side * 8; loser.vy = -8.5;
-  winner.targetPose = POSES.victory;
+  winner.targetPose = (winner.victoryAnim === 1) ? POSES.victoryAlt : POSES.victory;
   if (p1Won) state.p1Wins++; else state.p2Wins++;
   timeScale = 0.3;
   screenFlash = { color: "#dc2626", alpha: 0.42 };
@@ -1580,15 +2586,29 @@ function finishRound(p1Won) {
   schedule(() => { timeScale = 1; }, 620);
   schedule(() => { sfxVictory(p1Won === (mySideKey() === "p1")); }, 520);
   syncUI();
-  if (state.p1Wins >= 2 || state.p2Wins >= 2) {
+  const winsNeeded = (gameMode === "story" && state.isStoryFiller) ? 1 : 2;
+  if (state.p1Wins >= winsNeeded || state.p2Wins >= winsNeeded) {
     state.matchOver = true;
-    const isStoryNext = state.p1Wins >= 2 && gameMode === "story" && storyStage < storyQueue.length - 1;
-        if (isStoryNext) ui.btnNext.classList.remove("hidden");
-    ui.pmBadge.textContent = `${state.p1Wins} - ${state.p2Wins} · COMBATE FINALIZADO`;
-    ui.pmTitle.textContent = winner === state[mySideKey()] ? "¡VICTORIA!" : "DERROTA";
+    const didIWin = winner === state[mySideKey()];
+    if (gameMode === "story") {
+      if (didIWin) completeStoryNodeVictory();
+      else addProfileReward(8, 12);
+      ui.btnPmChars.textContent = didIWin ? "Mapa Historia →" : "Volver al Mapa";
+      ui.btnPmRematch.textContent = didIWin ? "Repetir Nodo" : "Reintentar";
+      ui.pmBadge.textContent = activeStoryNode ? `MODO HISTORIA · ${activeStoryNode.title}` : "MODO HISTORIA";
+    } else {
+      ui.btnPmChars.textContent = "Selección de Personajes";
+      ui.btnPmRematch.textContent = "Revancha";
+      ui.pmBadge.textContent = `${state.p1Wins} - ${state.p2Wins} · COMBATE FINALIZADO`;
+      if (didIWin) { addProfileReward(30, 40); showNetToast("🪙 +30 Monedas · +40 EXP por ganar!"); }
+      else { addProfileReward(8, 12); }
+    }
+    ui.pmTitle.textContent = didIWin ? "¡VICTORIA!" : "DERROTA";
     ui.pmSub.textContent = isOnlineActive()
       ? (localIsHost ? "Elige la siguiente pantalla (tú decides como Host, sin desconectarte)." : "Vota qué hacer ahora (la decisión del Host es final).")
-      : `${winner.name} se alza con la victoria.`;
+      : (gameMode === "story" && didIWin && activeStoryNode && activeStoryNode.id === "n5_solaris"
+        ? "¡Derrotaste a Solaris, el último dios protegido! La leyenda del rayo ha nacido."
+        : `${winner.name} se alza con la victoria.`);
     pmHostVote = null; pmGuestVote = null;
     updatePostmatchVotesUI();
     schedule(() => {
@@ -1619,6 +2639,7 @@ function handleTurnTimeout(actorKey, broadcast = true) {
   addFloatingText(actor.x, actor.y - 165, "¡TIEMPO AGOTADO!", "#f87171", true);
   ui.combatLog.textContent = `⏱ ${actor.shortName} agotó los ${TURN_TIME_LIMIT}s y pierde su turno.`;
   const nextTurnKey = actorKey === "p1" ? "p2" : "p1";
+  provokesThisTurn = 0;
   state.turn = nextTurnKey;
   resetTurnTimer();
   syncUI();
@@ -1631,6 +2652,7 @@ function finalizeTurnSwitch(lastAtt) {
   if (!state || state.turn === "gameover") return;
   updateFacingSides();
   const nextTurnKey = lastAtt === state.p1 ? "p2" : "p1";
+  provokesThisTurn = 0;
   state.turn = nextTurnKey;
   resetTurnTimer();
   syncUI();
@@ -1692,43 +2714,68 @@ function executeTurnMove(attacker, defender, type, opts = {}) {
   if (type === "guard") {
     attacker.guardsLeft = Math.max(0, attacker.guardsLeft - 1);
     attacker.guarding = true;
-    attacker.targetPose = POSES.guard;
-    sfxGuardUp();
- spawnSparks(attacker.x + attacker.side * 24, attacker.y - 82, "#2dd4bf", 10, 5, false);
-    addFloatingText(attacker.x, attacker.y - 155, `GUARDIA (${attacker.guardsLeft})`, "#5eead4", false);
-    ui.combatLog.textContent = `${attacker.shortName} usa Guardia (-65% daño · quedan ${attacker.guardsLeft}).`;
+    const isMine = attacker === state[mySideKey()];
+    if (isMine) {
+      attacker.targetPose = POSES.guard;
+      sfxGuardUp();
+      spawnSparks(attacker.x + attacker.side * 24, attacker.y - 82, "#2dd4bf", 10, 5, false);
+      addFloatingText(attacker.x, attacker.y - 155, `GUARDIA (${attacker.guardsLeft})`, "#5eead4", false);
+      ui.combatLog.textContent = `${attacker.shortName} activa Guardia secreta (-65% daño · quedan ${attacker.guardsLeft}).`;
+    } else {
+      attacker.targetPose = attacker.idlePose;
+      ui.combatLog.textContent = `${attacker.shortName} se prepara en silencio...`;
+    }
     syncUI();
-    schedule(() => afterMove(), 500);
+    schedule(() => afterMove(), 420);
     return;
   }
   if (type === "parry") {
     attacker.guardsLeft = Math.max(0, attacker.guardsLeft - 1);
     attacker.parrying = true;
     attacker.sp = Math.min(MAX_SP, attacker.sp + 6);
-    attacker.targetPose = POSES.parry;
-    sfxGuardUp();
-    spawnSparks(attacker.x + attacker.side * 26, attacker.y - 88, "#fde047", 12, 5.5, false);
-    addFloatingText(attacker.x, attacker.y - 155, `CONTRAATAQUE (${attacker.guardsLeft})`, "#fde047", false);
-    ui.combatLog.textContent = `${attacker.shortName} prepara Contraataque (¡permite combo en tiempo real!).`;
+    const isMine = attacker === state[mySideKey()];
+    if (isMine) {
+      attacker.targetPose = POSES.parry;
+      sfxGuardUp();
+      spawnSparks(attacker.x + attacker.side * 26, attacker.y - 88, "#fde047", 12, 5.5, false);
+      addFloatingText(attacker.x, attacker.y - 155, `CONTRAATAQUE (${attacker.guardsLeft})`, "#fde047", false);
+      ui.combatLog.textContent = `${attacker.shortName} prepara Contraataque secreto.`;
+    } else {
+      attacker.targetPose = attacker.idlePose;
+      ui.combatLog.textContent = `${attacker.shortName} observa tu siguiente movimiento...`;
+    }
     syncUI();
-    schedule(() => afterMove(), 500);
+    schedule(() => afterMove(), 420);
     return;
   }
-    if (type === "charge") {
+  if (type === "charge") {
+    if (attacker === state[mySideKey()]) provokesThisTurn = Math.min(PROVOKE_MAX_PER_TURN, provokesThisTurn + 1);
     attacker.provoked = true;
     attacker.sp = Math.min(MAX_SP, attacker.sp + 14);
     attacker.punchesLeft += PROVOKE_PUNCH_GAIN;
     attacker.kicksLeft += PROVOKE_KICK_GAIN;
     const realHeal = Math.min(PROVOKE_HEAL_FLAT, attacker.maxHp - attacker.hp);
     attacker.hp = Math.min(attacker.maxHp, attacker.hp + realHeal);
-    if (attacker.hp / attacker.maxHp >= RAGE_THRESHOLD) attacker.inRage = false;
-    attacker.targetPose = POSES.taunt;
+    if (attacker.hp / attacker.maxHp > TIRED_HP_THRESHOLD) attacker.inRage = false;
+    attacker.targetPose = POSES.beckon;
+    provokeZoom = { target: attacker, timer: 0.88 };
+    const phrase = PROVOKE_PHRASES[Math.floor(Math.random() * PROVOKE_PHRASES.length)];
     sfxProvoke();
-    spawnSparks(attacker.x, attacker.y - 72, "#4ade80", 14, 6, true);
-    addFloatingText(attacker.x, attacker.y - 155, `+14 SP · +${realHeal} HP · +2P/+2K`, "#86efac", true);
-    ui.combatLog.textContent = `${attacker.shortName} provoca (+14 SP, +${realHeal} HP, +${PROVOKE_PUNCH_GAIN} puños y +${PROVOKE_KICK_GAIN} patadas).`;
+    spawnSparks(attacker.x + attacker.side * 26, attacker.y - 88, "#4ade80", 12, 5.5, false);
+    addFloatingText(attacker.x, attacker.y - 172, phrase, "#fef08a", true);
+    addFloatingText(attacker.x, attacker.y - 138, `+14 SP · +${realHeal} HP · +2P/+2K`, "#86efac", false);
+    ui.combatLog.textContent = `${attacker.shortName}: "${phrase}" (+14 SP, +${realHeal} HP, +2P/+2K)`;
+    const attKey = attacker === state.p1 ? "p1" : "p2";
     syncUI();
-    schedule(() => { attacker.targetPose = attacker.idlePose; afterMove(); }, 650);
+    schedule(() => {
+      if (!state || state.turn === "gameover") return;
+      attacker.targetPose = (attacker.hp / attacker.maxHp <= TIRED_HP_THRESHOLD) ? POSES.tiredIdle : attacker.idlePose;
+      // Provoke keeps the turn for the SAME player (max 4 per turn)!
+      state.turn = attKey;
+      resetTurnTimer();
+      syncUI();
+      if (!isOnlineActive() && attKey === "p2") schedule(executeEnemyTurn, 420);
+    }, 860);
     return;
   }
   // Consume budgets
@@ -1740,13 +2787,16 @@ function executeTurnMove(attacker, defender, type, opts = {}) {
       else if (k === "K") attacker.kicksLeft = Math.max(0, attacker.kicksLeft - 1);
     });
       }
-  const spBoosted = !!opts.spBoost && attacker.sp >= SPECIAL_COST;
-  if (spBoosted || type === "combo") attacker.sp = Math.max(0, attacker.sp - SPECIAL_COST);
+  const neededSp = opts.spBoost && type === "chain" ? SPECIAL_COMBO_COST : SPECIAL_COST;
+  const spBoosted = !!opts.spBoost && attacker.sp >= neededSp;
+  if (spBoosted) attacker.sp = Math.max(0, attacker.sp - SPECIAL_COMBO_COST);
+  else if (type === "combo") attacker.sp = Math.max(0, attacker.sp - SPECIAL_COST);
   if (type === "heavy") attacker.sp = Math.max(0, attacker.sp - ULT_COST);
   syncUI();
   const meleeX = Math.max(WORLD_MIN_X, Math.min(WORLD_MAX_X, defender.x - attacker.side * (attacker.wideBody || defender.wideBody ? 104 : 88)));
   if (type === "chain") {
-    const seq = opts.seq || ["P", "P", "K"];
+    const rawSeq = opts.seq || ["P", "P", "K"];
+    const seq = spBoosted ? [...rawSeq, "P", "K"] : rawSeq;
     const comboDef = (attacker.combos && attacker.combos[seq.join("")]) || null;
     actionSeq = {
       attacker, defender, type: "chain", meleeX,
@@ -1787,7 +2837,34 @@ function executeTurnMove(attacker, defender, type, opts = {}) {
   }
 }
 function finishActionOrCounter(att, def, cb) {
-  if (def.hp <= 0) { finishRound(def === state.p2); return; }
+  if (def.hp <= 0) {
+    if (gameMode === "story" && def === state.p2 && state.extraEnemies && state.extraEnemies.some((e) => e.hp > 0)) {
+      const nextIdx = state.extraEnemies.findIndex((e) => e.hp > 0);
+      if (nextIdx >= 0) {
+        const nextEnemy = state.extraEnemies[nextIdx];
+        const fallen = state.p2;
+        fallen.defeated = true;
+        fallen.targetPose = POSES.ko;
+        sfxKO();
+        spawnSparks(fallen.x, fallen.y - 80, "#fde047", 18, 8, true);
+        addFloatingText(fallen.x, fallen.y - 140, "¡DERROTADO!", "#fde047", true);
+        state.extraEnemies.splice(nextIdx, 1);
+        nextEnemy.x = Math.max(state.p1.x + MIN_AUTO_DIST, Math.min(WORLD_MAX_X, fallen.x));
+        nextEnemy.targetPose = nextEnemy.idlePose;
+        state.p2 = nextEnemy;
+        state.p2Armor = nextEnemy.armorIntegrity;
+        state.p2ArmorParts = { ...nextEnemy.armorParts };
+        const rem = 1 + state.extraEnemies.length;
+        ui.combatLog.textContent = `¡${fallen.shortName} cae! Quedan ${rem} enemigo${rem > 1 ? "s" : ""} — entra ${nextEnemy.shortName}.`;
+        triggerBanner("¡SIGUIENTE!", `${nextEnemy.shortName.toUpperCase()} SE ACERCA`, "#f59e0b", 1.15);
+        syncUI();
+        if (cb) cb();
+        return;
+      }
+    }
+    finishRound(def === state.p2);
+    return;
+  }
   if (def.pendingCounter) {
     def.pendingCounter = false;
     updateFacingSides();
@@ -1836,20 +2913,23 @@ function finishUltWithRecovery(u, a, dt) {
     }
 
 
-                                     // Universal post-ultimate recovery: stand up & wipe blood/soot off face!
-    att.targetPose = att.idlePose;
-    def.targetPose = POSES.wipeFace;
+    // Universal post-ultimate recovery: land knocked down on the ground, then rise slowly tired!
+    att.targetPose = (att.hp / att.maxHp <= TIRED_HP_THRESHOLD) ? POSES.tiredIdle : att.idlePose;
+    def.targetPose = POSES.ko;
     def.wipingBlood = true;
-    spawnDust(def.x, GROUND_Y, def.side, 6);
-    addFloatingText(def.x, def.y - 155, "*Se limpia el rostro*", "#fca5a5", false);
+    spawnDust(def.x, GROUND_Y, def.side, 8);
+    addFloatingText(def.x, def.y - 145, "*Cae agotado*", "#fca5a5", false);
     return;
   }
   u.recT += dt;
   def.y += (GROUND_Y - def.y) * Math.min(1, dt * 10);
   att.y += (GROUND_Y - att.y) * Math.min(1, dt * 10);
-  if (u.recT >= 0.72) {
+  if (u.recT >= 0.65 && u.recT < 1.35) {
+    def.targetPose = POSES.riseTired;
+  }
+  if (u.recT >= 1.55) {
     def.wipingBlood = false;
-    def.targetPose = def.idlePose;
+    def.targetPose = (def.hp / def.maxHp <= TIRED_HP_THRESHOLD) ? POSES.tiredIdle : def.idlePose;
     att.targetPose = att.idlePose;
     activeUlt = null;
     const cb = a.onDone;
@@ -2464,6 +3544,7 @@ function updateUltSequence(a, dt) {
     } else if (t < 3.0) {
       if (mark("nxPop")) {
         u.voidOrb.active = false;
+        voidAbsorbed = true;
         applyUltFinalDamage(u, {
           sfx: sfxVoidCollapse,
           color: "#f472b6",
@@ -2583,7 +3664,7 @@ function updateActionSeq(dt) {
         });
         a.totalDmg += d;
         if (isLast) {
-          const title = a.comboDef ? a.comboDef.name : `Combo ${a.seq.join("-")}`;
+          const title = a.spBoost ? (EPIC_SPECIAL_NAMES[att.style] || "Combo Épico") : (a.comboDef ? a.comboDef.name : `Combo ${a.seq.join("-")}`);
           ui.combatLog.textContent = `🔥 ${att.shortName}: ${title}${a.spBoost ? " +SP" : ""} (${a.totalDmg} daño)`;
         }
       }
@@ -2654,6 +3735,18 @@ function executeEnemyTurn(isCounter = false) {
   }
   state.turn = "animating";
   syncUI();
+  if (gameMode === "story" && state.extraEnemies && state.extraEnemies.length > 0 && !isCounter) {
+    const helpers = state.extraEnemies.filter((e) => e.hp > 0);
+    helpers.forEach((h, i) => {
+      schedule(() => {
+        if (!state || state.matchOver || state.p1.hp <= 0 || h.hp <= 0) return;
+        const dmgBonus = Math.max(2, Math.round((h.lightDmg || 5) * 0.65));
+        const dealt = dealDamage(h, state.p1, dmgBonus, 2, { armorDmg: 2, shake: 5, label: `${h.shortName.toUpperCase()}!` });
+        addFloatingText(h.x, h.y - 132, `-${dealt} APOYO`, "#fca5a5", false);
+        if (state.p1.hp <= 0) finishRound(false);
+      }, 280 + i * 240);
+    });
+  }
   executeTurnMove(ai, state.p1, move, extra);
 }
 // ---- PLAYER INPUT & COMBO BUFFER ----
@@ -2707,7 +3800,7 @@ function onPlayerAction(type) {
   const me = state[myKey];
   if (type === "combo") {
     if (comboBuffer.length > 0) {
-      if (me.sp >= SPECIAL_COST) {
+      if (me.sp >= SPECIAL_COMBO_COST) {
         sfxUiClick();
         comboSpBoost = !comboSpBoost;
         comboTimer = COMBO_WINDOW;
@@ -2719,7 +3812,7 @@ function onPlayerAction(type) {
   }
   if (type === "heavy" && (me.sp < ULT_COST || comboBuffer.length > 0)) return;
   if ((type === "guard" || type === "parry") && (me.guardsLeft <= 0 || comboBuffer.length > 0)) return;
-  if (type === "charge" && comboBuffer.length > 0) return;
+  if (type === "charge" && (comboBuffer.length > 0 || provokesThisTurn >= PROVOKE_MAX_PER_TURN)) return;
   sfxUiClick();
   dispatchMyMove(type);
   }
@@ -2758,6 +3851,9 @@ function updateFighterPhysics(f, dt) {
   if (f.flash > 0) f.flash--;
   if (f.hitstun > 0) f.hitstun--;
   if (f.rageFlashTimer > 0) f.rageFlashTimer = Math.max(0, f.rageFlashTimer - dt);
+  if (!f.defeated && !actionSeq && f.hitstun <= 0 && !f.guarding && !f.parrying && f.hp > 0 && f.hp / f.maxHp <= TIRED_HP_THRESHOLD) {
+    f.targetPose = POSES.tiredIdle;
+  }
   lerpPose(f.pose, f.targetPose, Math.min(1, (f.hitstun > 0 ? 0.34 : 0.22) * (dt * 60)));
 }
 function renderMoveListModal() {
@@ -2858,11 +3954,14 @@ function renderLoop(now) {
     const pc = setupCanvasDPR(ui.previewCanvas, 1120, 285);
     const [f1, f2] = getEffectiveFighters();
     pc.save();
-    pc.scale(1120 / 2200, 1);
-    drawStageScene(pc, isOnlineActive() ? hostStageVote : stageId, tick, 1100, 2200, 285, 260, null, 0, { ambientGlow: true });
+    pc.beginPath(); pc.rect(0, 0, 560, 285); pc.clip();
+    drawElementalBackdrop(pc, f1, 560, 285, tick);
     pc.restore();
-    pc.fillStyle = "rgba(0,0,0,0.42)";
-    pc.fillRect(0, 0, 1120, 285);
+    pc.save();
+    pc.translate(560, 0);
+    pc.beginPath(); pc.rect(0, 0, 560, 285); pc.clip();
+    drawElementalBackdrop(pc, f2, 560, 285, tick);
+    pc.restore();
 
     const drawSlotFighter = (fighter, anim, slotSide, offsetX) => {
       if (!fighter) return;
@@ -2988,7 +4087,15 @@ function renderLoop(now) {
         targetY = activeUlt.camTargetY || H / 2;
         targetZoom = activeUlt.camTargetZoom || 1.08;
       } else if (state.turn === "gameover" && state.winner) {
-        targetLB = 28; targetZoom = 1.22; targetX = state.winner.x; targetY = 242; darkness = 0.16;
+        targetLB = state.winner.victoryAnim === 1 ? 42 : 28;
+        targetZoom = state.winner.victoryAnim === 1 ? 1.32 : 1.22;
+        targetX = state.winner.x; targetY = 236; darkness = state.winner.victoryAnim === 1 ? 0.34 : 0.16;
+      } else if (provokeZoom && provokeZoom.timer > 0) {
+        provokeZoom.timer -= rawDt;
+        targetZoom = 1.24;
+        targetX = provokeZoom.target.x;
+        targetY = 232;
+        if (provokeZoom.timer <= 0) provokeZoom = null;
       } else {
         targetZoom = Math.max(0.84, Math.min(1.08, 920 / Math.max(600, dist + 280)));
       }
@@ -3012,7 +4119,7 @@ function renderLoop(now) {
       c.scale(cam.zoom, cam.zoom);
       c.translate(-cam.x, -cam.y);
             drawStageScene(c, stageId, tick, cam.x, WORLD_W, H, GROUND_Y, null, darkness, {
-        stageDamage, dt, ambientGlow: gfx.ambientGlow
+        stageDamage, dt, ambientGlow: gfx.ambientGlow, voidAbsorbed
       });
       if (gfx.reflections) {
         drawWarriorBody(c, state.p1, state.p1.x, GROUND_Y + 6, tick, { isReflection: true, alpha: 0.14, rimColor: rim });
@@ -3046,12 +4153,32 @@ function renderLoop(now) {
       if (activeUlt && activeUlt.earthPillars && activeUlt.earthPillars.active) {
         drawEarthPillars(c, activeUlt.defender.x, GROUND_Y, activeUlt.earthPillars.offset, activeUlt.earthPillars.height, activeUlt.earthPillars.monolith);
       }
-            if (actionSeq && actionSeq.attacker === state.p1) {
-        drawWarriorBody(c, state.p2, state.p2.x, state.p2.y, tick, { rimColor: rim });
-        drawWarriorBody(c, state.p1, state.p1.x, state.p1.y, tick, { rimColor: rim });
+      // Story Mode 1v2 / 1v3 backup enemies rendered staggered in depth behind lead enemy
+      if (state.extraEnemies && state.extraEnemies.length > 0) {
+        state.extraEnemies.forEach((ex, idx) => {
+          const exScale = 0.88 - idx * 0.05;
+          const airFade = Math.max(0.2, 1 - (GROUND_Y - ex.y) / 260);
+          c.fillStyle = `rgba(0,0,0,${0.44 * airFade})`;
+          c.beginPath(); c.ellipse(ex.x, GROUND_Y + 4, 30 * exScale, 7.5, 0, 0, Math.PI * 2); c.fill();
+          drawWarriorBody(c, ex, ex.x, ex.y, tick, { rimColor: rim, scaleMult: exScale, alpha: 0.9, hideDefenseVisuals: true });
+          // Compact overhead HP bar for backup enemy
+          const bw = 54, bx = ex.x - bw / 2, by = ex.y - 142 * exScale;
+          c.fillStyle = "rgba(0,0,0,0.72)";
+          c.fillRect(bx - 1, by - 1, bw + 2, 7);
+          c.fillStyle = "#ef4444";
+          c.fillRect(bx, by, bw * Math.max(0, ex.hp / ex.maxHp), 5);
+          c.font = "bold 10px sans-serif";
+          c.textAlign = "center";
+          c.fillStyle = "#fef08a";
+          c.fillText(ex.shortName, ex.x, by - 4);
+        });
+      }
+      if (actionSeq && actionSeq.attacker === state.p1) {
+        drawWarriorBody(c, state.p2, state.p2.x, state.p2.y, tick, { rimColor: rim, hideDefenseVisuals: mySideKey() !== "p2" });
+        drawWarriorBody(c, state.p1, state.p1.x, state.p1.y, tick, { rimColor: rim, hideDefenseVisuals: mySideKey() !== "p1" });
       } else {
-        drawWarriorBody(c, state.p1, state.p1.x, state.p1.y, tick, { rimColor: rim });
-        drawWarriorBody(c, state.p2, state.p2.x, state.p2.y, tick, { rimColor: rim });
+        drawWarriorBody(c, state.p1, state.p1.x, state.p1.y, tick, { rimColor: rim, hideDefenseVisuals: mySideKey() !== "p1" });
+        drawWarriorBody(c, state.p2, state.p2.x, state.p2.y, tick, { rimColor: rim, hideDefenseVisuals: mySideKey() !== "p2" });
       }
 
 
@@ -3092,7 +4219,7 @@ function renderLoop(now) {
         c.strokeStyle = "#fff"; c.lineWidth = 3.5 * sm.life; c.stroke();
         c.restore();
       }
-      drawWeather(c, stageId, tick, WORLD_W, GROUND_Y, gfx.weatherCount);
+      drawWeather(c, stageId, tick, WORLD_W, GROUND_Y, gfx.weatherCount, voidAbsorbed);
       for (let i = shockwaves.length - 1; i >= 0; i--) {
         const sw = shockwaves[i];
         sw.r += (sw.maxR - sw.r) * Math.min(1, rawDt * 12);
@@ -3207,8 +4334,11 @@ document.addEventListener("click", (e) => {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && ui.settingsDropdown && !ui.settingsDropdown.classList.contains("hidden")) {
     toggleSettingsDropdown(false);
+    return;
   }
-  if (activeScreen === "portal" && !startUnlocked && (e.key === "Enter" || e.key === " ")) {
+  if (activeScreen === "portal" && !startUnlocked) {
+    if (ui.nameModal && !ui.nameModal.classList.contains("hidden")) return;
+    if (["Shift", "Control", "Alt", "Meta", "CapsLock", "Tab"].includes(e.key)) return;
     e.preventDefault();
     sfxUiClick();
     openStartMenu();
@@ -3219,14 +4349,75 @@ $("btn-press-start").addEventListener("click", () => { sfxUiClick(); openStartMe
 $("nav-story").addEventListener("click", () => {
   sfxUiClick();
   gameMode = "story";
-  renderCosmeticsUI();
-  renderRosterSelectors();
-  goToMenuPage(2, false);
-  showScreen("select");
+  openStoryEntry();
 });
+
+// Story Mode: Save / Continue modal
+if (ui.btnStoryContinue) {
+  ui.btnStoryContinue.addEventListener("click", () => {
+    sfxUiClick();
+    storySave = loadStorySave() || createInitialStorySave();
+    ui.storySaveModal.classList.add("hidden");
+    showScreen("storyMap");
+    renderStoryMap();
+  });
+}
+if (ui.btnStoryNew) {
+  ui.btnStoryNew.addEventListener("click", () => {
+    sfxUiClick();
+    clearStorySave();
+    storySave = createInitialStorySave();
+    persistStorySave(storySave);
+    selectedStoryNodeId = "n0_aldea";
+    ui.storySaveModal.classList.add("hidden");
+    playStoryComic("intro", () => {
+      showScreen("storyMap");
+      renderStoryMap();
+    });
+  });
+}
+if (ui.btnStoryCancel) ui.btnStoryCancel.addEventListener("click", () => { sfxUiClick(); ui.storySaveModal.classList.add("hidden"); });
+if (ui.btnStorySaveClose) ui.btnStorySaveClose.addEventListener("click", () => { sfxUiClick(); ui.storySaveModal.classList.add("hidden"); });
+
+// Story Mode: Greek mural comic overlay (press ANY key or click to continue when ready!)
+if (ui.btnStoryComicContinue) ui.btnStoryComicContinue.addEventListener("click", () => advanceStoryComic(false));
+if (ui.btnStoryComicSkip) ui.btnStoryComicSkip.addEventListener("click", () => advanceStoryComic(true));
+if (ui.storyComicOverlay) {
+  ui.storyComicOverlay.addEventListener("click", (e) => {
+    if (e.target.closest("#btn-story-comic-skip") || e.target.closest("#btn-story-comic-continue")) return;
+    if (storyComicState && storyComicState.ready) advanceStoryComic(false);
+  });
+}
+document.addEventListener("keydown", (e) => {
+  if (!storyComicState) return;
+  if (["Shift", "Control", "Alt", "Meta", "CapsLock", "Tab"].includes(e.key)) return;
+  if (storyComicState.ready) {
+    e.preventDefault();
+    advanceStoryComic(false);
+  }
+});
+
+// Story Mode: Map controls
+if (ui.btnStoryMapMenu) ui.btnStoryMapMenu.addEventListener("click", () => { sfxUiClick(); openStartMenu(); });
+if (ui.btnStoryWatchIntro) {
+  ui.btnStoryWatchIntro.addEventListener("click", () => {
+    sfxUiClick();
+    playStoryComic("intro", () => { showScreen("storyMap"); renderStoryMap(); });
+  });
+}
+if (ui.btnStoryEnterNode) {
+  ui.btnStoryEnterNode.addEventListener("click", () => {
+    const node = STORY_MAP_NODES.find((n) => n.id === selectedStoryNodeId);
+    if (!node || !storySave || !storySave.unlockedNodes.includes(node.id)) return;
+    sfxUiClick();
+    startStoryNodeBattle(node);
+  });
+}
 $("nav-free").addEventListener("click", () => {
   sfxUiClick();
   gameMode = "free";
+  resetAllCustomizations();
+  resetCharacterSelectState();
   renderCosmeticsUI();
   renderRosterSelectors();
   goToMenuPage(2, false);
@@ -3235,6 +4426,7 @@ $("nav-free").addEventListener("click", () => {
 $("nav-multiplayer").addEventListener("click", () => {
   sfxUiClick();
   gameMode = "online";
+  resetAllCustomizations();
   renderCosmeticsUI();
   renderRosterSelectors();
   goToMenuPage(1, false);
@@ -3304,6 +4496,14 @@ if (ui.portalScreen) {
     startPointer.active = true;
   });
   ui.portalScreen.addEventListener("pointerleave", () => { startPointer.active = false; });
+  ui.portalScreen.addEventListener("click", (e) => {
+    if (activeScreen === "portal" && !startUnlocked) {
+      if (e.target.closest("#btn-press-start")) return;
+      if (ui.nameModal && !ui.nameModal.classList.contains("hidden")) return;
+      sfxUiClick();
+      openStartMenu();
+    }
+  });
 }
 
 // Auto-unlock audio cleanly on first gesture if browser suspended autoplay initially
@@ -3332,7 +4532,13 @@ $("btn-to-page-3").addEventListener("click", () => {
 const handleBackFromPage2 = () => {
   sfxUiClick();
   if (gameMode === "online") goToMenuPage(1, true);
-  else openStartMenu();
+  else if (gameMode === "free" && freePickPhase === "p2") {
+    freePickPhase = "p1";
+    localPickSlot = "p1";
+    renderCosmeticsUI();
+    renderRosterSelectors();
+    updateOnlineUI();
+  } else openStartMenu();
 };
 $("btn-back-to-1").addEventListener("click", handleBackFromPage2);
 $("btn-back-to-1b").addEventListener("click", handleBackFromPage2);
@@ -3378,13 +4584,33 @@ if (ui.btnSlotConfirm) {
   });
 }
 
-// Back button from Cosmetics -> Roster (unconfirms slot to change god!)
+// Confirm style button -> in Duelo Libre P1, automatically advances to selecting the enemy (P2)!
+if (ui.btnCosmeticsConfirm) {
+  ui.btnCosmeticsConfirm.addEventListener("click", () => {
+    const slot = activeSlotKey();
+    sfxUiClick();
+    if (slot === "p1") p1CosConfirmed = true;
+    else { p2CosConfirmed = true; if (isOnlineActive()) guestCosConfirmed = true; }
+    if (isOnlineActive()) sendLobbySync();
+    if (gameMode === "free" && !isOnlineActive() && slot === "p1") {
+      freePickPhase = "p2";
+      localPickSlot = "p2";
+      showNetToast("Ahora elige a tu enemigo");
+      renderCosmeticsUI();
+    }
+    renderRosterSelectors();
+    updateOnlineUI();
+  });
+}
+if (ui.btnCloseProfile) {
+  ui.btnCloseProfile.addEventListener("click", () => { sfxUiClick(); ui.nameModal.classList.add("hidden"); });
+}
 if (ui.btnChangeGod) {
   ui.btnChangeGod.addEventListener("click", () => {
     const slot = activeSlotKey();
     sfxUiClick();
-    if (slot === "p1") p1Confirmed = false;
-    else { p2Confirmed = false; if (isOnlineActive()) guestConfirmed = false; }
+    if (slot === "p1") { p1Confirmed = false; p1CosConfirmed = false; }
+    else { p2Confirmed = false; p2CosConfirmed = false; if (isOnlineActive()) { guestConfirmed = false; guestCosConfirmed = false; } }
     if (isOnlineActive()) sendLobbySync();
     renderRosterSelectors();
     updateOnlineUI();
@@ -3495,8 +4721,10 @@ $("btn-start-fight").addEventListener("click", () => {
       p1Cosmetics: myCosmetics, p2Cosmetics: remoteCosmetics, dialogueLines: lines
     });
   }
-  showScreen("fight");
-  initMatch(true, lines, stagePickNote);
+  startRealmLoadingAndMatch(() => {
+    showScreen("fight");
+    initMatch(true, lines, stagePickNote);
+  });
 });
 $("btn-intro-next").addEventListener("click", () => {
   if (!introSeq || !introSeq.active) return;

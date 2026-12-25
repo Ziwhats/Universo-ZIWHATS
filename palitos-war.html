@@ -7,6 +7,14 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%239a3412' stroke='%23f6c445' stroke-width='4'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fff0a8'%3E%E2%9A%94%3C/text%3E%3C/svg%3E" />
   <meta name="description" content="Arena de combate elemental con 9 deidades, duelos en línea P2P, votación de escenarios, modo historia, choque de ultimates y arenas destructibles." />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="preload" as="image" href="img/story/greek_01_gods.jpg" />
+  <link rel="preload" as="image" href="img/story/greek_02_humans.jpg" />
+  <link rel="preload" as="image" href="img/story/greek_03_shadow.jpg" />
+  <link rel="preload" as="image" href="img/story/greek_04_exile.jpg" />
+  <link rel="preload" as="image" href="img/story/greek_05_mortal.jpg" />
+  <link rel="preload" as="image" href="img/story/greek_06_exiles.jpg" />
+  <link rel="preload" as="image" href="img/story/greek_07_bastion.jpg" />
+  <link rel="preload" as="image" href="img/story/greek_08_storm.jpg" />
 </head>
 <body>
   <audio id="bg-music" src="audio/musica.mp3" loop preload="auto"></audio>
@@ -24,7 +32,6 @@
       </button>
       <span class="pill-stat hidden" id="header-fps-badge">60 FPS</span>
       <span class="pill-stat online hidden" id="header-net-badge">Offline</span>
-      <button type="button" class="pill-btn hidden" id="btn-game-menu">Menú</button>
       <button type="button" class="pill-btn exit-btn" id="btn-exit-portal">Portal</button>
 
       <div class="settings-wrap" id="settings-wrap">
@@ -99,7 +106,7 @@
       </div>
 
       <div class="start-press-wrap" id="start-press-wrap">
-        <button type="button" class="press-start-btn" id="btn-press-start">START</button>
+        <button type="button" class="press-start-btn" id="btn-press-start">Pulsa cualquier tecla para comenzar</button>
       </div>
 
       <nav class="start-vertical-menu hidden" id="start-menu-wrap" aria-label="Menú principal">
@@ -244,16 +251,13 @@
       <div class="arena-box swap-box" id="roster-swap-box">
         <!-- VIEW A: 9-GOD ROSTER + DOUBLE CONFIRM -->
         <div id="roster-view">
-          <div class="shared-roster-head">
-            <h3><span>Los 9 Dioses</span></h3>
-            <div class="roster-pick-tools">
-              <div class="pick-slot-toggle" id="local-slot-toggle">
-                <button type="button" class="chip-btn active" id="pick-slot-p1">Eligiendo: P1</button>
-                <button type="button" class="chip-btn" id="pick-slot-p2">Eligiendo: P2</button>
-              </div>
-              <span class="guest-confirm-pill pending" id="p1-confirm-pill">P1: Sin confirmar</span>
-              <span class="guest-confirm-pill pending" id="guest-confirm-pill">P2: Sin confirmar</span>
+          <div class="shared-roster-head roster-split-head">
+            <span class="guest-confirm-pill pending" id="p1-confirm-pill">P1: Sin confirmar</span>
+            <div class="pick-slot-toggle" id="local-slot-toggle">
+              <button type="button" class="chip-btn active" id="pick-slot-p1">Eligiendo: P1</button>
+              <button type="button" class="chip-btn" id="pick-slot-p2">Eligiendo: P2</button>
             </div>
+            <span class="guest-confirm-pill pending" id="guest-confirm-pill">P2: Sin confirmar</span>
           </div>
 
           <div class="roster-grid-shell">
@@ -293,14 +297,25 @@
               <label class="cosmetic-label">Aura elemental</label>
               <div class="preset-row" id="aura-options"></div>
             </div>
-            <div class="cosmetic-group">
+            <div class="cosmetic-group" id="cape-group-wrap">
               <label class="cosmetic-label">Estilo de capa</label>
               <div class="preset-row" id="cape-options"></div>
+              <small class="arena-note hidden" id="agente-no-cape-note">Agente no usa capa.</small>
             </div>
             <div class="cosmetic-group">
               <label class="cosmetic-label" for="input-player-badge">Emblema / Título</label>
               <input type="text" class="arena-input" id="input-player-badge" maxlength="12" value="CAMPEÓN" />
             </div>
+          </div>
+
+          <div class="cosmetic-group mt-12">
+            <label class="cosmetic-label">Animación de Victoria (elige 1 de 2)</label>
+            <div class="preset-row victory-opts-row" id="victory-anim-options"></div>
+          </div>
+
+          <div class="confirm-bar">
+            <p class="arena-note" id="cosmetics-confirm-hint">Ajusta tu estilo y confirma tu personalización antes de ir al mapa.</p>
+            <button type="button" class="confirm-god-btn" id="btn-cosmetics-confirm">Confirmar Estilo</button>
           </div>
         </div>
       </div>
@@ -369,6 +384,49 @@
         <div id="vs-summary"><strong>VS</strong> — Listo para combatir</div>
         <button type="button" class="start-fight-btn" id="btn-start-fight">¡Pelear!</button>
       </div>
+    </div>
+  </section>
+
+  <!-- STORY MODE: BRANCHING WORLD MAP -->
+  <section class="panel hidden story-map-screen" id="story-map-screen" aria-label="Mapa del Modo Historia">
+    <div class="top-bar story-map-topbar">
+      <div>
+        <span class="hub-kicker">Modo Historia · Voltaris (Mortal)</span>
+        <h2 class="arena-heading">Senda hacia Solaris</h2>
+      </div>
+      <div class="story-map-top-actions">
+        <span class="story-badge" id="story-map-progress">0 / 11 nodos</span>
+        <button type="button" class="pill-btn" id="btn-story-watch-intro">Ver Prólogo</button>
+        <button type="button" class="pill-btn" id="btn-story-map-menu">← Menú</button>
+      </div>
+    </div>
+
+    <div class="story-loadout-bar">
+      <div class="story-loadout-group">
+        <span class="cosmetic-label">Armadura equipada</span>
+        <div class="story-armor-row" id="story-armor-row"></div>
+      </div>
+      <div class="story-loadout-group">
+        <span class="cosmetic-label">Habilidades desbloqueadas</span>
+        <div class="story-skills-row" id="story-skills-row"></div>
+      </div>
+    </div>
+
+    <div class="story-map-shell">
+      <div class="story-map-board" id="story-map-board">
+        <canvas id="story-map-canvas" width="1120" height="420" aria-hidden="true"></canvas>
+        <div class="story-map-nodes" id="story-map-nodes"></div>
+      </div>
+    </div>
+
+    <div class="story-node-card" id="story-node-card">
+      <div class="story-node-info">
+        <span class="story-node-tag" id="story-node-tag">Selecciona un camino</span>
+        <h3 id="story-node-title">Senda del Despertar</h3>
+        <p id="story-node-sub">Elige un nodo iluminado para avanzar en tu entrenamiento.</p>
+        <div class="story-node-rewards" id="story-node-rewards"></div>
+      </div>
+      <button type="button" class="start-fight-btn" id="btn-story-enter-node">¡Entrar al Combate!</button>
     </div>
   </section>
 
@@ -535,6 +593,7 @@
         </button>
         <button type="button" class="act-btn btn-charge" id="btn-charge">
           <span class="act-key">7 / T</span>
+          <span class="act-count" id="count-charge">4</span>
           <span class="act-icon">🔥</span>
           <span class="act-title">Provocar</span>
           <span class="act-meta">+14 SP · +6 HP · +2P/+2K</span>
@@ -545,6 +604,7 @@
     <div class="log-box" role="status" aria-live="polite">
       <span id="combat-log">¡Combate iniciado! Encadena Puño [J], Patada [K] y SP [E].</span>
       <div class="log-actions">
+        <button type="button" class="pill-btn" id="btn-game-menu">Menú</button>
         <button type="button" class="pill-btn" id="btn-movelist">Movimientos (M)</button>
         <button type="button" class="btn-next hidden" id="btn-next">Siguiente Combate ▶</button>
         <button type="button" class="btn-rematch" id="btn-rematch">Reiniciar (R)</button>
@@ -562,16 +622,109 @@
     </div>
   </main>
 
-  <!-- PLAYER NAME EDIT MODAL (accessible from header badge / gear menu) -->
+  <!-- PLAYER PROFILE MODAL (COINS, EXP & NAME) -->
   <div class="name-modal-overlay hidden" id="player-name-modal" role="dialog" aria-modal="true" aria-labelledby="name-modal-title">
-    <form class="name-modal-card" id="player-name-form" autocomplete="off">
-      <span class="hub-kicker">Universo Ziwhats</span>
-      <h2 class="arena-heading" id="name-modal-title">Tu nombre de jugador</h2>
-      <p class="arena-sub">Se mostrará automáticamente en el portal y en salas online.</p>
-      <input type="text" class="arena-input name-modal-input" id="input-player-profile" maxlength="16" placeholder="Ej: Zimmer28" required />
+    <form class="name-modal-card profile-modal-card" id="player-name-form" autocomplete="off">
+      <div class="profile-modal-head">
+        <div>
+          <span class="hub-kicker">Universo Ziwhats</span>
+          <h2 class="arena-heading" id="name-modal-title">Tu Perfil</h2>
+        </div>
+        <button type="button" class="pill-btn hidden" id="btn-close-profile">✕</button>
+      </div>
+
+      <div class="profile-stats-row">
+        <div class="profile-stat-card">
+          <span class="profile-stat-label">🪙 Monedas</span>
+          <strong class="profile-stat-val gold-text" id="profile-coins">0</strong>
+        </div>
+        <div class="profile-stat-card">
+          <span class="profile-stat-label">⭐ Nivel</span>
+          <strong class="profile-stat-val" id="profile-level">1</strong>
+        </div>
+      </div>
+
+      <div class="profile-exp-wrap">
+        <div class="settings-row-tight">
+          <span class="settings-label">Experiencia</span>
+          <span class="settings-val" id="profile-exp-text">0 / 100 EXP</span>
+        </div>
+        <div class="profile-exp-track"><div class="profile-exp-fill" id="profile-exp-fill"></div></div>
+      </div>
+
+      <div class="profile-name-field">
+        <label class="cosmetic-label" for="input-player-profile">Nombre de jugador</label>
+        <input type="text" class="arena-input name-modal-input" id="input-player-profile" maxlength="16" placeholder="Ej: Zimmer28" required />
+      </div>
       <p class="name-modal-err" id="name-modal-err"></p>
-      <button type="submit" class="start-fight-btn name-modal-submit" id="btn-save-player-name">Guardar</button>
+      <button type="submit" class="start-fight-btn name-modal-submit" id="btn-save-player-name">Guardar Perfil</button>
     </form>
+  </div>
+
+  <!-- STORY MODE: SLOW FADE TO BLACK -->
+  <div class="story-fade-overlay" id="story-fade-overlay" aria-hidden="true"></div>
+
+  <!-- STORY MODE: CONTINUE / NEW GAME MODAL -->
+  <div class="name-modal-overlay hidden" id="story-save-modal" role="dialog" aria-modal="true" aria-labelledby="story-save-title">
+    <div class="name-modal-card story-save-card">
+      <div class="profile-modal-head">
+        <div>
+          <span class="hub-kicker">Universo Ziwhats · Crónica</span>
+          <h2 class="arena-heading" id="story-save-title">Modo Historia</h2>
+        </div>
+        <button type="button" class="pill-btn" id="btn-story-save-close" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="story-save-summary hidden" id="story-save-summary">
+        <strong id="story-save-progress-txt">Progreso guardado: 0 / 11 nodos</strong>
+        <span id="story-save-gear-txt">Armadura: Sin Armadura · 0 habilidades</span>
+      </div>
+      <p class="arena-note" id="story-save-desc">Comienza como un mortal sin armadura y escala hasta enfrentar a Solaris, el último dios protegido.</p>
+      <div class="story-save-actions">
+        <button type="button" class="start-fight-btn hidden" id="btn-story-continue">Continuar Partida</button>
+        <button type="button" class="start-fight-btn" id="btn-story-new">Nueva Partida</button>
+        <button type="button" class="pill-btn" id="btn-story-cancel">Volver al Menú</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STORY MODE: GREEK MURAL COMIC / LOADING SCREEN -->
+  <div class="story-comic-overlay hidden" id="story-comic-overlay" aria-live="polite" aria-label="Crónica del Modo Historia">
+    <div class="story-comic-frame">
+      <img class="story-comic-img" id="story-comic-img" src="img/story/greek_01_gods.jpg" alt="Mural antiguo" />
+      <div class="story-comic-vignette" aria-hidden="true"></div>
+      <button type="button" class="story-comic-skip" id="btn-story-comic-skip">Saltar</button>
+      <div class="story-comic-hud">
+        <div class="story-comic-meta">
+          <span class="story-comic-chapter" id="story-comic-chapter">Prólogo · I</span>
+          <div class="story-comic-dots" id="story-comic-dots"></div>
+        </div>
+        <h2 class="story-comic-title" id="story-comic-title">Los Señores Elementales</h2>
+        <p class="story-comic-caption" id="story-comic-caption">...</p>
+        <div class="story-comic-bottom">
+          <div class="story-comic-load-wrap" id="story-comic-load-wrap">
+            <div class="story-comic-load-fill" id="story-comic-load-fill"></div>
+          </div>
+          <button type="button" class="story-comic-continue hidden" id="btn-story-comic-continue">Pulsa cualquier tecla para continuar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRE-MATCH COSMIC REALM LOADING SCREEN (3-5s) -->
+  <div class="realm-loading-overlay hidden" id="realm-loading-overlay" aria-live="polite" aria-label="Cargando combate">
+    <div class="realm-loading-frame">
+      <canvas id="realm-loading-canvas" width="1120" height="460"></canvas>
+      <div class="realm-loading-vignette" aria-hidden="true"></div>
+      <div class="realm-loading-hud">
+        <div class="realm-loading-top">
+          <span class="realm-loading-text" id="realm-loading-text">Preparando el Reino...</span>
+          <span class="realm-loading-pct" id="realm-loading-pct">0%</span>
+        </div>
+        <div class="realm-loading-bar-track">
+          <div class="realm-loading-bar-fill" id="realm-loading-bar-fill"></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- CRT TRANSITION OVERLAY -->

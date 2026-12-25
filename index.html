@@ -123,16 +123,29 @@
         </div>
       </button>
 
-      <button type="button" class="hub-tile mini-tile maint-tile" id="hub-launch-az">
+      <button type="button" class="hub-tile mini-tile maint-tile az-tile" id="hub-launch-az">
         <div class="maint-sign" aria-hidden="true">
           <span class="maint-icon">🛠️</span>
           <span>Mantenimiento</span>
         </div>
-        <div class="hub-mini-art" aria-hidden="true">🔤</div>
+        <div class="zombie-hand-art" aria-hidden="true">
+          <svg viewBox="0 0 120 120" width="96" height="96">
+            <ellipse cx="60" cy="108" rx="36" ry="8" fill="#1a120c" opacity="0.85"/>
+            <g class="zh-arm">
+              <path d="M46 108 L44 64 L32 42 Q29 33 36 32 Q42 32 46 42 L50 56 L50 22 Q50 13 57 13 Q64 13 64 22 L64 52 L69 20 Q71 11 78 13 Q84 15 81 24 L75 56 L86 34 Q91 27 96 31 Q101 35 95 44 L80 72 L78 108 Z" fill="#5f8f4e" stroke="#182613" stroke-width="3" stroke-linejoin="round"/>
+              <path d="M51 74 L58 84 L55 96" fill="none" stroke="#365314" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M68 68 L63 82" fill="none" stroke="#365314" stroke-width="2.4" stroke-linecap="round"/>
+              <circle cx="57" cy="18" r="2.2" fill="#d9f99d" opacity="0.7"/>
+              <circle cx="75" cy="18" r="2.2" fill="#d9f99d" opacity="0.7"/>
+              <path d="M53 60 L58 63 L55 69" fill="none" stroke="#7f1d1d" stroke-width="2.2" stroke-linecap="round"/>
+            </g>
+            <path d="M22 108 Q36 96 52 106 Q66 94 82 105 Q92 98 102 108 Z" fill="#2d2017" stroke="#140e0a" stroke-width="2"/>
+          </svg>
+        </div>
         <div class="hub-tile-body">
           <span class="tag tag-maint">Próximamente</span>
           <h2>A-Z</h2>
-          <p>Desafío de palabras y reflejos en desarrollo.</p>
+          <p>Infección zombie en ... LIMA!!???</p>
           <span class="tile-cta cta-muted">En mantenimiento</span>
         </div>
       </button>
@@ -175,16 +188,62 @@
     </div>
   </section>
 
-  <!-- PLAYER NAME ONBOARDING MODAL -->
+  <!-- PLAYER PROFILE MODAL (COINS, EXP, NAME & QUICK CONFIG) -->
   <div class="name-modal-overlay hidden" id="player-name-modal" role="dialog" aria-modal="true" aria-labelledby="name-modal-title">
-    <form class="name-modal-card" id="player-name-form" autocomplete="off">
-      <span class="hub-kicker">Universo Ziwhats</span>
-      <h2 class="arena-heading" id="name-modal-title">Elige tu nombre</h2>
-      <p class="arena-sub">Se usará automáticamente en el portal y en las salas multijugador.</p>
-      <input type="text" class="arena-input name-modal-input" id="input-player-profile" maxlength="16" placeholder="Ej: Zimmer28" required />
+    <form class="name-modal-card profile-modal-card" id="player-name-form" autocomplete="off">
+      <div class="profile-modal-head">
+        <div>
+          <span class="hub-kicker">Universo Ziwhats</span>
+          <h2 class="arena-heading" id="name-modal-title">Tu Perfil</h2>
+        </div>
+        <button type="button" class="pill-btn hidden" id="btn-close-profile">✕</button>
+      </div>
+
+      <div class="profile-stats-row">
+        <div class="profile-stat-card">
+          <span class="profile-stat-label">🪙 Monedas</span>
+          <strong class="profile-stat-val gold-text" id="profile-coins">0</strong>
+        </div>
+        <div class="profile-stat-card">
+          <span class="profile-stat-label">⭐ Nivel</span>
+          <strong class="profile-stat-val" id="profile-level">1</strong>
+        </div>
+      </div>
+
+      <div class="profile-exp-wrap">
+        <div class="settings-row-tight">
+          <span class="settings-label">Experiencia</span>
+          <span class="settings-val" id="profile-exp-text">0 / 100 EXP</span>
+        </div>
+        <div class="profile-exp-track"><div class="profile-exp-fill" id="profile-exp-fill"></div></div>
+      </div>
+
+      <div class="profile-name-field">
+        <label class="cosmetic-label" for="input-player-profile">Nombre de jugador</label>
+        <input type="text" class="arena-input name-modal-input" id="input-player-profile" maxlength="16" placeholder="Ej: Zimmer28" required />
+      </div>
       <p class="name-modal-err" id="name-modal-err"></p>
-      <button type="submit" class="start-fight-btn name-modal-submit" id="btn-save-player-name">Entrar al Portal</button>
+      <button type="submit" class="start-fight-btn name-modal-submit" id="btn-save-player-name">Guardar Perfil</button>
     </form>
+  </div>
+
+  <!-- A-Z AVAILABILITY NOTIFICATION MODAL -->
+  <div class="name-modal-overlay hidden" id="az-notify-modal" role="dialog" aria-modal="true" aria-labelledby="az-modal-title">
+    <div class="name-modal-card az-modal-card">
+      <div class="profile-modal-head">
+        <div>
+          <span class="hub-kicker">Próximamente · Mantenimiento</span>
+          <h2 class="arena-heading" id="az-modal-title">A-Z</h2>
+        </div>
+        <button type="button" class="pill-btn" id="btn-az-close" aria-label="Cerrar">✕</button>
+      </div>
+      <p class="az-modal-desc">Infección zombie en ... LIMA!!???</p>
+      <p class="arena-note">Este minijuego aún está en desarrollo. ¿Quieres que te avisemos cuando esté disponible?</p>
+      <div class="az-modal-actions">
+        <button type="button" class="start-fight-btn" id="btn-az-confirm">Avisarme cuando esté disponible</button>
+        <button type="button" class="pill-btn" id="btn-az-cancel">Cerrar</button>
+      </div>
+    </div>
   </div>
 
   <!-- CRT TRANSITION OVERLAY -->

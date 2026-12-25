@@ -14,6 +14,7 @@ export const TURN_TIME_LIMIT = 10; // segundos por turno antes de perderlo
 export const MAX_SP = 100;
 export const ULT_COST = 100;
 export const SPECIAL_COST = 35;
+export const SPECIAL_COMBO_COST = 50;
 
 export const DEFAULT_PUNCH_LIMIT = 20;
 export const DEFAULT_KICK_LIMIT = 20;
@@ -30,6 +31,9 @@ export const SP_COMBO_MULT = 1.45;
 export const PROVOKE_HEAL_FLAT = 6;
 export const PROVOKE_PUNCH_GAIN = 2;
 export const PROVOKE_KICK_GAIN = 2;
+export const PROVOKE_MAX_PER_TURN = 4;
+export const PROVOKE_PHRASES = ["Ven y pelea!", "¿Eso es todo?", "¡Muéstrame tu fuerza!", "Te espero aquí."];
+export const TIRED_HP_THRESHOLD = 0.35;
 export const PARRY_COUNTER_MULT = 1.25;
 
 export const GRAPHICS_PRESETS = {
@@ -123,7 +127,8 @@ export function applyCosmeticsToFighter(fighter, cosmetics) {
     Object.assign(out, tint.override);
   }
   out.auraStyle = cosmetics.aura || "classic";
-  out.capeStyle = cosmetics.cape || "long";
+  out.capeStyle = out.style === "agent" ? "none" : (cosmetics.cape || "long");
+  out.victoryAnim = cosmetics.victoryAnim === 1 ? 1 : 0;
   out.playerBadge = (cosmetics.badge || "").slice(0, 14);
   return out;
 }
@@ -263,6 +268,7 @@ export const FIGHTERS = [
   {
     id: "ignis",
     name: "Ignis (Dios del Inframundo)",
+    victoryAnims: [{ id: 0, name: "Trono de Ceniza" }, { id: 1, name: "Corona Infernal" }],
     shortName: "Ignis",
     title: "Rey Supremo del Averno",
     style: "skeleton_boss",
@@ -271,7 +277,7 @@ export const FIGHTERS = [
     ultName: "Furia del Coloso Infernal",
     ultDesc: "Carga brutalmente, crece a tamaño colosal, escupe fuego y aplasta al rival.",
     specialName: "Puño Infernal",
-    maxHp: 210,
+    maxHp: 179,
     lightDmg: 12,
     kickDmg: 15,
     comboDmg: 34,
@@ -313,6 +319,7 @@ export const FIGHTERS = [
   {
     id: "solarius",
     name: "Solarius (Dios del Sol)",
+    victoryAnims: [{ id: 0, name: "Alba Eterna" }, { id: 1, name: "Zenit Dorado" }],
     shortName: "Solarius",
     title: "Dios del Sol",
     style: "sun",
@@ -361,6 +368,7 @@ export const FIGHTERS = [
   {
     id: "glacius",
     name: "Glacius (Dios del Hielo)",
+    victoryAnims: [{ id: 0, name: "Soberano Glacial" }, { id: 1, name: "Cristal Silente" }],
     shortName: "Glacius",
     title: "Dios del Hielo",
     style: "ice",
@@ -410,6 +418,7 @@ export const FIGHTERS = [
   {
     id: "zephyrus",
     name: "Zephyrus (Dios del Viento)",
+    victoryAnims: [{ id: 0, name: "Vuelo de Céfiro" }, { id: 1, name: "Calma en la Tormenta" }],
     shortName: "Zephyrus",
     title: "Dios del Viento",
     style: "wind",
@@ -459,6 +468,7 @@ export const FIGHTERS = [
   {
     id: "voltaris",
     name: "Voltaris (Dios del Rayo)",
+    victoryAnims: [{ id: 0, name: "Trueno Ascendente" }, { id: 1, name: "Rayo Fulminante" }],
     shortName: "Voltaris",
     title: "Dios del Rayo",
     style: "lightning",
@@ -515,6 +525,7 @@ export const FIGHTERS = [
   {
     id: "titan-king",
     name: "Rey de Titanes",
+    victoryAnims: [{ id: 0, name: "Saludo del Rey" }, { id: 1, name: "Sello Sísmico" }],
     shortName: "Titán",
     title: "Titán Primordial",
     style: "titan_king",
@@ -563,6 +574,7 @@ export const FIGHTERS = [
   {
     id: "agente",
     name: "Agente (Sombra Táctica)",
+    victoryAnims: [{ id: 0, name: "Misión Cumplida" }, { id: 1, name: "Desvanecimiento" }],
     shortName: "Agente",
     title: "Operativo Cero",
     style: "agent",
@@ -613,6 +625,7 @@ export const FIGHTERS = [
   {
     id: "terrak",
     name: "Terrak (Dios de la Tierra)",
+    victoryAnims: [{ id: 0, name: "Altar de Roca" }, { id: 1, name: "Pulso Tectónico" }],
     shortName: "Terrak",
     title: "Señor de los Monolitos",
     style: "earth",
@@ -662,6 +675,7 @@ export const FIGHTERS = [
   {
     id: "nyx",
     name: "Nyx (Diosa del Vacío)",
+    victoryAnims: [{ id: 0, name: "Eclipse Silente" }, { id: 1, name: "Reina Estelar" }],
     shortName: "Nyx",
     title: "Reina de la Singularidad",
     style: "void",
@@ -773,6 +787,18 @@ const CHAR_OPENERS = {
 function pick(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
 }
+
+export const EPIC_SPECIAL_NAMES = {
+  skeleton_boss: "Cataclismo del Abismo",
+  sun: "Lanza del Mediodía",
+  ice: "Ventisca Imperial",
+  wind: "Ciclón Infinito",
+  lightning: "Tormenta Hexagonal",
+  titan_king: "Juicio de Mármol",
+  agent: "Ejecución Fantasma",
+  earth: "Fractura Continental",
+  void: "Singularity Nova"
+};
 
 export function getStoryDialogue(p1, p2) {
   const k1 = `${p1.id}:${p2.id}`;

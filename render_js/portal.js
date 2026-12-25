@@ -12,6 +12,9 @@ const STORAGE_MUSIC_ON = "ziwhats_music_on_v1";
 const STORAGE_MUSIC_VOL = "ziwhats_music_vol_v1";
 const STORAGE_GFX = "ziwhats_gfx_v1";
 const STORAGE_DIFF = "ziwhats_diff_v1";
+const STORAGE_COINS = "ziwhats_coins_v1";
+const STORAGE_EXP = "ziwhats_exp_v1";
+const STORAGE_AZ_SUB = "ziwhats_az_subscribed_v1";
 
 const $ = (id) => document.getElementById(id);
 
@@ -26,6 +29,8 @@ const writeStore = (k, v) => {
 };
 
 let playerName = readStore(STORAGE_NAME, "").trim().slice(0, 16);
+let playerCoins = Math.max(0, Number(readStore(STORAGE_COINS, "100")) || 0);
+let playerExp = Math.max(0, Number(readStore(STORAGE_EXP, "0")) || 0);
 let sfxOn = readStore(STORAGE_SFX, "1") !== "0";
 let musicOn = readStore(STORAGE_MUSIC_ON, "1") !== "0";
 let musicVol = Math.max(0, Math.min(1, Number(readStore(STORAGE_MUSIC_VOL, "0.25"))));
@@ -61,9 +66,18 @@ const ui = {
   nameForm: $("player-name-form"),
   nameInput: $("input-player-profile"),
   nameErr: $("name-modal-err"),
+  btnCloseProfile: $("btn-close-profile"),
+  profileCoins: $("profile-coins"),
+  profileLevel: $("profile-level"),
+  profileExpText: $("profile-exp-text"),
+  profileExpFill: $("profile-exp-fill"),
   crtOverlay: $("crt-overlay"),
   netToast: $("net-toast"),
-  hubCanvas: $("hub-palitos-canvas")
+  hubCanvas: $("hub-palitos-canvas"),
+  azNotifyModal: $("az-notify-modal"),
+  btnAzClose: $("btn-az-close"),
+  btnAzCancel: $("btn-az-cancel"),
+  btnAzConfirm: $("btn-az-confirm")
 };
 
 function showToast(text, duration = 2600) {
@@ -86,10 +100,24 @@ function showHubView(view) {
   if (ui.btnExitPortal) ui.btnExitPortal.classList.toggle("hidden", view === "hub");
 }
 
+function addProfileReward(coins = 0, exp = 0) {
+  playerCoins += coins;
+  playerExp += exp;
+  writeStore(STORAGE_COINS, playerCoins);
+  writeStore(STORAGE_EXP, playerExp);
+  syncProfileUI();
+}
 function syncProfileUI() {
-  if (ui.headerPlayerName) ui.headerPlayerName.textContent = playerName || "Jugador";
+  const level = Math.floor(playerExp / 100) + 1;
+  const curExp = playerExp % 100;
+  if (ui.headerPlayerName) ui.headerPlayerName.textContent = playerName ? `${playerName} · Nv.${level}` : "Perfil";
   if (ui.headerPlayerBadge) ui.headerPlayerBadge.classList.toggle("hidden", !playerName);
-  if (ui.hubGreeting) ui.hubGreeting.textContent = playerName ? `Hola, ${playerName}` : "Bienvenido";
+  if (ui.hubGreeting) ui.hubGreeting.textContent = playerName ? `Hola, ${playerName} · 🪙 ${playerCoins}` : "Bienvenido";
+  if (ui.profileCoins) ui.profileCoins.textContent = String(playerCoins);
+  if (ui.profileLevel) ui.profileLevel.textContent = String(level);
+  if (ui.profileExpText) ui.profileExpText.textContent = `${curExp} / 100 EXP`;
+  if (ui.profileExpFill) ui.profileExpFill.style.width = `${curExp}%`;
+  if (ui.btnCloseProfile) ui.btnCloseProfile.classList.toggle("hidden", !playerName);
 }
 
 function syncSettingsUI() {
@@ -292,6 +320,8 @@ $("reflex-btn").addEventListener("click", () => {
     $("reflex-msg").textContent = `¡Completado! Puntuación final: ${reflexScore} pts.`;
     reflexReady = false;
     sfxVictory(true);
+    addProfileReward(15, 20);
+    showToast("🪙 +15 Monedas · +20 EXP");
   } else {
     reflexRound++;
     $("reflex-round").textContent = String(reflexRound);
@@ -326,7 +356,9 @@ $("forge-btn").addEventListener("click", () => {
       writeStore(STORAGE_FORGE, forgeBest);
       syncForgeBest();
     }
-    $("forge-msg").textContent = `¡Armadura forjada en ${forgeHits} golpes!`;
+    addProfileReward(12, 18);
+    showToast("🪙 +12 Monedas · +18 EXP");
+    $("forge-msg").textContent = `¡Armadura forjada en ${forgeHits} golpes! (+12 🪙 / +18 EXP)`;
   } else {
     $("forge-msg").textContent = `+${gain}% de temple sagrado...`;
   }
@@ -343,10 +375,32 @@ $("hub-launch-forge").addEventListener("click", () => {
   $("forge-bar").style.width = "0%";
   showHubView("forge");
 });
+const closeAzModal = () => {
+  if (ui.azNotifyModal) ui.azNotifyModal.classList.add("hidden");
+};
 $("hub-launch-az").addEventListener("click", () => {
   sfxUiClick();
-  showToast("🛠️ A-Z está en mantenimiento · Próximamente");
+  if (readStore(STORAGE_AZ_SUB, "0") === "1") {
+    showToast("Ya estás suscrito");
+    return;
+  }
+  if (ui.azNotifyModal) ui.azNotifyModal.classList.remove("hidden");
 });
+if (ui.btnAzConfirm) {
+  ui.btnAzConfirm.addEventListener("click", () => {
+    sfxUiClick();
+    writeStore(STORAGE_AZ_SUB, "1");
+    closeAzModal();
+    showToast("Te avisaremos cuando A-Z esté disponible");
+  });
+}
+if (ui.btnAzClose) ui.btnAzClose.addEventListener("click", () => { sfxUiClick(); closeAzModal(); });
+if (ui.btnAzCancel) ui.btnAzCancel.addEventListener("click", () => { sfxUiClick(); closeAzModal(); });
+if (ui.azNotifyModal) {
+  ui.azNotifyModal.addEventListener("click", (e) => {
+    if (e.target === ui.azNotifyModal) closeAzModal();
+  });
+}
 $("hub-launch-srp").addEventListener("click", () => {
   sfxUiClick();
   showToast("🛠️ Señor P está en mantenimiento · Próximamente");
@@ -374,6 +428,9 @@ document.addEventListener("click", (e) => {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && ui.settingsDropdown && !ui.settingsDropdown.classList.contains("hidden")) {
     toggleSettings(false);
+  }
+  if (e.key === "Escape" && ui.azNotifyModal && !ui.azNotifyModal.classList.contains("hidden")) {
+    closeAzModal();
   }
 });
 
@@ -440,7 +497,8 @@ if (ui.nameForm) {
     resumePortalMusicIfNeeded();
   });
 }
-if (ui.headerPlayerBadge) ui.headerPlayerBadge.addEventListener("click", () => { sfxUiClick(); openNameModal(true); });
+if (ui.headerPlayerBadge) ui.headerPlayerBadge.addEventListener("click", () => { sfxUiClick(); syncProfileUI(); openNameModal(true); });
+if (ui.btnCloseProfile) ui.btnCloseProfile.addEventListener("click", () => { sfxUiClick(); ui.nameModal.classList.add("hidden"); });
 if (ui.btnChangeName) ui.btnChangeName.addEventListener("click", () => { sfxUiClick(); toggleSettings(false); openNameModal(true); });
 
 const unlockAudio = () => resumePortalMusicIfNeeded();

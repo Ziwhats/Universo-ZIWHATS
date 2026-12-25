@@ -1,10 +1,10 @@
 export const POSES = {
   idle: {
-    torsoLean: 0.08, hipY: 0, bodyRot: 0, squashX: 1, squashY: 1,
-    backHand: [-26, -6], frontHand: [36, -18],
-    backElbow: [-24, 8], frontElbow: [20, 6],
-    backFoot: [-22, 62], frontFoot: [22, 62],
-    backKnee: [-12, 30], frontKnee: [18, 28]
+    torsoLean: 0.14, hipY: 6, bodyRot: 0, squashX: 1.02, squashY: 0.97,
+    backHand: [-18, 16], frontHand: [36, -8],
+    backElbow: [-24, 6], frontElbow: [20, 12],
+    backFoot: [-28, 56], frontFoot: [28, 56],
+    backKnee: [-16, 26], frontKnee: [22, 26]
   },
   walk: {
     torsoLean: 0.2, hipY: -2, bodyRot: 0, squashX: 1.02, squashY: 0.98,
@@ -236,71 +236,99 @@ export const POSES = {
     backElbow: [-22, 2], frontElbow: [18, 0],
     backFoot: [-30, 62], frontFoot: [16, 62],
     backKnee: [-18, 34], frontKnee: [16, 30]
+  },
+  tiredIdle: {
+    torsoLean: 0.34, hipY: 16, bodyRot: 0.06, squashX: 1.04, squashY: 0.91,
+    backHand: [-22, 28], frontHand: [26, 26],
+    backElbow: [-18, 14], frontElbow: [20, 12],
+    backFoot: [-24, 46], frontFoot: [24, 46],
+    backKnee: [-18, 22], frontKnee: [22, 22]
+  },
+  riseTired: {
+    torsoLean: 0.48, hipY: 28, bodyRot: 0.14, squashX: 1.08, squashY: 0.85,
+    backHand: [-16, 34], frontHand: [30, 32],
+    backElbow: [-16, 18], frontElbow: [18, 16],
+    backFoot: [-26, 38], frontFoot: [22, 38],
+    backKnee: [-18, 18], frontKnee: [20, 18]
+  },
+  beckon: {
+    torsoLean: -0.08, hipY: 2, bodyRot: 0, squashX: 1.01, squashY: 1.01,
+    backHand: [-28, 16], frontHand: [52, -26],
+    backElbow: [-24, 6], frontElbow: [28, -2],
+    backFoot: [-26, 62], frontFoot: [26, 62],
+    backKnee: [-14, 30], frontKnee: [18, 28]
+  },
+  victoryAlt: {
+    torsoLean: -0.14, hipY: -4, bodyRot: -0.04, squashX: 1.0, squashY: 1.04,
+    backHand: [-36, -42], frontHand: [40, -46],
+    backElbow: [-28, -14], frontElbow: [28, -16],
+    backFoot: [-24, 62], frontFoot: [24, 62],
+    backKnee: [-12, 30], frontKnee: [18, 30]
   }
 };
 export const IDLE_POSES = {
-  skeleton_boss: { // Ignis: hulking menacing stance, broad heavy fists low and wide
-    torsoLean: 0.18, hipY: 6, bodyRot: 0.02, squashX: 1.05, squashY: 0.96,
-    backHand: [-34, 6], frontHand: [40, -6],
-    backElbow: [-26, -2], frontElbow: [26, 2],
-    backFoot: [-28, 60], frontFoot: [28, 60],
-    backKnee: [-18, 28], frontKnee: [22, 26]
+  skeleton_boss: { // Ignis: menacing low brawler stance, rear fist cocked, heavy lead fist forward
+    torsoLean: 0.22, hipY: 10, bodyRot: 0.03, squashX: 1.06, squashY: 0.94,
+    backHand: [-26, 22], frontHand: [42, 4],
+    backElbow: [-28, 8], frontElbow: [24, 14],
+    backFoot: [-32, 54], frontFoot: [32, 54],
+    backKnee: [-20, 26], frontKnee: [26, 24]
   },
-  sun: { // Solarius: proud upright hovering stance, radiant raised palm
-    torsoLean: -0.05, hipY: -6, bodyRot: -0.02, squashX: 0.99, squashY: 1.03,
-    backHand: [-30, -18], frontHand: [36, -34],
-    backElbow: [-24, 6], frontElbow: [24, -6],
-    backFoot: [-18, 62], frontFoot: [22, 58],
-    backKnee: [-10, 30], frontKnee: [18, 28]
+  sun: { // Solarius: poised duelist combat guard, golden lead palm at chest level
+    torsoLean: 0.12, hipY: 4, bodyRot: 0.01, squashX: 1.0, squashY: 0.99,
+    backHand: [-20, 14], frontHand: [38, -6],
+    backElbow: [-24, 8], frontElbow: [22, 12],
+    backFoot: [-24, 58], frontFoot: [26, 56],
+    backKnee: [-14, 28], frontKnee: [22, 26]
   },
-  ice: { // Glacius: poised martial guard, clean separated arms
-    torsoLean: -0.08, hipY: 4, bodyRot: 0, squashX: 1.01, squashY: 0.99,
-    backHand: [-20, -28], frontHand: [40, -16],
-    backElbow: [-26, 2], frontElbow: [22, 4],
-    backFoot: [-26, 62], frontFoot: [24, 62],
-    backKnee: [-16, 32], frontKnee: [20, 28]
+  ice: { // Glacius: sharp low martial-arts guard, ready to parry & counter
+    torsoLean: 0.08, hipY: 8, bodyRot: 0, squashX: 1.02, squashY: 0.96,
+    backHand: [-16, 10], frontHand: [42, -2],
+    backElbow: [-24, 8], frontElbow: [20, 14],
+    backFoot: [-30, 56], frontFoot: [28, 56],
+    backKnee: [-18, 28], frontKnee: [24, 24]
   },
-  wind: { // Zephyrus: agile sprinter lean ready to launch
-    torsoLean: 0.24, hipY: 8, bodyRot: 0.03, squashX: 1.02, squashY: 0.96,
-    backHand: [-36, 8], frontHand: [36, -22],
-    backElbow: [-26, 4], frontElbow: [18, 2],
-    backFoot: [-30, 58], frontFoot: [30, 58],
-    backKnee: [-20, 28], frontKnee: [24, 24]
+  wind: { // Zephyrus: low coiled striker stance ready to dash
+    torsoLean: 0.28, hipY: 12, bodyRot: 0.05, squashX: 1.03, squashY: 0.93,
+    backHand: [-28, 20], frontHand: [38, -2],
+    backElbow: [-28, 6], frontElbow: [20, 12],
+    backFoot: [-34, 52], frontFoot: [34, 52],
+    backKnee: [-22, 24], frontKnee: [28, 22]
   },
-  lightning: { // Voltaris: energetic boxing guard, tight fast fists
-    torsoLean: 0.14, hipY: 2, bodyRot: 0, squashX: 1.0, squashY: 1.01,
-    backHand: [-12, -26], frontHand: [38, -22],
-    backElbow: [-24, 4], frontElbow: [20, 4],
-    backFoot: [-24, 62], frontFoot: [26, 62],
-    backKnee: [-14, 30], frontKnee: [20, 28]
+  lightning: { // Voltaris: tight kinetic boxing stance, rear fist tucked, lead jab ready
+    torsoLean: 0.18, hipY: 8, bodyRot: 0.02, squashX: 1.01, squashY: 0.96,
+    backHand: [-12, 8], frontHand: [36, -12],
+    backElbow: [-22, 12], frontElbow: [18, 10],
+    backFoot: [-28, 56], frontFoot: [30, 56],
+    backKnee: [-16, 28], frontKnee: [24, 26]
   },
-  titan_king: { // Rey de Titanes: regal heavy emperor stance, fists at sides/front
-    torsoLean: -0.08, hipY: 2, bodyRot: 0, squashX: 1.05, squashY: 0.98,
-    backHand: [-32, 22], frontHand: [34, 8],
-    backElbow: [-26, 4], frontElbow: [22, 4],
-    backFoot: [-32, 62], frontFoot: [32, 62],
-    backKnee: [-20, 32], frontKnee: [22, 32]
-  },
-  agent: { // Agente: compact tactical CQC stealth stance
-    torsoLean: 0.16, hipY: 8, bodyRot: 0.02, squashX: 0.98, squashY: 0.96,
-    backHand: [-14, -18], frontHand: [36, -28],
-    backElbow: [-24, 6], frontElbow: [20, -2],
-    backFoot: [-22, 58], frontFoot: [22, 58],
-    backKnee: [-14, 30], frontKnee: [18, 28]
-  },
-  earth: { // Terrak: grounded immovable boulder stance
-    torsoLean: 0.1, hipY: 12, bodyRot: 0, squashX: 1.08, squashY: 0.93,
-    backHand: [-36, 16], frontHand: [42, 4],
-    backElbow: [-28, 2], frontElbow: [26, 4],
+  titan_king: { // Rey de Titanes: heavy grounded powerhouse stance, massive fists ready
+    torsoLean: 0.1, hipY: 8, bodyRot: 0.01, squashX: 1.07, squashY: 0.95,
+    backHand: [-26, 24], frontHand: [38, 10],
+    backElbow: [-26, 8], frontElbow: [22, 14],
     backFoot: [-34, 56], frontFoot: [34, 56],
-    backKnee: [-22, 28], frontKnee: [24, 28]
+    backKnee: [-22, 28], frontKnee: [26, 26]
   },
-  void: { // Nyx: mystical levitating stance with raised eclipse hand
-    torsoLean: -0.1, hipY: -10, bodyRot: -0.03, squashX: 0.97, squashY: 1.04,
-    backHand: [-32, -16], frontHand: [34, -38],
-    backElbow: [-26, 8], frontElbow: [20, -8],
-    backFoot: [-16, 60], frontFoot: [16, 54],
-    backKnee: [-10, 28], frontKnee: [14, 24]
+  agent: { // Agente: compact tactical close-quarters combat stance
+    torsoLean: 0.22, hipY: 12, bodyRot: 0.03, squashX: 0.99, squashY: 0.94,
+    backHand: [-14, 12], frontHand: [36, -8],
+    backElbow: [-22, 10], frontElbow: [18, 10],
+    backFoot: [-28, 52], frontFoot: [28, 52],
+    backKnee: [-18, 26], frontKnee: [24, 24]
+  },
+  earth: { // Terrak: wide immovable wrestler/monolith guard
+    torsoLean: 0.16, hipY: 14, bodyRot: 0.01, squashX: 1.1, squashY: 0.91,
+    backHand: [-30, 20], frontHand: [42, 8],
+    backElbow: [-28, 8], frontElbow: [24, 16],
+    backFoot: [-36, 52], frontFoot: [36, 52],
+    backKnee: [-24, 26], frontKnee: [28, 24]
+  },
+  void: { // Nyx: sleek hovering duelist stance, lead hand forward at mid-height
+    torsoLean: 0.08, hipY: -2, bodyRot: 0, squashX: 0.98, squashY: 1.01,
+    backHand: [-22, 12], frontHand: [38, -8],
+    backElbow: [-24, 8], frontElbow: [20, 10],
+    backFoot: [-22, 58], frontFoot: [22, 54],
+    backKnee: [-14, 28], frontKnee: [18, 24]
   }
 };
 export function getIdlePose(style) {
@@ -409,6 +437,38 @@ export function lerpPose(cur, target, t) {
   cur.frontKnee[1] += (target.frontKnee[1] - cur.frontKnee[1]) * t;
 }
 
+export const ARMOR_PART_KEYS = ["pauldrons", "chest", "pants", "knees", "shins", "helmet"];
+
+export function createDefaultArmorParts() {
+  return { pauldrons: 100, chest: 100, pants: 100, knees: 100, shins: 100, helmet: 100 };
+}
+
+export function createArmorPartDrop(f, partKey) {
+  const dir = f.side || 1;
+  const x = f.x;
+  const y = f.y;
+  const specs = {
+    helmet:    { ox: 2,  oy: -128, w: 24, h: 18, color: f.armorColor, trim: f.trimColor },
+    pauldrons: { ox: -12, oy: -98, w: 24, h: 15, color: f.armorColor, trim: f.trimColor },
+    chest:     { ox: 0,  oy: -82,  w: 28, h: 24, color: f.armorColor, trim: f.trimColor },
+    pants:     { ox: -6, oy: -56,  w: 22, h: 16, color: f.armorDark,  trim: f.trimColor },
+    knees:     { ox: 12, oy: -38,  w: 12, h: 12, color: f.trimColor,  trim: f.armorDark },
+    shins:     { ox: 14, oy: -20,  w: 14, h: 22, color: f.armorColor, trim: f.trimColor }
+  };
+  const sp = specs[partKey] || specs.chest;
+  return {
+    kind: partKey,
+    x: x + sp.ox * dir,
+    y: y + sp.oy,
+    vx: -dir * (3.2 + Math.random() * 2.6) + (Math.random() - 0.5) * 1.6,
+    vy: -(5.2 + Math.random() * 2.4),
+    rot: (Math.random() - 0.5) * 0.4,
+    vrot: -dir * (0.14 + Math.random() * 0.14),
+    w: sp.w, h: sp.h, color: sp.color, trim: sp.trim,
+    settled: false, life: 999
+  };
+}
+
 export function getArmorStage(integrity = 100) {
   if (integrity >= 75) return 0;
   if (integrity >= 50) return 1;
@@ -455,38 +515,62 @@ export function drawDroppedArmorPiece(c, sh) {
   c.rotate(sh.rot);
   c.fillStyle = sh.color;
   c.strokeStyle = "#09070c";
-  c.lineWidth = 1.5;
+  c.lineWidth = 1.8;
 
-  if (sh.kind === "pauldron") {
+  if (sh.kind === "helmet") {
     c.beginPath();
-    c.ellipse(0, 0, sh.w * 0.55, sh.h * 0.52, -0.2, Math.PI, 0, false);
-    c.lineTo(sh.w * 0.45, sh.h * 0.35);
-    c.lineTo(-sh.w * 0.4, sh.h * 0.25);
+    c.arc(0, 2, sh.w * 0.5, Math.PI, 0, false);
+    c.lineTo(sh.w * 0.46, sh.h * 0.42);
+    c.lineTo(-sh.w * 0.46, sh.h * 0.42);
     c.closePath();
     c.fill(); c.stroke();
-  } else if (sh.kind === "crest") {
+    c.fillStyle = sh.trim;
+    c.fillRect(-3, -sh.h * 0.5, 6, sh.h * 0.72);
+  } else if (sh.kind === "pauldrons" || sh.kind === "pauldron") {
     c.beginPath();
-    c.moveTo(-sh.w * 0.35, sh.h * 0.45);
-    c.lineTo(0, -sh.h * 0.55);
-    c.lineTo(sh.w * 0.38, sh.h * 0.45);
+    c.ellipse(0, 0, sh.w * 0.55, sh.h * 0.52, -0.15, Math.PI, 0, false);
+    c.lineTo(sh.w * 0.5, sh.h * 0.32);
+    c.lineTo(-sh.w * 0.5, sh.h * 0.32);
     c.closePath();
     c.fill(); c.stroke();
-  } else if (sh.kind === "chestplate") {
+    c.strokeStyle = sh.trim;
+    c.lineWidth = 2;
+    c.beginPath(); c.moveTo(-sh.w * 0.42, 0); c.lineTo(sh.w * 0.42, 0); c.stroke();
+  } else if (sh.kind === "chest" || sh.kind === "chestplate") {
     c.beginPath();
-    c.moveTo(-sh.w * 0.5, -sh.h * 0.4);
-    c.lineTo(sh.w * 0.5, -sh.h * 0.35);
-    c.lineTo(sh.w * 0.3, sh.h * 0.45);
-    c.lineTo(-sh.w * 0.35, sh.h * 0.38);
+    c.moveTo(-sh.w * 0.5, -sh.h * 0.45);
+    c.lineTo(sh.w * 0.5, -sh.h * 0.45);
+    c.lineTo(sh.w * 0.38, sh.h * 0.42);
+    c.lineTo(0, sh.h * 0.55);
+    c.lineTo(-sh.w * 0.38, sh.h * 0.42);
+    c.closePath();
+    c.fill(); c.stroke();
+    c.fillStyle = sh.trim;
+    c.beginPath(); c.arc(0, -2, 4.5, 0, Math.PI * 2); c.fill();
+  } else if (sh.kind === "pants" || sh.kind === "tasset") {
+    c.fillRect(-sh.w * 0.48, -sh.h * 0.42, sh.w * 0.96, sh.h * 0.84);
+    c.strokeRect(-sh.w * 0.48, -sh.h * 0.42, sh.w * 0.96, sh.h * 0.84);
+    c.fillStyle = sh.trim;
+    c.fillRect(-sh.w * 0.48, -sh.h * 0.42, sh.w * 0.96, 4);
+  } else if (sh.kind === "knees") {
+    c.beginPath();
+    c.moveTo(0, -sh.h * 0.52);
+    c.lineTo(sh.w * 0.52, 0);
+    c.lineTo(0, sh.h * 0.52);
+    c.lineTo(-sh.w * 0.52, 0);
     c.closePath();
     c.fill(); c.stroke();
   } else {
+    // shins / greave
     c.beginPath();
-    c.moveTo(-sh.w * 0.5, -sh.h * 0.45);
-    c.lineTo(sh.w * 0.5, -sh.h * 0.15);
-    c.lineTo(sh.w * 0.25, sh.h * 0.5);
-    c.lineTo(-sh.w * 0.4, sh.h * 0.35);
+    c.moveTo(-sh.w * 0.44, -sh.h * 0.48);
+    c.lineTo(sh.w * 0.44, -sh.h * 0.42);
+    c.lineTo(sh.w * 0.36, sh.h * 0.48);
+    c.lineTo(-sh.w * 0.36, sh.h * 0.48);
     c.closePath();
     c.fill(); c.stroke();
+    c.fillStyle = sh.trim;
+    c.fillRect(-2, -sh.h * 0.36, 4, sh.h * 0.72);
   }
   c.restore();
 }
@@ -617,7 +701,7 @@ function drawSleekHand(c, f, x, y, tick, isFront, wide, armorStage) {
   c.restore();
 }
 
-function drawLimb(c, ax, ay, kx, ky, bx, by, thick1, thick2, baseColor, armorColor, trimColor, rimColor, armorStage, isLeg = false, style = "sun") {
+function drawLimb(c, ax, ay, kx, ky, bx, by, thick1, thick2, baseColor, armorColor, trimColor, rimColor, armorStage, isLeg = false, style = "sun", parts = null) {
   c.lineCap = "round";
   c.lineJoin = "round";
 
@@ -633,12 +717,26 @@ function drawLimb(c, ax, ay, kx, ky, bx, by, thick1, thick2, baseColor, armorCol
   c.lineWidth = thick1;
   c.beginPath(); c.moveTo(ax, ay); c.lineTo(kx, ky); c.stroke();
 
-  // Lower stick limb with sleek colored bracer / greave wrap (not chunky)
-  c.strokeStyle = armorStage >= 3 ? baseColor : (isLeg ? armorColor : baseColor);
+  const showPants = !parts || parts.pants > 0;
+  const showKnees = !parts || parts.knees > 0;
+  const showShins = !parts || parts.shins > 0;
+
+  // Thigh pant armor overlay on legs
+  if (isLeg && showPants) {
+    c.strokeStyle = armorColor;
+    c.lineWidth = thick1 + 1.6;
+    c.beginPath();
+    c.moveTo(ax + (kx - ax) * 0.08, ay + (ky - ay) * 0.08);
+    c.lineTo(ax + (kx - ax) * 0.86, ay + (ky - ay) * 0.86);
+    c.stroke();
+  }
+
+  // Lower stick limb with sleek colored bracer / greave wrap
+  c.strokeStyle = (isLeg ? showShins : armorStage < 3) ? (isLeg ? armorColor : baseColor) : baseColor;
   c.lineWidth = thick2;
   c.beginPath(); c.moveTo(kx, ky); c.lineTo(bx, by); c.stroke();
 
-  if (armorStage < 3) {
+  if (isLeg ? showShins : true) {
     // Sleek armored bracer / greave sleeve covering 70% of lower limb
     const mx1 = kx + (bx - kx) * (isLeg ? 0.14 : 0.22);
     const my1 = ky + (by - ky) * (isLeg ? 0.14 : 0.22);
@@ -678,8 +776,8 @@ function drawLimb(c, ax, ay, kx, ky, bx, by, thick1, thick2, baseColor, armorCol
     c.beginPath(); c.moveTo(ax - 1.2, ay - 1.2); c.lineTo(kx - 1.2, ky - 1.2); c.stroke();
   }
 
-  // Subtle joint guard
-  if (armorStage < 2 || !isLeg) {
+  // Knee pad / elbow joint guard
+  if (isLeg ? showKnees : true) {
     c.fillStyle = armorColor;
     c.beginPath(); c.arc(kx, ky, thick2 * 0.48, 0, Math.PI * 2); c.fill();
     c.fillStyle = trimColor;
@@ -700,6 +798,22 @@ function drawLimb(c, ax, ay, kx, ky, bx, by, thick1, thick2, baseColor, armorCol
 function drawUniqueTorso(c, f, wide, armorMain, armorDark, armorHi, trim, armorStage, isFlash, isDetailPortrait = false) {
   c.lineWidth = isDetailPortrait ? 2.4 : 2.0;
   c.strokeStyle = isFlash ? "#fff" : "#09070c";
+
+  if (f.isUnarmored) {
+    c.fillStyle = f.skinColor || "#e4b990";
+    c.beginPath();
+    c.moveTo(-13, -42); c.lineTo(13, -42); c.lineTo(11, -3); c.lineTo(-11, -3);
+    c.closePath(); c.fill();
+    c.fillStyle = isFlash ? "#ffffff" : "#d6c5a3";
+    c.strokeStyle = "#5c4d36";
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.moveTo(-13, -40); c.lineTo(3, -38); c.lineTo(12, -22); c.lineTo(11, -2); c.lineTo(-12, -2);
+    c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = "#6b4f2b";
+    c.fillRect(-12, -13, 24, 4);
+    return;
+  }
 
   if (f.style === "skeleton_boss") {
     // IGNIS: Massive complex multi-tiered infernal juggernaut armor!
@@ -833,11 +947,47 @@ function drawUniqueTorso(c, f, wide, armorMain, armorDark, armorHi, trim, armorS
     c.beginPath(); c.arc(0, -23, 7, 0, Math.PI * 2); c.stroke();
     c.fillStyle = "#090710";
     c.beginPath(); c.arc(2, -23, 5.4, 0, Math.PI * 2); c.fill();
+  } else if (f.isUnarmored) {
+    // Mortal protagonist (NO armor): bare shoulder + draped linen training tunic + rope belt
+    c.fillStyle = f.skinColor || "#e4b990";
+    c.beginPath();
+    c.moveTo(-13, -42); c.lineTo(13, -42); c.lineTo(11, -3); c.lineTo(-11, -3);
+    c.closePath(); c.fill();
+    c.fillStyle = isFlash ? "#ffffff" : "#d6c5a3";
+    c.strokeStyle = "#5c4d36";
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.moveTo(-13, -40); c.lineTo(3, -38); c.lineTo(12, -22); c.lineTo(11, -2); c.lineTo(-12, -2);
+    c.closePath(); c.fill(); c.stroke();
+    // Rope sash
+    c.fillStyle = "#6b4f2b";
+    c.fillRect(-12, -13, 24, 4);
+  } else if (f.style === "soldier") {
+    // Castle Guard: classic bronze Greek hoplite cuirass
+    c.fillStyle = armorStage >= 3 ? armorDark : armorMain;
+    c.beginPath();
+    c.moveTo(-15, -42); c.lineTo(15, -42); c.lineTo(13, -5); c.lineTo(8, 0); c.lineTo(-8, 0); c.lineTo(-13, -5);
+    c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle = trim; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(-10, -24); c.lineTo(10, -24); c.stroke();
+    c.fillStyle = "#7f1d1d";
+    c.fillRect(-13, -6, 26, 6);
+  } else if (f.style === "bandit") {
+    // Ash Bandit: ragged dark leather vest + scarf
+    c.fillStyle = armorDark;
+    c.beginPath();
+    c.moveTo(-14, -40); c.lineTo(14, -40); c.lineTo(11, -2); c.lineTo(-11, -2);
+    c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle = trim; c.lineWidth = 1.8;
+    c.beginPath(); c.moveTo(-12, -32); c.lineTo(10, -6); c.stroke();
+    c.fillStyle = "#52525b";
+    c.fillRect(-12, -12, 24, 4);
   }
 }
 
 // Unique pauldrons per god!
 function drawUniquePauldron(c, f, x, y, wide, armorMain, armorDark, trim, isBack, armorStage) {
+  if (f.isUnarmored) return;
   if (isBack && armorStage >= 3) return;
   if (!isBack && armorStage >= 2) {
     c.fillStyle = armorDark;
@@ -949,6 +1099,20 @@ function drawHead(c, f, x, y, tick, armorStage, isXray) {
     return;
   }
 
+  if (f.isUnarmored) {
+    c.fillStyle = "#1e1b18";
+    c.beginPath(); c.arc(-1, -2, 12.6, Math.PI * 0.72, Math.PI * 0.15, false); c.closePath(); c.fill();
+    c.fillStyle = f.skinColor || "#e4b990";
+    c.beginPath(); c.arc(2.6, 1.4, 9.6, -Math.PI * 0.45, Math.PI * 0.6); c.fill();
+    c.fillStyle = "#92400e";
+    c.fillRect(-11.5, -5.5, 22, 3.2);
+    c.beginPath(); c.moveTo(-11, -4); c.lineTo(-24, 1 + Math.sin(tick * 0.18) * 2.5); c.lineTo(-22, 5); c.lineTo(-10, -1); c.closePath(); c.fill();
+    c.fillStyle = "#fef9c3";
+    c.beginPath(); c.moveTo(4, -1.5); c.lineTo(11, -2.5); c.lineTo(8, 1.2); c.closePath(); c.fill();
+    c.restore();
+    return;
+  }
+
   c.fillStyle = f.skinColor;
   c.beginPath(); c.arc(2.4, 1.4, 9.4, -Math.PI * 0.42, Math.PI * 0.58); c.fill();
   c.fillStyle = f.eyeColor;
@@ -995,6 +1159,29 @@ function drawHead(c, f, x, y, tick, armorStage, isXray) {
     c.fillStyle = "#bef264";
     c.beginPath(); c.moveTo(-12, -10); c.lineTo(-22, -26); c.lineTo(-6, -12); c.closePath(); c.fill();
     c.beginPath(); c.moveTo(12, -10); c.lineTo(22, -26); c.lineTo(6, -12); c.closePath(); c.fill();
+  } else if (f.isUnarmored) {
+    // Bare mortal head with dark hair and simple cloth headband
+    c.fillStyle = "#1e1b18";
+    c.beginPath(); c.arc(-1, -2, 12.6, Math.PI * 0.72, Math.PI * 0.15, false); c.closePath(); c.fill();
+    c.fillStyle = f.skinColor || "#e4b990";
+    c.beginPath(); c.arc(2.6, 1.4, 9.6, -Math.PI * 0.45, Math.PI * 0.6); c.fill();
+    c.fillStyle = "#92400e";
+    c.fillRect(-11.5, -5.5, 22, 3.2);
+    c.beginPath(); c.moveTo(-11, -4); c.lineTo(-24, 1 + Math.sin(tick * 0.18) * 2.5); c.lineTo(-22, 5); c.lineTo(-10, -1); c.closePath(); c.fill();
+    c.fillStyle = "#fef9c3";
+    c.beginPath(); c.moveTo(4, -1.5); c.lineTo(11, -2.5); c.lineTo(8, 1.2); c.closePath(); c.fill();
+  } else if (f.style === "soldier") {
+    // Corinthian bronze helmet with crimson plume
+    c.fillStyle = f.armorColor; c.strokeStyle = "#451a03"; c.lineWidth = 1.6;
+    c.beginPath(); c.arc(0, -1, 13.4, Math.PI * 0.85, Math.PI * 0.15, false);
+    c.lineTo(11, 8); c.lineTo(4, 2); c.lineTo(-11, 6); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = "#991b1b";
+    c.beginPath(); c.moveTo(-4, -13); c.quadraticCurveTo(0, -29, 12, -16); c.lineTo(8, -10); c.lineTo(-16, -11); c.closePath(); c.fill();
+  } else if (f.style === "bandit") {
+    // Hooded ash bandit silhouette
+    c.fillStyle = "#27272a"; c.strokeStyle = "#52525b"; c.lineWidth = 1.5;
+    c.beginPath(); c.arc(0, -1, 13.6, Math.PI * 0.8, Math.PI * 0.25, false);
+    c.lineTo(-16, 4); c.closePath(); c.fill(); c.stroke();
   } else if (f.style === "void") {
     c.fillStyle = "#090710"; c.strokeStyle = "#f472b6"; c.lineWidth = 1.7;
     c.beginPath(); c.arc(0, -1, 13.5, Math.PI * 0.9, Math.PI * 0.1, false); c.lineTo(10, 6); c.lineTo(-10, 6); c.closePath(); c.fill(); c.stroke();
@@ -1012,13 +1199,13 @@ function drawHead(c, f, x, y, tick, armorStage, isXray) {
 export function drawWarriorBody(c, f, x, y, tick, opts = {}) {
   const p = f.pose || getIdlePose(f.style);
   const dir = f.turnedBack ? -f.side : f.side;
-  const scale = f.scale * (f.scaleOverride || 1) * (opts.scaleMult || 1);
-  const wide = f.wideBody ? 1.25 : 1.0;
+  const scale = (f.scale || 1) * (f.scaleOverride || 1) * (opts.scaleMult || 1);
+  const wide = (f.wideBody || (f.bodyWidth && f.bodyWidth > 1.15)) ? 1.25 : 1.0;
   const isFlash = f.flash > 0 && !opts.isGhost && !opts.isReflection;
   const isXray = !!opts.xray;
-  const armorStage = getArmorStage(f.armorIntegrity !== undefined ? f.armorIntegrity : 100);
-  const auraStyle = f.auraStyle || "classic";
-  const capeStyle = f.capeStyle || "long";
+  const armorStage = f.isUnarmored ? 3 : getArmorStage(f.armorIntegrity !== undefined ? f.armorIntegrity : 100);
+  const auraStyle = f.isUnarmored ? "off" : (f.auraStyle || "classic");
+  const capeStyle = f.isUnarmored ? "none" : (f.capeStyle || "long");
 
   const baseColor = isXray ? "#0f172a" : isFlash ? "#ffffff" : (f.style === "skeleton_boss" ? "#d6d3d1" : "#18141f");
   const armorMain = isXray ? "#1e293b" : isFlash ? "#ffffff" : f.armorColor;
@@ -1032,7 +1219,10 @@ export function drawWarriorBody(c, f, x, y, tick, opts = {}) {
   let breathLean = 0;
   if (!f.defeated && !opts.noBob && !f.frozen) {
     const ph = f.side * 1.4;
-    if (f.style === "sun") {
+    if (f.hp > 0 && f.maxHp > 0 && f.hp / f.maxHp <= 0.35 && !opts.isPortrait) {
+      bob = Math.sin(tick * 0.14 + ph) * 4.5;
+      breathLean = Math.sin(tick * 0.14 + ph) * 0.055;
+    } else if (f.style === "sun") {
       bob = -6 + Math.sin(tick * 0.065 + ph) * 6.5;
       breathLean = Math.sin(tick * 0.045 + ph) * 0.025;
     } else if (f.style === "void") {
@@ -1104,8 +1294,8 @@ export function drawWarriorBody(c, f, x, y, tick, opts = {}) {
     }
   }
 
-  // Flowing cape
-  if (!opts.isGhost && !isXray && capeStyle !== "none") {
+  // Flowing cape (Agente NEVER wears a cape!)
+  if (!opts.isGhost && !isXray && capeStyle !== "none" && f.style !== "agent") {
     const wave1 = Math.sin(tick * 0.14 + f.side) * 8.5;
     const wave2 = Math.cos(tick * 0.11 + f.side * 2) * 13;
     const drag = Math.max(-36, Math.min(36, -(f.vx || 0) * 3.2));
@@ -1194,8 +1384,14 @@ export function drawWarriorBody(c, f, x, y, tick, opts = {}) {
   const frontShY = shCY + sinL * shSpan;
   const armReach = 0.72 + 0.28 * wide;
 
+  const ap = f.armorParts || null;
+  const hasPauldrons = !ap || ap.pauldrons > 0;
+  const hasChest = !ap || ap.chest > 0;
+  const hasPants = !ap || ap.pants > 0;
+  const hasHelmet = !ap || ap.helmet > 0;
+
   // 1. Back leg (rear hip socket)
-  drawLimb(c, -7 * wide, hipY, p.backKnee[0], hipY + p.backKnee[1], p.backFoot[0], hipY + p.backFoot[1], 8.4 * wide, 7.5 * wide, baseColor, armorDark, trim, null, armorStage, true, f.style);
+  drawLimb(c, -7 * wide, hipY, p.backKnee[0], hipY + p.backKnee[1], p.backFoot[0], hipY + p.backFoot[1], 8.4 * wide, 7.5 * wide, baseColor, armorDark, trim, null, armorStage, true, f.style, ap);
 
   // 2. Back arm (anchored cleanly to rear shoulder socket behind chestplate)
   const bElX = backShX + p.backElbow[0] * armReach;
@@ -1211,8 +1407,22 @@ export function drawWarriorBody(c, f, x, y, tick, opts = {}) {
   c.rotate(lean);
 
   if (!isXray) {
-    drawUniquePauldron(c, f, -12.5 * wide, -36, wide, armorMain, armorDark, trim, true, armorStage);
-    drawUniqueTorso(c, f, wide, armorMain, armorDark, armorHi, trim, armorStage, isFlash, !!opts.isPortrait);
+    if (hasPauldrons) drawUniquePauldron(c, f, -12.5 * wide, -36, wide, armorMain, armorDark, trim, true, 0);
+    if (hasChest) {
+      drawUniqueTorso(c, f, wide, armorMain, armorDark, armorHi, trim, 0, isFlash, !!opts.isPortrait);
+    } else {
+      // Exposed inner core/under-suit when chestplate breaks off!
+      c.fillStyle = baseColor;
+      c.strokeStyle = "#09070c";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(-11 * wide, -38); c.lineTo(11 * wide, -38);
+      c.lineTo(9 * wide, -2); c.lineTo(-9 * wide, -2);
+      c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = f.glowColor; c.globalAlpha = 0.45;
+      c.beginPath(); c.arc(0, -22, 4.5, 0, Math.PI * 2); c.fill();
+      c.globalAlpha = 1;
+    }
     if (armorStage >= 1) drawArmorCracks(c, [[[-10 * wide, -33], [-3 * wide, -25], [-7 * wide, -16]]], f.glowColor, armorStage);
     if (armorStage >= 3) {
       c.fillStyle = "rgba(8, 4, 14, 0.85)";
@@ -1231,19 +1441,16 @@ export function drawWarriorBody(c, f, x, y, tick, opts = {}) {
   c.fillStyle = armorDark; c.strokeStyle = trim; c.lineWidth = 1.5;
   c.fillRect(-13 * wide, -4, 26 * wide, 8.5);
   c.strokeRect(-13 * wide, -4, 26 * wide, 8.5);
-  if (armorStage < 3 && !isXray && f.style !== "agent") {
+  if (hasPants && !isXray && f.style !== "agent") {
     c.fillStyle = armorMain;
     c.beginPath(); c.moveTo(-13 * wide, 4); c.lineTo(-5 * wide, 16); c.lineTo(0, 4); c.closePath(); c.fill(); c.stroke();
-  }
-  if (armorStage < 2 && !isXray && f.style !== "agent") {
-    c.fillStyle = armorMain;
     c.beginPath(); c.moveTo(13 * wide, 4); c.lineTo(5 * wide, 16); c.lineTo(0, 4); c.closePath(); c.fill(); c.stroke();
   }
 
   c.restore();
 
   // 4. Front leg (front hip socket)
-  drawLimb(c, 7 * wide, hipY, p.frontKnee[0], hipY + p.frontKnee[1], p.frontFoot[0], hipY + p.frontFoot[1], 9.0 * wide, 8.1 * wide, baseColor, armorMain, trim, rim, armorStage, true, f.style);
+  drawLimb(c, 7 * wide, hipY, p.frontKnee[0], hipY + p.frontKnee[1], p.frontFoot[0], hipY + p.frontFoot[1], 9.0 * wide, 8.1 * wide, baseColor, armorMain, trim, rim, armorStage, true, f.style, ap);
 
   // 5. Front arm (anchored cleanly to front shoulder socket)
   const fElX = frontShX + p.frontElbow[0] * armReach;
@@ -1256,8 +1463,8 @@ export function drawWarriorBody(c, f, x, y, tick, opts = {}) {
   c.save();
   c.translate(0, hipY);
   c.rotate(lean);
-  if (!isXray) drawUniquePauldron(c, f, 14 * wide, -34, wide, armorMain, armorDark, trim, false, armorStage);
-  drawHead(c, f, 2, -53, tick, armorStage, isXray);
+  if (!isXray && hasPauldrons) drawUniquePauldron(c, f, 14 * wide, -34, wide, armorMain, armorDark, trim, false, 0);
+  drawHead(c, f, 2, -53, tick, hasHelmet ? 0 : 3, isXray);
   c.restore();
   if (!opts.isGhost && !isXray) drawSleekHand(c, f, fxHand, fyHand, tick, true, wide, armorStage);
 
@@ -1266,7 +1473,7 @@ export function drawWarriorBody(c, f, x, y, tick, opts = {}) {
   }
 
   // Guard shield
-  if (f.guarding && !opts.isGhost && !opts.isReflection) {
+  if (f.guarding && !opts.isGhost && !opts.isReflection && !opts.hideDefenseVisuals) {
     c.save();
     c.translate(38, hipY - 16);
     c.fillStyle = "rgba(45, 212, 191, 0.22)";
@@ -1276,7 +1483,7 @@ export function drawWarriorBody(c, f, x, y, tick, opts = {}) {
   }
 
   // Golden Parry Ring
-  if (f.parrying && !opts.isGhost && !opts.isReflection) {
+  if (f.parrying && !opts.isGhost && !opts.isReflection && !opts.hideDefenseVisuals) {
     c.save();
     c.translate(34, hipY - 18);
     c.strokeStyle = "#fde047"; c.lineWidth = 3;
@@ -1769,6 +1976,117 @@ export function drawSpeedLines(c, w, h, color, tick, count = 18) {
     c.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
     c.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
     c.stroke();
+  }
+  c.restore();
+}
+
+
+// Custom animated elemental backdrop per god for Character Select preview
+export function drawElementalBackdrop(c, f, w, h, tick = 0) {
+  if (!f) {
+    c.fillStyle = "rgba(8, 6, 12, 0.85)";
+    c.fillRect(0, 0, w, h);
+    return;
+  }
+  const g = c.createLinearGradient(0, 0, 0, h);
+  const st = f.style;
+  if (st === "skeleton_boss") {
+    g.addColorStop(0, "#1a0404"); g.addColorStop(0.58, "#52100a"); g.addColorStop(1, "#9a2a0b");
+  } else if (st === "sun") {
+    g.addColorStop(0, "#1f1203"); g.addColorStop(0.55, "#78350f"); g.addColorStop(1, "#d97706");
+  } else if (st === "ice") {
+    g.addColorStop(0, "#041628"); g.addColorStop(0.58, "#0c4a6e"); g.addColorStop(1, "#0284c7");
+  } else if (st === "wind") {
+    g.addColorStop(0, "#031b16"); g.addColorStop(0.58, "#065f46"); g.addColorStop(1, "#059669");
+  } else if (st === "lightning") {
+    g.addColorStop(0, "#120421"); g.addColorStop(0.58, "#4c1d95"); g.addColorStop(1, "#7e22ce");
+  } else if (st === "titan_king") {
+    g.addColorStop(0, "#11161f"); g.addColorStop(0.6, "#334155"); g.addColorStop(1, "#713f12");
+  } else if (st === "agent") {
+    g.addColorStop(0, "#05070c"); g.addColorStop(0.6, "#1e293b"); g.addColorStop(1, "#0f172a");
+  } else if (st === "earth") {
+    g.addColorStop(0, "#14120c"); g.addColorStop(0.6, "#292524"); g.addColorStop(1, "#3f6212");
+  } else {
+    g.addColorStop(0, "#090212"); g.addColorStop(0.58, "#3b074c"); g.addColorStop(1, "#831843");
+  }
+  c.fillStyle = g;
+  c.fillRect(0, 0, w, h);
+
+  // Subtle floor plane
+  c.fillStyle = "rgba(0,0,0,0.42)";
+  c.fillRect(0, h - 34, w, 34);
+
+  c.save();
+  if (st === "skeleton_boss") {
+    // Rising embers & lava glow
+    for (let i = 0; i < 18; i++) {
+      const ex = (i * 41 + Math.sin(tick * 0.04 + i) * 18) % w;
+      const ey = h - ((tick * 1.4 + i * 29) % h);
+      c.fillStyle = i % 2 === 0 ? "rgba(251,146,60,0.65)" : "rgba(254,240,138,0.5)";
+      c.beginPath(); c.arc(ex, ey, 2 + (i % 3), 0, Math.PI * 2); c.fill();
+    }
+  } else if (st === "sun") {
+    const cx = w * 0.5, cy = h * 0.36;
+    const rg = c.createRadialGradient(cx, cy, 12, cx, cy, 180);
+    rg.addColorStop(0, "rgba(254,249,195,0.72)"); rg.addColorStop(1, "rgba(251,191,36,0)");
+    c.fillStyle = rg; c.beginPath(); c.arc(cx, cy, 180, 0, Math.PI * 2); c.fill();
+    c.translate(cx, cy); c.rotate(tick * 0.008);
+    c.fillStyle = "rgba(254,240,138,0.12)";
+    for (let i = 0; i < 8; i++) {
+      c.rotate(Math.PI / 4);
+      c.beginPath(); c.moveTo(0, 0); c.lineTo(-18, -220); c.lineTo(18, -220); c.closePath(); c.fill();
+    }
+  } else if (st === "ice") {
+    for (let i = 0; i < 20; i++) {
+      const sx = (i * 37 + tick * 0.4) % w;
+      const sy = (i * 23 + tick * 1.2) % h;
+      c.fillStyle = "rgba(224,242,254,0.65)";
+      c.beginPath(); c.arc(sx, sy, 1.8 + (i % 3) * 0.8, 0, Math.PI * 2); c.fill();
+    }
+    c.strokeStyle = "rgba(186,230,253,0.28)"; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(90, h); c.lineTo(135, 110); c.lineTo(175, h); c.stroke();
+    c.beginPath(); c.moveTo(w - 150, h); c.lineTo(w - 110, 95); c.lineTo(w - 70, h); c.stroke();
+  } else if (st === "wind") {
+    c.strokeStyle = "rgba(167,243,208,0.34)"; c.lineWidth = 2.4;
+    for (let i = 0; i < 5; i++) {
+      const wy = 48 + i * 44;
+      const wx = ((tick * (2.6 + i * 0.3) + i * 110) % (w + 180)) - 90;
+      c.beginPath();
+      c.moveTo(wx - 80, wy);
+      c.quadraticCurveTo(wx, wy + Math.sin(tick * 0.08 + i) * 14, wx + 80, wy);
+      c.stroke();
+    }
+  } else if (st === "lightning") {
+    if (tick % 14 < 3) drawLightningBolt(c, w * (0.25 + (tick % 3) * 0.25), 0, w * 0.5, h - 40, 26, "#f0abfc", 2.2, 1);
+    c.strokeStyle = "rgba(253,224,71,0.22)"; c.lineWidth = 2;
+    c.beginPath(); c.arc(w * 0.5, h * 0.5, 92 + Math.sin(tick * 0.1) * 6, 0, Math.PI * 2); c.stroke();
+  } else if (st === "titan_king") {
+    c.fillStyle = "rgba(255,255,255,0.08)";
+    c.fillRect(62, 0, 38, h - 34); c.fillRect(w - 100, 0, 38, h - 34);
+    c.strokeStyle = "rgba(250,204,21,0.35)"; c.lineWidth = 2;
+    c.beginPath(); c.arc(w * 0.5, h * 0.45, 96, 0, Math.PI * 2); c.stroke();
+  } else if (st === "agent") {
+    c.strokeStyle = "rgba(148,163,184,0.18)"; c.lineWidth = 1;
+    const scanY = (tick * 2.2) % h;
+    c.fillStyle = "rgba(226,232,240,0.14)";
+    c.fillRect(0, scanY, w, 3);
+    for (let x = 40; x < w; x += 60) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
+    for (let y = 40; y < h; y += 60) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
+  } else if (st === "earth") {
+    c.fillStyle = "rgba(41,37,36,0.9)";
+    c.fillRect(46, 120, 44, h - 120); c.fillRect(w - 94, 96, 52, h - 96);
+    c.strokeStyle = "rgba(163,230,53,0.45)"; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(68, 130); c.lineTo(58, 190); c.lineTo(74, 240); c.stroke();
+  } else if (st === "void") {
+    const cx = w * 0.5, cy = h * 0.46;
+    c.fillStyle = "#fdf2f8";
+    for (let i = 0; i < 24; i++) {
+      c.globalAlpha = 0.25 + 0.65 * Math.abs(Math.sin(tick * 0.04 + i));
+      c.fillRect((i * 53) % w, (i * 31) % (h - 40), 2, 2);
+    }
+    c.globalAlpha = 0.42;
+    c.strokeStyle = "#f472b6"; c.lineWidth = 2.6;
+    c.beginPath(); c.ellipse(cx, cy, 94, 34, tick * 0.015, 0, Math.PI * 2); c.stroke();
   }
   c.restore();
 }

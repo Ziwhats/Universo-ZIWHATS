@@ -903,6 +903,62 @@ export function drawStageDamage(c, damage, dt) {
 
 export function drawStageScene(c, stageIdVal, tick, camX, targetW, targetH, groundY, flashTint = null, darkness = 0, opts = {}) {
   const st = STAGES.find((s) => s.id === stageIdVal) || STAGES[0];
+
+  if (opts.voidAbsorbed) {
+    // Deep starry void night sky replacing everything above the horizon
+    const night = c.createLinearGradient(0, -SKY_PAD_TOP, 0, groundY);
+    night.addColorStop(0, "#020106");
+    night.addColorStop(0.55, "#060414");
+    night.addColorStop(1, "#0f0a22");
+    c.fillStyle = night;
+    c.fillRect(-PAD_X, -SKY_PAD_TOP, targetW + PAD_X * 2, groundY + SKY_PAD_TOP + 20);
+
+    // Crisp twinkling stars (static sky absorbed by Nyx)
+    c.fillStyle = "#f8fafc";
+    for (let i = 0; i < bgStars.length; i++) {
+      const s = bgStars[i];
+      if (s.x > targetW + PAD_X) continue;
+      c.globalAlpha = (s.bright ? 0.92 : 0.48) * (0.72 + 0.28 * Math.sin(tick * 0.03 + i));
+      c.fillRect(s.x - s.r * 0.5, s.y - s.r * 0.5, s.r, s.r);
+    }
+    c.globalAlpha = 1;
+
+    // Keep the exact same map ground plane beneath the starry void
+    const fg = c.createLinearGradient(0, groundY - 16, 0, targetH + PAD_BOT);
+    fg.addColorStop(0, st.groundTop);
+    fg.addColorStop(0.38, st.groundBot);
+    fg.addColorStop(1, "#020203");
+    c.fillStyle = fg;
+    c.fillRect(-PAD_X, groundY - 16, targetW + PAD_X * 2, targetH - groundY + PAD_BOT + 16);
+
+    // Dimmed ground texture lines matching the map
+    const horizonY = groundY - 16;
+    c.strokeStyle = "rgba(196, 181, 253, 0.14)";
+    c.lineWidth = 1.4;
+    for (let tx = -PAD_X; tx <= targetW + PAD_X; tx += 95) {
+      const bx = targetW / 2 + (tx - targetW / 2) * 1.45;
+      c.beginPath(); c.moveTo(tx, horizonY); c.lineTo(bx, targetH + 120); c.stroke();
+    }
+    [0, 18, 44, 82].forEach((dy) => {
+      c.beginPath(); c.moveTo(-PAD_X, horizonY + dy); c.lineTo(targetW + PAD_X, horizonY + dy); c.stroke();
+    });
+    c.fillStyle = "rgba(196, 181, 253, 0.28)";
+    c.fillRect(-PAD_X, horizonY, targetW + PAD_X * 2, 2);
+
+    if (opts.stageDamage) {
+      drawStageDamage(c, opts.stageDamage, opts.dt || 0.016);
+    }
+    if (darkness > 0.01) {
+      c.fillStyle = opts.darkColor || `rgba(4, 2, 10, ${Math.min(0.84, darkness)})`;
+      c.fillRect(-PAD_X, -SKY_PAD_TOP, targetW + PAD_X * 2, targetH + SKY_PAD_TOP + PAD_BOT);
+    }
+    if (flashTint) {
+      c.fillStyle = flashTint;
+      c.fillRect(-PAD_X, -SKY_PAD_TOP, targetW + PAD_X * 2, targetH + SKY_PAD_TOP + PAD_BOT);
+    }
+    return;
+  }
+
   const bg = getBackdropCanvas(st, targetW, targetH, groundY);
   c.drawImage(bg, -PAD_X, -SKY_PAD_TOP);
 
@@ -950,7 +1006,8 @@ export function drawStageScene(c, stageIdVal, tick, camX, targetW, targetH, grou
   }
 }
 
-export function drawWeather(c, stageIdVal, tick, targetW, groundY, maxCount = 26) {
+export function drawWeather(c, stageIdVal, tick, targetW, groundY, maxCount = 26, voidAbsorbed = false) {
+  if (voidAbsorbed) return;
   const st = STAGES.find((s) => s.id === stageIdVal) || STAGES[0];
   const n = Math.min(maxCount, weatherParts.length);
   if (n <= 0) return;
