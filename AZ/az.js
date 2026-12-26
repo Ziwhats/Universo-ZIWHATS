@@ -133,6 +133,7 @@ const elTbtnRun = document.getElementById("tbtn-run");
 const elTbtnSlide = document.getElementById("tbtn-slide");
 const elTbtnDoor = document.getElementById("tbtn-door");
 const elTbtnReload = document.getElementById("tbtn-reload");
+const elTbtnFire = document.getElementById("tbtn-fire");
 
 const elDownedOverlay = document.getElementById("az-downed-overlay");
 const elDownedTitle = document.getElementById("az-downed-title");
@@ -189,7 +190,6 @@ const elBagGrid = document.getElementById("az-bag-grid");
 const elBagWepName = document.getElementById("az-bag-wep-name");
 const elBagWepDesc = document.getElementById("az-bag-wep-desc");
 const elBagAmmo = document.getElementById("az-bag-ammo");
-const elBagNote = document.getElementById("az-bag-note");
 const elBagClose = document.getElementById("az-bag-close");
 const elBagResume = document.getElementById("az-bag-resume");
 
@@ -355,7 +355,9 @@ function detectTouchDefault() {
 
 let controlMode = detectTouchDefault();
 const touchMove = { active: false, id: null, cx: 0, cy: 0, dx: 0, dy: 0 };
-const touchAim = { active: false, id: null, cx: 0, cy: 0, dx: 0, dy: 0, shooting: false };
+const touchAim = { active: false, id: null, cx: 0, cy: 0, dx: 0, dy: 0 };
+let touchFireHeld = false;
+let canvasAimPointerId = null;
 let touchRunToggle = false;
 
 function applyControlMode(mode) {
@@ -371,15 +373,14 @@ function applyControlMode(mode) {
   }
 }
 
-function bindJoystick(zoneEl, knobEl, stateObj, maxR = 36, isAim = false) {
+function bindJoystick(zoneEl, knobEl, stateObj, maxR = 36) {
   if (!zoneEl || !knobEl) return;
   const reset = () => {
     stateObj.active = false; stateObj.id = null; stateObj.dx = 0; stateObj.dy = 0;
-    if (isAim) stateObj.shooting = false;
     knobEl.style.transform = "translate(0px, 0px)";
   };
   zoneEl.addEventListener("pointerdown", (e) => {
-    e.preventDefault(); ensureAudio(); zoneEl.setPointerCapture(e.pointerId);
+    e.preventDefault(); e.stopPropagation(); ensureAudio(); zoneEl.setPointerCapture(e.pointerId);
     const rect = zoneEl.querySelector(".az-joy-base").getBoundingClientRect();
     stateObj.active = true; stateObj.id = e.pointerId;
     stateObj.cx = rect.left + rect.width / 2; stateObj.cy = rect.top + rect.height / 2;
@@ -391,15 +392,14 @@ function bindJoystick(zoneEl, knobEl, stateObj, maxR = 36, isAim = false) {
     const dist = Math.hypot(vx, vy), clamped = Math.min(maxR, dist), ang = Math.atan2(vy, vx);
     const ox = dist > 0 ? Math.cos(ang) * clamped : 0, oy = dist > 0 ? Math.sin(ang) * clamped : 0;
     stateObj.dx = ox / maxR; stateObj.dy = oy / maxR;
-    if (isAim) stateObj.shooting = (clamped / maxR) > 0.45;
     knobEl.style.transform = `translate(${ox}px, ${oy}px)`;
   };
   zoneEl.addEventListener("pointermove", update);
   zoneEl.addEventListener("pointerup", (e) => { if (e.pointerId === stateObj.id) reset(); });
   zoneEl.addEventListener("pointercancel", (e) => { if (e.pointerId === stateObj.id) reset(); });
 }
-bindJoystick(elMoveJoy, elMoveKnob, touchMove, 36, false);
-bindJoystick(elAimJoy, elAimKnob, touchAim, 36, true);
+bindJoystick(elMoveJoy, elMoveKnob, touchMove, 36);
+bindJoystick(elAimJoy, elAimKnob, touchAim, 36);
 
 // ---- ESTADO GLOBAL ----
 const sprites = buildAllSprites();
@@ -464,7 +464,7 @@ const sunMotes = Array.from({ length: 28 }, () => ({
 
 // ---- LOBBY Y SINCRONIZACIÓN REAL DE RED ----
 const lobby = elLobbyCanvas ? new GreenLabLobby(elLobbyCanvas, {
-  onUpdate: ({ inRoom, roomCode, players, chatLog }) => {
+  onUpdate: ({ inRoom, roomCode, netStatus, players, chatLog }) => {
     currentRoomCode = roomCode || "";
     lobbyRoster = players.slice();
     const me = players.find((p) => p.isLocal);
@@ -482,6 +482,7 @@ const lobby = elLobbyCanvas ? new GreenLabLobby(elLobbyCanvas, {
     }
     if (elLobbyStateTxt) {
       if (!inRoom) elLobbyStateTxt.textContent = "Crea o únete a una sala";
+      else if (netStatus) elLobbyStateTxt.textContent = netStatus;
       else if (players.filter((p) => p.ready).length === players.length) elLobbyStateTxt.textContent = "Todos listos";
       else elLobbyStateTxt.textContent = `${players.filter((p) => p.ready).length}/${players.length} listos`;
     }
@@ -1528,7 +1529,7 @@ window.addEventListener("keydown", (e) => {
   }
 });
 window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
-window.addEventListener("blur", () => { keys.clear(); mouse.down = false; });
+window.addEventListener("blur", () => { keys.clear(); mouse.down = false; touchFireHeld = false; canvasAimPointerId = null; if (elTbtnFire) elTbtnFire.classList.remove("held"); });
 
 function updateMousePos(e) {
   const r = canvas.getBoundingClientRect();
@@ -1542,6 +1543,29 @@ canvas.addEventListener("mousedown", (e) => {
   ensureAudio(); updateMousePos(e); mouse.down = true; shoot();
 });
 window.addEventListener("mouseup", () => { mouse.down = false; });
+
+// En modo táctil: tocar o arrastrar cualquier parte de la pantalla MIRA hacia allí SIN disparar!
+function aimAtTouchPoint(e) {
+  updateMousePos(e);
+  mouse.wx = mouse.sx + camX;
+  mouse.wy = mouse.sy + camY;
+  player.aimAngle = Math.atan2(mouse.wy - (player.y - 30), mouse.wx - player.x);
+  player.dir = angleToDir8(player.aimAngle);
+}
+canvas.addEventListener("pointerdown", (e) => {
+  if (controlMode !== "joystick" || (gameMode !== "solo" && gameMode !== "rounds") || paused || bagOpen || gameOver) return;
+  e.preventDefault(); ensureAudio();
+  canvasAimPointerId = e.pointerId;
+  aimAtTouchPoint(e);
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (controlMode !== "joystick" || e.pointerId !== canvasAimPointerId) return;
+  aimAtTouchPoint(e);
+});
+const endCanvasAim = (e) => { if (e.pointerId === canvasAimPointerId) canvasAimPointerId = null; };
+canvas.addEventListener("pointerup", endCanvasAim);
+canvas.addEventListener("pointercancel", endCanvasAim);
+
 canvas.addEventListener("wheel", (e) => {
   if (gameMode !== "rounds") return;
   const owned = Object.keys(player.ownedWeapons);
@@ -1560,6 +1584,24 @@ if (elTbtnRun) {
 if (elTbtnSlide) elTbtnSlide.addEventListener("click", () => { ensureAudio(); triggerSlide(); });
 if (elTbtnDoor) elTbtnDoor.addEventListener("click", () => { ensureAudio(); interactAction(); });
 if (elTbtnReload) elTbtnReload.addEventListener("click", () => { ensureAudio(); startReload(); });
+if (elTbtnFire) {
+  const stopFire = (e) => {
+    if (e && e.pointerId !== undefined && elTbtnFire.dataset.pid !== String(e.pointerId)) return;
+    touchFireHeld = false;
+    elTbtnFire.dataset.pid = "";
+    elTbtnFire.classList.remove("held");
+  };
+  elTbtnFire.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); e.stopPropagation(); ensureAudio();
+    elTbtnFire.setPointerCapture(e.pointerId);
+    elTbtnFire.dataset.pid = String(e.pointerId);
+    touchFireHeld = true;
+    elTbtnFire.classList.add("held");
+    shoot();
+  });
+  elTbtnFire.addEventListener("pointerup", stopFire);
+  elTbtnFire.addEventListener("pointercancel", stopFire);
+}
 if (elCtrlQuick) elCtrlQuick.addEventListener("click", () => applyControlMode(controlMode === "joystick" ? "keyboard" : "joystick"));
 document.querySelectorAll("[data-ctrl]").forEach((btn) => btn.addEventListener("click", () => applyControlMode(btn.dataset.ctrl)));
 
@@ -1950,7 +1992,7 @@ function update(dt) {
         particles.push({ x: player.x + Math.cos(player.aimAngle) * 14, y: player.y - 40, vx: 0, vy: -14, g: 0, life: 0.16, color: "#f0f9ff", size: 4 });
         syncHUD();
       }
-    } else if ((mouse.down || touchAim.shooting) && player.fireCd <= 0 && player.ammo > 0) shoot();
+    } else if ((mouse.down || touchFireHeld) && player.fireCd <= 0 && player.ammo > 0) shoot();
   }
 
   // IA zombies (con navegación suave por puertas anchas)

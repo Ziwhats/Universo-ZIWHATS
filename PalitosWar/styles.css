@@ -3560,18 +3560,6 @@ header {
   0% { opacity: 0; transform: translateY(22px) scale(0.86); }
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
-.welcome-close-btn {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 3;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
 .welcome-stage-wrap {
   width: 100%;
   border-radius: 12px;

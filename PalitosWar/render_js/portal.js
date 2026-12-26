@@ -76,7 +76,6 @@ const ui = {
   welcomeModal: $("welcome-back-modal"),
   welcomePlayerName: $("welcome-player-name"),
   welcomeCanvas: $("welcome-puppet-canvas"),
-  btnWelcomeClose: $("btn-welcome-close"),
   btnWelcomeEnter: $("btn-welcome-enter"),
   azAuthModal: $("az-auth-modal"),
   azAuthForm: $("az-auth-form"),
@@ -820,7 +819,6 @@ function closeWelcomeModal() {
   }
 }
 
-if (ui.btnWelcomeClose) ui.btnWelcomeClose.addEventListener("click", () => { sfxUiClick(); closeWelcomeModal(); });
 if (ui.btnWelcomeEnter) ui.btnWelcomeEnter.addEventListener("click", () => { sfxUiClick(); closeWelcomeModal(); });
 if (ui.welcomeModal) {
   ui.welcomeModal.addEventListener("click", (e) => {
