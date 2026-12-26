@@ -14,7 +14,6 @@ const STORAGE_GFX = "ziwhats_gfx_v1";
 const STORAGE_DIFF = "ziwhats_diff_v1";
 const STORAGE_COINS = "ziwhats_coins_v1";
 const STORAGE_EXP = "ziwhats_exp_v1";
-const STORAGE_AZ_SUB = "ziwhats_az_subscribed_v1";
 
 const $ = (id) => document.getElementById(id);
 
@@ -74,10 +73,11 @@ const ui = {
   crtOverlay: $("crt-overlay"),
   netToast: $("net-toast"),
   hubCanvas: $("hub-palitos-canvas"),
-  azNotifyModal: $("az-notify-modal"),
-  btnAzClose: $("btn-az-close"),
-  btnAzCancel: $("btn-az-cancel"),
-  btnAzConfirm: $("btn-az-confirm"),
+  welcomeModal: $("welcome-back-modal"),
+  welcomePlayerName: $("welcome-player-name"),
+  welcomeCanvas: $("welcome-puppet-canvas"),
+  btnWelcomeClose: $("btn-welcome-close"),
+  btnWelcomeEnter: $("btn-welcome-enter"),
   azAuthModal: $("az-auth-modal"),
   azAuthForm: $("az-auth-form"),
   azAuthInput: $("az-auth-input"),
@@ -288,10 +288,10 @@ function navigateToAZ() {
       ov.classList.add("phase-hold");
     }, 430);
     setTimeout(() => {
-      window.location.href = "az/az.html";
+      window.location.href = "AZ/az.html";
     }, 760);
   } else {
-    window.location.href = "az/az.html";
+    window.location.href = "AZ/az.html";
   }
 }
 
@@ -311,7 +311,9 @@ function handleIncomingCrtReturn() {
       ui.crtOverlay.classList.add("hidden");
       ui.crtOverlay.classList.remove("phase-on");
     }, 820);
+    return true;
   }
+  return false;
 }
 
 // ---- LIGHTWEIGHT MINIGAMES ----
@@ -418,9 +420,6 @@ const openAzAuthModal = () => {
 const closeAzAuthModal = () => {
   if (ui.azAuthModal) ui.azAuthModal.classList.add("hidden");
 };
-const closeAzModal = () => {
-  if (ui.azNotifyModal) ui.azNotifyModal.classList.add("hidden");
-};
 $("hub-launch-az").addEventListener("click", () => {
   sfxUiClick();
   openAzAuthModal();
@@ -447,21 +446,388 @@ if (ui.azAuthModal) {
     if (e.target === ui.azAuthModal) closeAzAuthModal();
   });
 }
-if (ui.btnAzConfirm) {
-  ui.btnAzConfirm.addEventListener("click", () => {
-    sfxUiClick();
-    writeStore(STORAGE_AZ_SUB, "1");
-    closeAzModal();
-    showToast("Te avisaremos cuando A-Z esté disponible");
+
+// ---- WELCOME BACK POPUP: TWO 31-MINUTOS-STYLE PIXEL-ART PUPPET CREATORS ----
+let welcomeRafId = null;
+let welcomeOpen = false;
+const welcomeSparkles = [
+  { x: 18, y: 20, ph: 0.2 }, { x: 78, y: 14, ph: 1.5 }, { x: 141, y: 22, ph: 2.7 },
+  { x: 24, y: 48, ph: 3.4 }, { x: 136, y: 46, ph: 4.1 }, { x: 80, y: 34, ph: 5.0 }
+];
+const px = (g, x, y, w, h, c) => {
+  g.fillStyle = c;
+  g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+};
+
+function drawBowlCutPuppet(g, cx, by, t) {
+  // Creator 1 (left): trigueño-claro, corte honguito, polo + buzo
+  const outline = "#1a1210";
+  const skin = "#ddba99";
+  const skinHi = "#eed3b9";
+  const skinSh = "#b98e6b";
+  const hairD = "#1a1310";
+  const hairM = "#33251f";
+  const hairH = "#533f34";
+  const polo = "#2c7482";
+  const poloHi = "#469aa8";
+  const poloD = "#1e4f59";
+  const buzo = "#1f2b3d";
+  const buzoHi = "#32455e";
+  const stripe = "#cbd5e1";
+
+  const talking = Math.sin(t * 9.5) > 0.25;
+  const blink = (t % 3.8) > 3.66;
+  const bob = Math.round(Math.sin(t * 3.1) * 1);
+
+  // Brazo izquierdo saludando (mano de felpa tipo títere)
+  const wave = Math.round(Math.sin(t * 6.4) * 3);
+  px(g, cx - 26, 44 + bob + wave * 0.4, 9, 20, outline);
+  px(g, cx - 25, 45 + bob + wave * 0.4, 7, 18, buzo);
+  px(g, cx - 24, 45 + bob + wave * 0.4, 2, 17, stripe);
+  // Mano saludando arriba
+  const hx = cx - 27 + wave;
+  const hy = 35 + bob;
+  px(g, hx, hy, 10, 11, outline);
+  px(g, hx + 1, hy + 1, 8, 9, skin);
+  px(g, hx + 1, hy + 1, 5, 4, skinHi);
+  px(g, hx + 1, hy - 3, 2, 4, skin);
+  px(g, hx + 4, hy - 4, 2, 5, skin);
+  px(g, hx + 7, hy - 3, 2, 4, skin);
+  px(g, hx + 9, hy + 3, 2, 4, skinSh);
+
+  // Hombros / torso: BUZO abierto encima + POLO con cuello
+  const ty = 50 + bob;
+  px(g, cx - 19, ty, 38, 28, outline);
+  // Buzo (mangas/laterales deportivos)
+  px(g, cx - 18, ty + 1, 36, 26, buzo);
+  px(g, cx - 18, ty + 2, 5, 24, buzoHi);
+  px(g, cx - 14, ty + 2, 2, 24, stripe);
+  px(g, cx + 12, ty + 2, 2, 24, stripe);
+  px(g, cx + 14, ty + 2, 4, 24, buzoHi);
+  // Polo interior
+  px(g, cx - 10, ty + 1, 20, 26, polo);
+  px(g, cx - 10, ty + 1, 7, 25, poloHi);
+  px(g, cx + 6, ty + 1, 4, 25, poloD);
+  // Cuello de polo + botones
+  px(g, cx - 8, ty, 16, 4, outline);
+  px(g, cx - 7, ty + 1, 6, 3, "#e2e8f0");
+  px(g, cx + 1, ty + 1, 6, 3, "#cbd5e1");
+  px(g, cx - 2, ty + 4, 4, 10, "#e2e8f0");
+  px(g, cx - 1, ty + 6, 2, 2, poloD);
+  px(g, cx - 1, ty + 10, 2, 2, poloD);
+  // Brazo derecho relajado
+  px(g, cx + 17, ty + 4, 8, 22, outline);
+  px(g, cx + 18, ty + 5, 6, 20, buzo);
+  px(g, cx + 21, ty + 5, 2, 19, stripe);
+
+  // Cuello de títere
+  px(g, cx - 6, 44 + bob, 12, 8, outline);
+  px(g, cx - 5, 45 + bob, 10, 6, skinSh);
+
+  // Cabeza de muñeco (estilo felpa ovalada vertical)
+  const hy0 = 12 + by + bob;
+  px(g, cx - 15, hy0 + 4, 30, 28, outline);
+  px(g, cx - 13, hy0 + 2, 26, 32, outline);
+  px(g, cx - 14, hy0 + 5, 28, 26, skin);
+  px(g, cx - 12, hy0 + 3, 24, 30, skin);
+  px(g, cx - 12, hy0 + 5, 16, 16, skinHi);
+  px(g, cx + 7, hy0 + 18, 6, 12, skinSh);
+  // Orejas redondas de felpa
+  px(g, cx - 17, hy0 + 17, 3, 7, outline);
+  px(g, cx - 16, hy0 + 18, 2, 5, skinSh);
+  px(g, cx + 14, hy0 + 17, 3, 7, outline);
+  px(g, cx + 14, hy0 + 18, 2, 5, skinSh);
+
+  // Mejillas cálidas
+  px(g, cx - 11, hy0 + 22, 4, 2, "#e09f90");
+  px(g, cx + 7, hy0 + 22, 4, 2, "#e09f90");
+
+  // Ojos saltones tipo pelota de ping-pong (marca clásica 31 Minutos!)
+  const ey = hy0 + 12;
+  px(g, cx - 9, ey - 1, 9, 10, outline);
+  px(g, cx, ey - 1, 9, 10, outline);
+  if (blink) {
+    px(g, cx - 8, ey + 3, 7, 2, skinSh);
+    px(g, cx + 1, ey + 3, 7, 2, skinSh);
+    px(g, cx - 8, ey + 4, 7, 1, outline);
+    px(g, cx + 1, ey + 4, 7, 1, outline);
+  } else {
+    px(g, cx - 8, ey, 7, 8, "#f8fafc");
+    px(g, cx + 1, ey, 7, 8, "#f8fafc");
+    // Pupilas simpáticas ligeramente juntas
+    px(g, cx - 5, ey + 3, 3, 4, "#0f172a");
+    px(g, cx + 2, ey + 3, 3, 4, "#0f172a");
+    px(g, cx - 4, ey + 3, 1, 1, "#ffffff");
+    px(g, cx + 3, ey + 3, 1, 1, "#ffffff");
+  }
+  // Nariz de botón
+  px(g, cx - 2, ey + 7, 4, 4, outline);
+  px(g, cx - 1, ey + 8, 2, 2, "#c99678");
+
+  // Boca articulada hablando
+  const my = hy0 + 24;
+  if (talking) {
+    px(g, cx - 7, my, 14, 7, outline);
+    px(g, cx - 6, my + 1, 12, 5, "#4c1420");
+    px(g, cx - 4, my + 4, 8, 2, "#e87990");
+    px(g, cx - 5, my + 1, 10, 1, "#f8fafc");
+  } else {
+    px(g, cx - 6, my + 2, 12, 3, outline);
+    px(g, cx - 5, my + 3, 10, 1, "#6b1f2c");
+  }
+
+  // CORTE HONGUITO (domo redondo ancho + flequillo recto parejo)
+  px(g, cx - 13, hy0 - 3, 26, 5, outline);
+  px(g, cx - 16, hy0 + 1, 32, 9, outline);
+  px(g, cx - 17, hy0 + 6, 34, 6, outline);
+  px(g, cx - 12, hy0 - 2, 24, 4, hairH);
+  px(g, cx - 15, hy0 + 2, 30, 8, hairM);
+  px(g, cx - 16, hy0 + 7, 32, 4, hairM);
+  // Flequillo recto
+  px(g, cx - 14, hy0 + 10, 28, 2, hairD);
+  px(g, cx - 16, hy0 + 10, 4, 5, hairD);
+  px(g, cx + 12, hy0 + 10, 4, 5, hairD);
+  // Brillo del domo
+  px(g, cx - 10, hy0 + 2, 18, 2, hairH);
+  px(g, cx - 13, hy0 + 5, 5, 2, hairH);
+}
+
+function drawOpenBookPuppet(g, cx, by, t) {
+  // Creator 2 (right): trigueño-claro, cabello libro abierto con buen volumen, lentes, bufanda y camisa
+  const outline = "#1a1210";
+  const skin = "#dab796";
+  const skinHi = "#ecd0b5";
+  const skinSh = "#b68c6a";
+  const hairD = "#1a120f";
+  const hairM = "#33241d";
+  const hairH = "#573f32";
+  const shirt = "#e2efff";
+  const shirtSh = "#b8d2ea";
+  const scarfA = "#881337";
+  const scarfB = "#be123c";
+  const scarfStripe = "#fde68a";
+
+  const talking = Math.sin(t * 8.2 + 2.1) > 0.35;
+  const blink = ((t + 1.9) % 4.1) > 3.96;
+  const bob = Math.round(Math.sin(t * 2.8 + 1.3) * 1);
+  const scarfSway = Math.round(Math.sin(t * 3.8) * 1);
+
+  // Hombros / torso: CAMISA clara con cuello + botones
+  const ty = 50 + bob;
+  px(g, cx - 19, ty, 38, 28, outline);
+  px(g, cx - 18, ty + 1, 36, 26, shirt);
+  px(g, cx + 8, ty + 2, 10, 25, shirtSh);
+  px(g, cx - 18, ty + 2, 4, 25, "#ffffff");
+  // Línea de botones
+  px(g, cx - 1, ty + 6, 2, 20, shirtSh);
+  px(g, cx, ty + 10, 1, 2, "#475569");
+  px(g, cx, ty + 16, 1, 2, "#475569");
+  px(g, cx, ty + 22, 1, 2, "#475569");
+
+  // Mano derecha saludando suave
+  const wave = Math.round(Math.cos(t * 5.2) * 2);
+  px(g, cx + 17, 45 + bob, 9, 20, outline);
+  px(g, cx + 18, 46 + bob, 7, 18, shirt);
+  const hx = cx + 18 + wave;
+  const hy = 37 + bob;
+  px(g, hx, hy, 10, 10, outline);
+  px(g, hx + 1, hy + 1, 8, 8, skin);
+  px(g, hx + 2, hy + 1, 5, 3, skinHi);
+  px(g, hx + 1, hy - 3, 2, 4, skin);
+  px(g, hx + 4, hy - 4, 2, 5, skin);
+  px(g, hx + 7, hy - 3, 2, 4, skin);
+
+  // BUFANDA enrollada con franjas doradas y colita colgando
+  px(g, cx - 13, 44 + bob, 26, 9, outline);
+  px(g, cx - 12, 45 + bob, 24, 7, scarfB);
+  px(g, cx - 12, 48 + bob, 24, 2, scarfStripe);
+  px(g, cx - 12, 50 + bob, 24, 2, scarfA);
+  // Cola de la bufanda que se mece
+  px(g, cx - 9 + scarfSway, 52 + bob, 8, 17, outline);
+  px(g, cx - 8 + scarfSway, 53 + bob, 6, 15, scarfB);
+  px(g, cx - 8 + scarfSway, 57 + bob, 6, 2, scarfStripe);
+  px(g, cx - 8 + scarfSway, 62 + bob, 6, 2, scarfStripe);
+  px(g, cx - 8 + scarfSway, 66 + bob, 6, 2, scarfA);
+  // Flequitos
+  px(g, cx - 8 + scarfSway, 69 + bob, 1, 2, scarfStripe);
+  px(g, cx - 5 + scarfSway, 69 + bob, 1, 2, scarfStripe);
+  px(g, cx - 3 + scarfSway, 69 + bob, 1, 2, scarfStripe);
+
+  // Cabeza de muñeco
+  const hy0 = 12 + by + bob;
+  px(g, cx - 15, hy0 + 4, 30, 28, outline);
+  px(g, cx - 13, hy0 + 2, 26, 32, outline);
+  px(g, cx - 14, hy0 + 5, 28, 26, skin);
+  px(g, cx - 12, hy0 + 3, 24, 30, skin);
+  px(g, cx - 12, hy0 + 5, 16, 16, skinHi);
+  px(g, cx + 7, hy0 + 18, 6, 12, skinSh);
+  // Orejas
+  px(g, cx - 17, hy0 + 17, 3, 7, outline);
+  px(g, cx - 16, hy0 + 18, 2, 5, skinSh);
+  px(g, cx + 14, hy0 + 17, 3, 7, outline);
+  px(g, cx + 14, hy0 + 18, 2, 5, skinSh);
+  // Mejillas
+  px(g, cx - 11, hy0 + 22, 4, 2, "#df9e8f");
+  px(g, cx + 7, hy0 + 22, 4, 2, "#df9e8f");
+
+  // Ojos saltones detrás de LENTES
+  const ey = hy0 + 12;
+  px(g, cx - 9, ey, 8, 8, "#f8fafc");
+  px(g, cx + 1, ey, 8, 8, "#f8fafc");
+  if (blink) {
+    px(g, cx - 9, ey + 3, 8, 2, skinSh);
+    px(g, cx + 1, ey + 3, 8, 2, skinSh);
+    px(g, cx - 9, ey + 4, 8, 1, outline);
+    px(g, cx + 1, ey + 4, 8, 1, outline);
+  } else {
+    px(g, cx - 6, ey + 3, 3, 4, "#0f172a");
+    px(g, cx + 3, ey + 3, 3, 4, "#0f172a");
+    px(g, cx - 5, ey + 3, 1, 1, "#ffffff");
+    px(g, cx + 4, ey + 3, 1, 1, "#ffffff");
+  }
+  // Marcos de LENTES (estilo elegante con reflejo)
+  px(g, cx - 11, ey - 2, 11, 2, "#0f172a");
+  px(g, cx + 1, ey - 2, 11, 2, "#0f172a");
+  px(g, cx - 11, ey + 8, 11, 2, "#0f172a");
+  px(g, cx + 1, ey + 8, 11, 2, "#0f172a");
+  px(g, cx - 11, ey, 2, 8, "#0f172a");
+  px(g, cx - 1, ey, 2, 8, "#0f172a");
+  px(g, cx + 1, ey, 2, 8, "#0f172a");
+  px(g, cx + 10, ey, 2, 8, "#0f172a");
+  // Puente y patillas
+  px(g, cx - 1, ey + 2, 3, 2, "#0f172a");
+  px(g, cx - 14, ey + 1, 3, 2, "#0f172a");
+  px(g, cx + 12, ey + 1, 3, 2, "#0f172a");
+  // Brillo sutil en cristales
+  px(g, cx - 8, ey + 1, 2, 1, "rgba(186,230,253,0.75)");
+  px(g, cx + 4, ey + 1, 2, 1, "rgba(186,230,253,0.75)");
+
+  // Nariz de botón
+  px(g, cx - 2, ey + 8, 4, 4, outline);
+  px(g, cx - 1, ey + 9, 2, 2, "#c89576");
+
+  // Boca articulada hablando
+  const my = hy0 + 25;
+  if (talking) {
+    px(g, cx - 7, my, 14, 6, outline);
+    px(g, cx - 6, my + 1, 12, 4, "#4c1420");
+    px(g, cx - 4, my + 3, 8, 2, "#e87990");
+    px(g, cx - 5, my + 1, 10, 1, "#f8fafc");
+  } else {
+    px(g, cx - 6, my + 2, 12, 3, outline);
+    px(g, cx - 5, my + 3, 10, 1, "#6b1f2c");
+  }
+
+  // CABELLO ESTILO "LIBRO ABIERTO" CON BUEN VOLUMEN (ondas altas partidas al medio!)
+  // Contorno superior voluminoso partido en el centro
+  px(g, cx - 16, hy0 - 5, 14, 6, outline);
+  px(g, cx + 2, hy0 - 5, 14, 6, outline);
+  px(g, cx - 19, hy0 - 1, 17, 11, outline);
+  px(g, cx + 2, hy0 - 1, 17, 11, outline);
+  px(g, cx - 20, hy0 + 5, 7, 11, outline);
+  px(g, cx + 13, hy0 + 5, 7, 11, outline);
+
+  // Masa de cabello izquierdo (onda hacia afuera)
+  px(g, cx - 15, hy0 - 4, 12, 5, hairH);
+  px(g, cx - 18, hy0, 16, 9, hairM);
+  px(g, cx - 19, hy0 + 6, 6, 9, hairM);
+  px(g, cx - 18, hy0 + 11, 5, 5, hairD);
+  px(g, cx - 13, hy0 + 1, 8, 2, hairH);
+  px(g, cx - 16, hy0 + 4, 5, 2, hairH);
+  px(g, cx - 6, hy0 + 4, 4, 5, hairD);
+
+  // Masa de cabello derecho (onda hacia afuera)
+  px(g, cx + 3, hy0 - 4, 12, 5, hairH);
+  px(g, cx + 2, hy0, 16, 9, hairM);
+  px(g, cx + 13, hy0 + 6, 6, 9, hairM);
+  px(g, cx + 13, hy0 + 11, 5, 5, hairD);
+  px(g, cx + 5, hy0 + 1, 8, 2, hairH);
+  px(g, cx + 11, hy0 + 4, 5, 2, hairH);
+  px(g, cx + 2, hy0 + 4, 4, 5, hairD);
+
+  // Raya / abertura central característica ("libro abierto")
+  px(g, cx - 2, hy0 - 3, 4, 6, outline);
+  px(g, cx - 1, hy0 + 3, 2, 7, skinHi);
+}
+
+function drawWelcomePuppets(nowMs) {
+  if (!welcomeOpen || !ui.welcomeCanvas) {
+    welcomeRafId = null;
+    return;
+  }
+  const g = ui.welcomeCanvas.getContext("2d");
+  g.imageSmoothingEnabled = false;
+  const w = ui.welcomeCanvas.width;
+  const h = ui.welcomeCanvas.height;
+  const t = nowMs * 0.001;
+
+  // Fondo estudio de TV retro (estilo noticiero de muñecos)
+  px(g, 0, 0, w, h, "#161229");
+  // Franjas de cortina cálida a los costados
+  for (let x = 0; x < 24; x += 6) {
+    px(g, x, 0, 4, h, x % 12 === 0 ? "#2e162e" : "#3f1c37");
+    px(g, w - x - 4, 0, 4, h, x % 12 === 0 ? "#2e162e" : "#3f1c37");
+  }
+  // Foco cálido central
+  const glow = g.createRadialGradient(w / 2, 34, 8, w / 2, 42, 72);
+  glow.addColorStop(0, "rgba(254, 240, 138, 0.28)");
+  glow.addColorStop(0.55, "rgba(245, 158, 11, 0.08)");
+  glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+  g.fillStyle = glow;
+  g.fillRect(0, 0, w, h);
+
+  // Destellos pixelados flotando
+  welcomeSparkles.forEach((sp) => {
+    const sy = sp.y + Math.sin(t * 2.2 + sp.ph) * 2;
+    const on = Math.sin(t * 4.2 + sp.ph) > 0;
+    px(g, sp.x, sy, 2, 2, on ? "#fef08a" : "#f59e0b");
+    if (on) {
+      px(g, sp.x - 1, sy, 1, 1, "#fffbeb");
+      px(g, sp.x + 2, sy + 1, 1, 1, "#fffbeb");
+    }
+  });
+
+  // Los dos creadores tipo muñecos 31 Minutos
+  drawBowlCutPuppet(g, 50, 0, t);
+  drawOpenBookPuppet(g, 110, 0, t);
+
+  // Mesa / mostrador de madera al frente
+  px(g, 0, 74, w, 3, "#f5c26b");
+  px(g, 0, 77, w, 2, "#b45309");
+  px(g, 0, 79, w, 9, "#4a2514");
+  for (let x = 8; x < w; x += 24) {
+    px(g, x, 81, 12, 2, "#6c361c");
+  }
+
+  welcomeRafId = requestAnimationFrame(drawWelcomePuppets);
+}
+
+function openWelcomeModal() {
+  if (!ui.welcomeModal || !playerName) return;
+  if (ui.welcomePlayerName) ui.welcomePlayerName.textContent = playerName;
+  ui.welcomeModal.classList.remove("hidden");
+  welcomeOpen = true;
+  if (!welcomeRafId) welcomeRafId = requestAnimationFrame(drawWelcomePuppets);
+}
+
+function closeWelcomeModal() {
+  if (!ui.welcomeModal || !welcomeOpen) return;
+  welcomeOpen = false;
+  ui.welcomeModal.classList.add("hidden");
+  if (welcomeRafId) {
+    cancelAnimationFrame(welcomeRafId);
+    welcomeRafId = null;
+  }
+}
+
+if (ui.btnWelcomeClose) ui.btnWelcomeClose.addEventListener("click", () => { sfxUiClick(); closeWelcomeModal(); });
+if (ui.btnWelcomeEnter) ui.btnWelcomeEnter.addEventListener("click", () => { sfxUiClick(); closeWelcomeModal(); });
+if (ui.welcomeModal) {
+  ui.welcomeModal.addEventListener("click", (e) => {
+    if (e.target === ui.welcomeModal) closeWelcomeModal();
   });
 }
-if (ui.btnAzClose) ui.btnAzClose.addEventListener("click", () => { sfxUiClick(); closeAzModal(); });
-if (ui.btnAzCancel) ui.btnAzCancel.addEventListener("click", () => { sfxUiClick(); closeAzModal(); });
-if (ui.azNotifyModal) {
-  ui.azNotifyModal.addEventListener("click", (e) => {
-    if (e.target === ui.azNotifyModal) closeAzModal();
-  });
-}
+
 $("hub-launch-srp").addEventListener("click", () => {
   sfxUiClick();
   showToast("🛠️ Señor P está en mantenimiento · Próximamente");
@@ -490,11 +856,13 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && ui.settingsDropdown && !ui.settingsDropdown.classList.contains("hidden")) {
     toggleSettings(false);
   }
-  if (e.key === "Escape" && ui.azNotifyModal && !ui.azNotifyModal.classList.contains("hidden")) {
-    closeAzModal();
-  }
   if (e.key === "Escape" && ui.azAuthModal && !ui.azAuthModal.classList.contains("hidden")) {
     closeAzAuthModal();
+  }
+  if (welcomeOpen && (e.key === "Escape" || e.key === "Enter" || e.key === " ")) {
+    e.preventDefault();
+    sfxUiClick();
+    closeWelcomeModal();
   }
 });
 
@@ -574,6 +942,7 @@ syncProfileUI();
 syncSettingsUI();
 showHubView("hub");
 if (musicOn) startPortalMusic();
-handleIncomingCrtReturn();
+const returnedFromGame = handleIncomingCrtReturn();
 if (!playerName) openNameModal(false);
+else if (!returnedFromGame) openWelcomeModal();
 requestAnimationFrame(drawHubPreview);

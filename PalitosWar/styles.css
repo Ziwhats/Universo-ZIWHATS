@@ -3522,20 +3522,7 @@ header {
   text-align: center;
 }
 
-/* ---- A-Z AVAILABILITY NOTIFICATION MODAL ---- */
-.az-modal-card {
-  max-width: 440px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.az-modal-desc {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 800;
-  color: #bef264;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
-}
+/* ---- A-Z AUTH MODAL ACTIONS ---- */
 .az-modal-actions {
   display: flex;
   flex-direction: column;
@@ -3546,6 +3533,97 @@ header {
   width: 100%;
   justify-content: center;
   padding: 12px 16px;
+}
+
+/* ---- WELCOME BACK POPUP (31-MINUTOS-STYLE PIXEL-ART PUPPETS) ---- */
+.welcome-back-card {
+  position: relative;
+  max-width: 500px;
+  width: min(94vw, 500px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 22px 22px;
+  text-align: center;
+  border: 2px solid rgba(250, 204, 21, 0.58);
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 50% 18%, rgba(250, 204, 21, 0.14), transparent 55%),
+    linear-gradient(180deg, rgba(24, 18, 38, 0.98), rgba(11, 12, 22, 0.99));
+  box-shadow:
+    0 26px 70px rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+  animation: welcomePopIn 0.48s cubic-bezier(0.2, 1.35, 0.35, 1) both;
+}
+@keyframes welcomePopIn {
+  0% { opacity: 0; transform: translateY(22px) scale(0.86); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.welcome-close-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.welcome-stage-wrap {
+  width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid rgba(250, 204, 21, 0.42);
+  background: #141024;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.55),
+    0 0 26px rgba(250, 204, 21, 0.12);
+}
+.welcome-puppet-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 160 / 88;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.welcome-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.welcome-heading {
+  font-size: clamp(1.35rem, 3.6vw, 1.85rem);
+  margin: 0;
+  color: #fff7d6;
+  text-shadow: 0 3px 16px rgba(250, 204, 21, 0.32);
+}
+.welcome-player-name {
+  font-size: clamp(1.2rem, 3.2vw, 1.6rem);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(245, 158, 11, 0.35));
+}
+.welcome-sub {
+  margin: 2px 0 0;
+  font-size: 0.86rem;
+  color: #cbd5e1;
+}
+.welcome-cta {
+  width: 100%;
+  max-width: 260px;
+  justify-content: center;
+  padding: 12px 18px;
 }
 
 /* ---- PRE-MATCH COSMIC REALM LOADING SCREEN ---- */
