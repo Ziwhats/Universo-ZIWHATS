@@ -256,10 +256,36 @@ function navigateToPalitosWar() {
       ov.classList.add("phase-hold");
     }, 430);
     setTimeout(() => {
-      window.location.href = "palitos-war.html";
+      window.location.href = "PalitosWar/palitos-war.html";
     }, 820);
   } else {
-    window.location.href = "palitos-war.html";
+    window.location.href = "PalitosWar/palitos-war.html";
+  }
+}
+
+function navigateToAZ() {
+  if (crtTransitioning) return;
+  crtTransitioning = true;
+  toggleSettings(false);
+  sfxCrtOff();
+  stopPortalMusic();
+  const ov = ui.crtOverlay;
+  if (ov) {
+    const titleEl = ov.querySelector(".crt-title");
+    if (titleEl) titleEl.textContent = "A-Z";
+    ov.classList.remove("hidden", "phase-off", "phase-hold", "phase-on");
+    void ov.offsetWidth;
+    ov.classList.add("phase-off");
+    setTimeout(() => {
+      ov.classList.remove("phase-off");
+      void ov.offsetWidth;
+      ov.classList.add("phase-hold");
+    }, 430);
+    setTimeout(() => {
+      window.location.href = "az/az.html";
+    }, 760);
+  } else {
+    window.location.href = "az/az.html";
   }
 }
 
@@ -380,11 +406,7 @@ const closeAzModal = () => {
 };
 $("hub-launch-az").addEventListener("click", () => {
   sfxUiClick();
-  if (readStore(STORAGE_AZ_SUB, "0") === "1") {
-    showToast("Ya estás suscrito");
-    return;
-  }
-  if (ui.azNotifyModal) ui.azNotifyModal.classList.remove("hidden");
+  navigateToAZ();
 });
 if (ui.btnAzConfirm) {
   ui.btnAzConfirm.addEventListener("click", () => {

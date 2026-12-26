@@ -892,9 +892,9 @@ function returnToPortalWithCrt() {
     ov.classList.remove("hidden", "phase-off", "phase-hold", "phase-on");
     void ov.offsetWidth;
     ov.classList.add("phase-off");
-    setTimeout(() => { window.location.href = "index.html"; }, 430);
+    setTimeout(() => { window.location.href = "../index.html"; }, 430);
   } else {
-    window.location.href = "index.html";
+    window.location.href = "../index.html";
   }
 }
 
