@@ -452,6 +452,66 @@ body {
 }
 
 .az-bag-card { width: min(92vw, 460px); }
+.az-shelf-card {
+  width: min(92vw, 390px);
+  border-color: rgba(251, 191, 36, 0.36);
+}
+.az-shelf-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+}
+.az-shelf-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(13, 21, 38, 0.88);
+}
+.az-shelf-row .az-item-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+.az-shelf-row .az-item-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.az-shelf-row .az-item-meta strong {
+  font-size: 13px;
+  color: #f8fafc;
+}
+.az-shelf-row .az-item-meta span {
+  font-size: 11px;
+  color: #94a3b8;
+}
+.az-shelf-take-btn {
+  padding: 6px 11px;
+  border-radius: 7px;
+  border: 1px solid rgba(74, 222, 128, 0.55);
+  background: rgba(20, 83, 45, 0.55);
+  color: #dcfce7;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 140ms ease, transform 120ms ease;
+}
+.az-shelf-take-btn:hover {
+  background: rgba(22, 101, 52, 0.85);
+}
+.az-shelf-empty {
+  text-align: center;
+  padding: 12px 8px;
+  margin: 8px 0 12px;
+  color: #94a3b8;
+}
 .az-pause-card { width: min(92vw, 370px); text-align: center; }
 
 .az-card-head {
@@ -720,6 +780,32 @@ body {
   background: rgba(161, 98, 7, 0.78);
   color: #fef9c3;
 }
+.az-tbtn.ads {
+  position: fixed;
+  right: 46px;
+  bottom: 244px;
+  width: 68px;
+  height: 36px;
+  border-radius: 999px;
+  border-color: rgba(248, 113, 113, 0.72);
+  background: rgba(24, 14, 24, 0.88);
+  color: #fecaca;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  pointer-events: auto;
+  touch-action: manipulation;
+  z-index: 25;
+}
+.az-tbtn.ads.active {
+  border-color: #ef4444;
+  background: rgba(185, 28, 28, 0.92);
+  color: #fff;
+  box-shadow: 0 0 18px rgba(239, 68, 68, 0.78);
+}
 body.mode-joystick .az-ammo {
   bottom: auto;
   top: 132px;
@@ -730,6 +816,7 @@ body.mode-joystick .az-ammo {
   .az-joy-knob { width: 40px; height: 40px; margin-left: -20px; margin-top: -20px; }
   .az-touch-actions { right: 128px; bottom: 20px; }
   .az-tbtn { width: 42px; height: 42px; font-size: 13px; }
+  .az-tbtn.ads { right: 31px; bottom: 206px; width: 64px; height: 32px; font-size: 9px; }
   .az-holo-panel { transform: scale(0.86); transform-origin: top left; }
 }
 

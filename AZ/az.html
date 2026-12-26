@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>A-Z · Miraflores · Universo Ziwhats</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23121427' stroke='%23438594' stroke-width='4'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='28' font-weight='700' text-anchor='middle' fill='%23bfe8eb'%3EAZ%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="az.css?v=20261226j" />
+  <link rel="stylesheet" href="az.css?v=20261226m" />
 </head>
 <body>
   <main class="az-stage" aria-label="A-Z">
@@ -83,7 +83,7 @@
       <div class="az-weapon-pill hidden" id="az-weapon-pill">Pistola 9mm</div>
       <div class="az-shells" id="az-shells"></div>
       <div class="az-ammo-txt">
-        <strong id="az-ammo-count">8</strong><span id="az-mags-count"> / ∞</span>
+        <strong id="az-ammo-count">4</strong><span id="az-mags-count"> / 4</span>
         <em class="az-reload-tag hidden" id="az-reload-tag">RECARGANDO...</em>
       </div>
       <div class="az-stam-wrap" title="Energía (Shift correr · Ctrl deslizar)">
@@ -95,9 +95,9 @@
     <!-- DESKTOP KEYBOARD HINT -->
     <div class="az-hud-hint hidden" id="az-hud-hint" aria-hidden="true">
       <span>WASD mover</span><span class="dot">·</span>
-      <span>SHIFT correr</span><span class="dot">·</span>
-      <span>CTRL deslizar</span><span class="dot">·</span>
-      <span>E interactuar / reanimar</span><span class="dot">·</span>
+      <span>CLIC DER mira</span><span class="dot">·</span>
+      <span>Q / 1-2 arma</span><span class="dot">·</span>
+      <span>E interactuar</span><span class="dot">·</span>
       <span>R recargar</span><span class="dot">·</span>
       <span>ESC pausa</span>
     </div>
@@ -112,13 +112,16 @@
       </div>
 
       <div class="az-touch-actions">
+        <button type="button" class="az-tbtn" id="tbtn-swap" title="Cambiar arma (Pistola / Cuchillo)">⚔</button>
         <button type="button" class="az-tbtn" id="tbtn-run" aria-pressed="false" title="Correr">⚡</button>
         <button type="button" class="az-tbtn slide" id="tbtn-slide" title="Deslizar">💨</button>
         <button type="button" class="az-tbtn" id="tbtn-door" title="Interactuar / Reanimar">E</button>
         <button type="button" class="az-tbtn" id="tbtn-reload" title="Recargar">R</button>
       </div>
 
-      <button type="button" class="az-tbtn fire" id="tbtn-fire" title="Disparar" aria-label="Disparar">●</button>
+      <button type="button" class="az-tbtn fire" id="tbtn-fire" title="Disparar / Golpear" aria-label="Disparar">●</button>
+
+      <button type="button" class="az-tbtn ads" id="tbtn-ads" aria-pressed="false" title="Modo mira (mayor alcance y precisión)">⊕ MIRA</button>
 
       <div class="az-joy-zone right" id="touch-aim-joy">
         <div class="az-joy-base aim">
@@ -271,6 +274,25 @@
       </div>
     </div>
 
+    <!-- SHELF LOOT MODAL (ESTANTE REVISADO) -->
+    <div class="az-overlay hidden" id="az-shelf-modal" role="dialog" aria-modal="true" aria-labelledby="az-shelf-title">
+      <div class="az-card az-shelf-card">
+        <div class="az-card-head">
+          <div>
+            <span class="az-kicker cyan" id="az-shelf-kicker">Estante revisado</span>
+            <h2 id="az-shelf-title">Estante</h2>
+          </div>
+          <button type="button" class="az-mini-close" id="az-shelf-close" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="az-shelf-list" id="az-shelf-list"></div>
+        <p class="az-card-desc az-shelf-empty hidden" id="az-shelf-empty">No quedaron objetos útiles en este estante.</p>
+        <div class="az-actions">
+          <button type="button" class="az-btn primary" id="az-shelf-take-all">Tomar todo</button>
+          <button type="button" class="az-btn" id="az-shelf-close-btn">Cerrar [E]</button>
+        </div>
+      </div>
+    </div>
+
     <!-- PAUSE MENU (ESC) WITH CONTROLS TOGGLE -->
     <div class="az-overlay hidden" id="az-pause-modal" role="dialog" aria-modal="true" aria-labelledby="az-pause-title">
       <div class="az-card az-pause-card">
@@ -348,6 +370,6 @@
     </div>
   </main>
 
-  <script type="module" src="az.js?v=20261226j"></script>
+  <script type="module" src="az.js?v=20261226l"></script>
 </body>
 </html>

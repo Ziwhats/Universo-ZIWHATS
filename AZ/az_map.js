@@ -7,8 +7,8 @@
 
 import { PAL } from "./az_sprites.js";
 
-export const WORLD_W = 5760;
-export const WORLD_H = 4080;
+export const WORLD_W = 8640;
+export const WORLD_H = 6120;
 export const CHUNK_W = 960;
 export const CHUNK_H = 680;
 
@@ -16,12 +16,16 @@ export const CHUNK_H = 680;
 export const AV_AREQUIPA = { x: 560, w: 380, medianX: 730, medianW: 40, name: "Av. Arequipa" };
 export const H_ROADS = [
   { y: 660, h: 190, name: "Av. Óscar R. Benavides" },
-  { y: 3180, h: 190, name: "Calle Shell" }
+  { y: 3180, h: 190, name: "Calle Shell" },
+  { y: 4460, h: 190, name: "Av. 28 de Julio" },
+  { y: 5380, h: 170, name: "Malecón Balta" }
 ];
 export const V_ROADS = [
   { x: 1180, w: 170, name: "Av. Diagonal" },
   { x: 4220, w: 190, name: "Av. José Larco" },
-  { x: 5000, w: 170, name: "Calle Tarata" }
+  { x: 5000, w: 170, name: "Calle Tarata" },
+  { x: 6260, w: 190, name: "Av. Paseo de la República" },
+  { x: 7340, w: 170, name: "Av. Reducto" }
 ];
 
 // ---- PARQUE KENNEDY (ENORME ZONA VERDE CENTRAL) ----
@@ -42,7 +46,7 @@ export const CALLE_PIZZAS = {
 };
 
 export function createMirafloresBuildings() {
-  const mkHouse = ({ id, name, x, y, w, h, floorStyle, style, doors, furniture = [], loot = [] }) => {
+  const mkHouse = ({ id, name, x, y, w, h, floorStyle, style, doors, furniture = [], shelves = [], loot = [] }) => {
     const wt = 18;
     const walls = [];
     const bySide = { north: [], south: [], west: [], east: [] };
@@ -82,14 +86,25 @@ export function createMirafloresBuildings() {
       };
     });
 
+    const shelfObjs = shelves.map((s, i) => ({
+      id: `${id}_s${i}`,
+      buildingId: id,
+      name: s.name || "Estante",
+      kind: s.kind || "wood",
+      x: s.x, y: s.y, w: s.w, h: s.h,
+      searched: false,
+      items: (s.items || []).map((it) => ({ item: it.item, qty: it.qty || 1 })),
+      foundAny: (s.items || []).length > 0
+    }));
+
     return {
       id, name, x, y, w, h, wt, floorStyle, style,
-      roofAlpha: 1, walls, doors: doorObjs, furniture,
+      roofAlpha: 1, walls, doors: doorObjs, furniture, shelves: shelfObjs,
       loot: loot.map((l, i) => ({ id: `${id}_l${i}`, taken: false, ...l }))
     };
   };
 
-  return [
+  const baseList = [
     // EXTREMO OESTE (Al otro lado de Av. Arequipa!)
     mkHouse({
       id: "bodega_aqp", name: "Bodega Arequipa",
@@ -98,6 +113,10 @@ export function createMirafloresBuildings() {
       furniture: [
         { x: 160, y: 1120, w: 120, h: 30, kind: "counter" },
         { x: 160, y: 1320, w: 110, h: 34, kind: "table" }
+      ],
+      shelves: [
+        { x: 120, y: 1042, w: 110, h: 26, name: "Estante de abarrotes", kind: "wood", items: [{ item: "energy", qty: 1 }, { item: "bandage", qty: 1 }] },
+        { x: 290, y: 1432, w: 130, h: 26, name: "Repisa del fondo", kind: "metal", items: [{ item: "bandage", qty: 2 }] }
       ],
       loot: [{ x: 220, y: 1190, item: "bandage" }, { x: 210, y: 1390, item: "energy" }]
     }),
@@ -109,6 +128,10 @@ export function createMirafloresBuildings() {
         { x: 150, y: 1860, w: 120, h: 32, kind: "table" },
         { x: 150, y: 2080, w: 140, h: 32, kind: "counter" }
       ],
+      shelves: [
+        { x: 130, y: 1762, w: 120, h: 26, name: "Librero de sala", kind: "wood", items: [{ item: "bandage", qty: 1 }] },
+        { x: 280, y: 2212, w: 120, h: 26, name: "Alacena familiar", kind: "wood", items: [{ item: "medkit", qty: 1 }, { item: "energy", qty: 1 }] }
+      ],
       loot: [{ x: 240, y: 1930, item: "medkit" }, { x: 210, y: 2150, item: "bandage" }]
     }),
     mkHouse({
@@ -116,6 +139,10 @@ export function createMirafloresBuildings() {
       x: 90, y: 2520, w: 400, h: 460, floorStyle: "tile", style: 1,
       doors: [{ side: "east", pos: 2710, len: 64, locked: false }],
       furniture: [{ x: 170, y: 2660, w: 140, h: 36, kind: "counter" }],
+      shelves: [
+        { x: 130, y: 2542, w: 130, h: 26, name: "Estante de herramientas", kind: "metal", items: [{ item: "energy", qty: 2 }] },
+        { x: 260, y: 2932, w: 130, h: 26, name: "Repisa de repuestos", kind: "metal", items: [{ item: "bandage", qty: 1 }] }
+      ],
       loot: [{ x: 250, y: 2740, item: "energy" }, { x: 210, y: 2860, item: "bandage" }]
     }),
 
@@ -134,6 +161,10 @@ export function createMirafloresBuildings() {
         { x: 1990, y: 420, w: 130, h: 24, kind: "bench" },
         { x: 1850, y: 210, w: 140, h: 36, kind: "counter" }
       ],
+      shelves: [
+        { x: 1666, y: 186, w: 110, h: 26, name: "Estante de sacristía", kind: "wood", items: [{ item: "medkit", qty: 1 }] },
+        { x: 2050, y: 186, w: 110, h: 26, name: "Armario de ofrendas", kind: "wood", items: [{ item: "bandage", qty: 2 }] }
+      ],
       loot: [{ x: 1920, y: 280, item: "medkit" }, { x: 1750, y: 240, item: "bandage" }]
     }),
     mkHouse({
@@ -148,6 +179,10 @@ export function createMirafloresBuildings() {
         { x: 2650, y: 370, w: 110, h: 34, kind: "table" },
         { x: 2980, y: 370, w: 110, h: 34, kind: "table" }
       ],
+      shelves: [
+        { x: 2590, y: 182, w: 120, h: 26, name: "Archivo municipal", kind: "metal", items: [{ item: "energy", qty: 1 }] },
+        { x: 3030, y: 182, w: 120, h: 26, name: "Estante de auxilio", kind: "med", items: [{ item: "medkit", qty: 1 }, { item: "bandage", qty: 1 }] }
+      ],
       loot: [{ x: 2870, y: 310, item: "energy" }, { x: 3040, y: 260, item: "bandage" }]
     }),
 
@@ -160,6 +195,10 @@ export function createMirafloresBuildings() {
         { x: 4560, y: 1360, w: 150, h: 30, kind: "counter" },
         { x: 4770, y: 1470, w: 96, h: 36, kind: "table" }
       ],
+      shelves: [
+        { x: 4510, y: 1302, w: 120, h: 26, name: "Despensa de cocina", kind: "wood", items: [{ item: "energy", qty: 2 }] },
+        { x: 4770, y: 1302, w: 120, h: 26, name: "Estante de bebidas", kind: "metal", items: [{ item: "energy", qty: 1 }, { item: "bandage", qty: 1 }] }
+      ],
       loot: [{ x: 4630, y: 1430, item: "energy" }, { x: 4820, y: 1545, item: "bandage" }]
     }),
     mkHouse({
@@ -169,6 +208,10 @@ export function createMirafloresBuildings() {
       furniture: [
         { x: 4560, y: 2560, w: 140, h: 32, kind: "counter" },
         { x: 4760, y: 2480, w: 100, h: 36, kind: "table" }
+      ],
+      shelves: [
+        { x: 4510, y: 2692, w: 130, h: 26, name: "Bodega trasera", kind: "wood", items: [{ item: "medkit", qty: 1 }] },
+        { x: 4750, y: 2692, w: 130, h: 26, name: "Estante de suministros", kind: "metal", items: [{ item: "bandage", qty: 1 }, { item: "energy", qty: 1 }] }
       ],
       loot: [{ x: 4640, y: 2640, item: "medkit" }, { x: 4810, y: 2560, item: "bandage" }]
     }),
@@ -181,6 +224,10 @@ export function createMirafloresBuildings() {
       furniture: [
         { x: 5470, y: 1620, w: 130, h: 34, kind: "counter" },
         { x: 5300, y: 1760, w: 84, h: 42, kind: "table" }
+      ],
+      shelves: [
+        { x: 5280, y: 1542, w: 130, h: 26, name: "Estante de café", kind: "wood", items: [{ item: "energy", qty: 2 }] },
+        { x: 5440, y: 1992, w: 140, h: 26, name: "Alacena dulce", kind: "wood", items: [{ item: "bandage", qty: 1 }] }
       ],
       loot: [{ x: 5520, y: 1700, item: "energy" }, { x: 5350, y: 1920, item: "bandage" }]
     }),
@@ -195,6 +242,11 @@ export function createMirafloresBuildings() {
         { x: 2020, y: 3620, w: 120, h: 28, kind: "counter" },
         { x: 1850, y: 3760, w: 170, h: 30, kind: "counter" }
       ],
+      shelves: [
+        { x: 1690, y: 3842, w: 130, h: 26, name: "Estante de medicinas", kind: "med", items: [{ item: "medkit", qty: 1 }, { item: "bandage", qty: 2 }] },
+        { x: 2050, y: 3842, w: 130, h: 26, name: "Vitrina de botiquines", kind: "med", items: [{ item: "medkit", qty: 2 }] },
+        { x: 1690, y: 3492, w: 130, h: 26, name: "Góndola de vendas", kind: "med", items: [{ item: "bandage", qty: 2 }, { item: "energy", qty: 1 }] }
+      ],
       loot: [{ x: 1940, y: 3700, item: "medkit" }, { x: 1800, y: 3720, item: "bandage" }]
     }),
     mkHouse({
@@ -206,9 +258,205 @@ export function createMirafloresBuildings() {
         { x: 3000, y: 3590, w: 120, h: 36, kind: "table" },
         { x: 2860, y: 3750, w: 140, h: 30, kind: "counter" }
       ],
+      shelves: [
+        { x: 2670, y: 3842, w: 130, h: 26, name: "Estante del vestíbulo", kind: "wood", items: [{ item: "energy", qty: 1 }, { item: "bandage", qty: 1 }] },
+        { x: 3030, y: 3842, w: 130, h: 26, name: "Repisa del conserje", kind: "metal", items: [{ item: "medkit", qty: 1 }] }
+      ],
       loot: [{ x: 2800, y: 3690, item: "energy" }, { x: 3060, y: 3700, item: "bandage" }]
     })
   ];
+
+  // COMISARÍAS GARANTIZADAS (con armeros de munición 9mm!)
+  baseList.push(mkHouse({
+    id: "comisaria_miraflores", name: "Comisaría Miraflores",
+    x: 3440, y: 160, w: 560, h: 420, floorStyle: "police", style: "police",
+    doors: [
+      { side: "south", pos: 3688, len: 68, locked: false },
+      { side: "west", pos: 336, len: 58, locked: false }
+    ],
+    furniture: [
+      { x: 3560, y: 270, w: 140, h: 30, kind: "counter" },
+      { x: 3780, y: 350, w: 120, h: 30, kind: "table" }
+    ],
+    shelves: [
+      { x: 3470, y: 184, w: 130, h: 26, name: "Armero policial", kind: "ammo", items: [{ item: "ammo", qty: 16 }, { item: "bandage", qty: 1 }] },
+      { x: 3830, y: 184, w: 130, h: 26, name: "Casillero de patrulla", kind: "ammo", items: [{ item: "ammo", qty: 12 }, { item: "energy", qty: 1 }] },
+      { x: 3830, y: 530, w: 130, h: 26, name: "Botiquín policial", kind: "med", items: [{ item: "medkit", qty: 1 }] }
+    ],
+    loot: []
+  }));
+  baseList.push(mkHouse({
+    id: "comisaria_shell", name: "Comisaría Shell",
+    x: 3440, y: 3470, w: 560, h: 420, floorStyle: "police", style: "police",
+    doors: [{ side: "north", pos: 3688, len: 68, locked: false }],
+    furniture: [
+      { x: 3560, y: 3610, w: 150, h: 30, kind: "counter" },
+      { x: 3790, y: 3660, w: 110, h: 32, kind: "table" }
+    ],
+    shelves: [
+      { x: 3470, y: 3842, w: 130, h: 26, name: "Armero principal", kind: "ammo", items: [{ item: "ammo", qty: 18 }] },
+      { x: 3830, y: 3842, w: 130, h: 26, name: "Depósito táctico", kind: "ammo", items: [{ item: "ammo", qty: 12 }, { item: "bandage", qty: 1 }] }
+    ],
+    loot: []
+  }));
+
+  // GENERADOR PROCEDURAL DE CASAS, TIENDAS Y COMISARÍAS EN EL MAPA AMPLIADO
+  const procNames = [
+    "Casa Angamos", "Bodega Pardo", "Panadería Tarata", "Hostal Balboa",
+    "Residencia Grau", "Librería Bolognesi", "Botica Larco", "Taller Reducto",
+    "Café Benavides", "Casa 28 de Julio", "Minimarket Shell", "Galería Óvalo",
+    "Ferretería Sur", "Residencia Alcanfores", "Bodega La Paz", "Casa Malecón",
+    "Estudio Esperanza", "Pensión Dos de Mayo", "Bazar Mendiburu", "Casa Colón"
+  ];
+  const rectOverlap = (a, b, pad = 0) =>
+    a.x - pad < b.x + b.w && a.x + a.w + pad > b.x && a.y - pad < b.y + b.h && a.y + a.h + pad > b.y;
+  const isBlockedForBuilding = (cand) => {
+    if (cand.x < 100 || cand.y < 100 || cand.x + cand.w > WORLD_W - 100 || cand.y + cand.h > WORLD_H - 100) return true;
+    if (rectOverlap(cand, AV_AREQUIPA, 40)) return true;
+    if (rectOverlap(cand, PARQUE_KENNEDY, 56)) return true;
+    if (rectOverlap(cand, CALLE_PIZZAS, 42)) return true;
+    for (let i = 0; i < H_ROADS.length; i++) {
+      const hr = H_ROADS[i];
+      if (rectOverlap(cand, { x: 0, y: hr.y, w: WORLD_W, h: hr.h }, 36)) return true;
+    }
+    for (let i = 0; i < V_ROADS.length; i++) {
+      const vr = V_ROADS[i];
+      if (rectOverlap(cand, { x: vr.x, y: 0, w: vr.w, h: WORLD_H }, 36)) return true;
+    }
+    for (let i = 0; i < baseList.length; i++) {
+      if (rectOverlap(cand, baseList[i], 68)) return true;
+    }
+    return false;
+  };
+  const randInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const rollShelfItems = (isPolice) => {
+    if (isPolice) {
+      return Math.random() < 0.72
+        ? [{ item: "ammo", qty: randInt(10, 18) }, ...(Math.random() < 0.4 ? [{ item: "bandage", qty: 1 }] : [])]
+        : [{ item: "medkit", qty: 1 }, { item: "ammo", qty: randInt(6, 10) }];
+    }
+    const pool = [];
+    const r = Math.random();
+    if (r < 0.45) pool.push({ item: "bandage", qty: randInt(1, 2) });
+    else if (r < 0.76) pool.push({ item: "energy", qty: 1 });
+    else pool.push({ item: "medkit", qty: 1 });
+    if (Math.random() < 0.45) {
+      const second = Math.random() < 0.55 ? "bandage" : "energy";
+      if (!pool.some((it) => it.item === second)) pool.push({ item: second, qty: 1 });
+    }
+    return pool;
+  };
+
+  let procPoliceCount = 0;
+  let procCount = 0;
+  for (let tries = 0; tries < 900 && procCount < 28; tries++) {
+    const wantPolice = procPoliceCount < 2 && procCount >= 5 && (tries % 17 === 0);
+    const w = wantPolice ? randInt(480, 560) : randInt(340, 460);
+    const h = wantPolice ? randInt(360, 420) : randInt(300, 390);
+    const x = randInt(110, WORLD_W - w - 110);
+    const y = randInt(110, WORLD_H - h - 110);
+    const cand = { x, y, w, h };
+    if (isBlockedForBuilding(cand)) continue;
+
+    const sides = ["north", "south", "west", "east"];
+    const dSide = sides[randInt(0, 3)];
+    const dLen = 64;
+    const dPos = (dSide === "north" || dSide === "south")
+      ? Math.round(x + w / 2 - dLen / 2)
+      : Math.round(y + h / 2 - dLen / 2);
+    const locked = wantPolice ? false : Math.random() < 0.32;
+
+    const furn = [
+      { x: x + Math.round(w * 0.34), y: y + Math.round(h * 0.46), w: Math.round(w * 0.32), h: 30, kind: Math.random() < 0.5 ? "counter" : "table" }
+    ];
+    const shelves = [];
+    // Estante 1 (pared norte si no tiene puerta norte; si no, pared sur)
+    if (dSide !== "north") {
+      shelves.push({
+        x: x + 28, y: y + 24, w: Math.min(130, Math.round(w * 0.34)), h: 26,
+        name: wantPolice ? "Armero policial" : "Estante principal",
+        kind: wantPolice ? "ammo" : (Math.random() < 0.5 ? "wood" : "metal"),
+        items: rollShelfItems(wantPolice)
+      });
+    }
+    if (dSide !== "south") {
+      shelves.push({
+        x: x + w - Math.min(130, Math.round(w * 0.34)) - 28, y: y + h - 48, w: Math.min(130, Math.round(w * 0.34)), h: 26,
+        name: wantPolice ? "Casillero táctico" : "Repisa trasera",
+        kind: wantPolice ? "ammo" : (Math.random() < 0.25 ? "med" : "wood"),
+        items: rollShelfItems(wantPolice)
+      });
+    }
+    if (shelves.length === 0) {
+      shelves.push({
+        x: x + 28, y: y + h - 48, w: 120, h: 26,
+        name: wantPolice ? "Armero policial" : "Estante interior",
+        kind: wantPolice ? "ammo" : "wood",
+        items: rollShelfItems(wantPolice)
+      });
+    }
+
+    const name = wantPolice
+      ? `Comisaría Sector ${procPoliceCount + 3}`
+      : `${procNames[procCount % procNames.length]}${procCount >= procNames.length ? " II" : ""}`;
+    baseList.push(mkHouse({
+      id: wantPolice ? `proc_pol_${procPoliceCount}` : `proc_b_${procCount}`,
+      name,
+      x, y, w, h,
+      floorStyle: wantPolice ? "police" : ["wood", "tile", "pizza"][randInt(0, 2)],
+      style: wantPolice ? "police" : randInt(0, 2),
+      doors: [{ side: dSide, pos: dPos, len: dLen, locked }],
+      furniture: furn,
+      shelves,
+      loot: []
+    }));
+    if (wantPolice) procPoliceCount++;
+    procCount++;
+  }
+
+  return baseList;
+}
+
+// ---- CADÁVERES DE POLICÍAS CON MUNICIÓN 9mm ----
+export function createPoliceBodies(buildings = []) {
+  const bodies = [];
+  const hitRect = (r, x, y, pad = 22) =>
+    x + pad > r.x && x - pad < r.x + r.w && y + pad > r.y && y - pad < r.y + r.h;
+  const dirs = ["left", "right"];
+
+  // Policías garantizados en zonas clave (Av. Arequipa, cerca de Parque Kennedy y frente a Comisarías!)
+  const fixedSpots = [
+    { x: 2890, y: 2110, ammo: 8 },  // Cerca del spawn en Parque Kennedy para que sea fácil de descubrir
+    { x: 2680, y: 1580, ammo: 10 },
+    { x: 3720, y: 635, ammo: 12 },  // Frente a Comisaría Miraflores
+    { x: 3720, y: 3425, ammo: 12 }, // Frente a Comisaría Shell
+    { x: 760, y: 1800, ammo: 9 },   // Av. Arequipa
+    { x: 760, y: 2850, ammo: 10 },
+    { x: 4700, y: 1960, ammo: 8 },  // Calle de las Pizzas
+    { x: 2150, y: 3260, ammo: 10 }  // Calle Shell
+  ];
+  fixedSpots.forEach((sp, idx) => {
+    bodies.push({ id: `pol_fix_${idx}`, x: sp.x, y: sp.y, ammo: sp.ammo, dir: dirs[idx % 2], looted: false });
+  });
+
+  // Policías adicionales desperdigados por el mapa ampliado
+  let tries = 0;
+  while (bodies.length < 24 && tries < 600) {
+    tries++;
+    const x = 160 + Math.random() * (WORLD_W - 320);
+    const y = 160 + Math.random() * (WORLD_H - 320);
+    if (Math.hypot(x - 2780, y - 2220) < 160) continue;
+    if (buildings.some((b) => hitRect(b, x, y, 28))) continue;
+    if (bodies.some((p) => Math.hypot(p.x - x, p.y - y) < 320)) continue;
+    bodies.push({
+      id: `pol_rand_${bodies.length}`,
+      x: Math.round(x), y: Math.round(y),
+      ammo: 6 + Math.floor(Math.random() * 7),
+      dir: dirs[Math.floor(Math.random() * 2)],
+      looted: false
+    });
+  }
+  return bodies;
 }
 
 // ---- ÁRBOLES DEL PARQUE KENNEDY + BERMA CENTRAL DE AV. AREQUIPA ----
@@ -447,6 +695,7 @@ export class MirafloresChunkRenderer {
           if (b.floorStyle === "wood") col = odd ? PAL.floorWoodA : PAL.floorWoodB;
           if (b.floorStyle === "church") col = odd ? PAL.floorChurch : "#292536";
           if (b.floorStyle === "pizza") col = odd ? PAL.floorPizzaA : PAL.floorPizzaB;
+          if (b.floorStyle === "police") col = odd ? "#25344b" : "#1d293b";
           R(g, x, y, 28, 28, col);
         }
       }
@@ -462,8 +711,8 @@ export class MirafloresChunkRenderer {
       });
       b.walls.forEach((w) => {
         R(g, w.x, w.y, w.w, w.h, PAL.wallDeep);
-        R(g, w.x + 2, w.y + 2, w.w - 4, w.h - 4, b.style === "church" ? PAL.churchStone : (b.style === "pizza" ? PAL.pizzaBrickHi : PAL.wallMid));
-        R(g, w.x + 2, w.y + 2, w.w - 4, 3, PAL.wallHi);
+        R(g, w.x + 2, w.y + 2, w.w - 4, w.h - 4, b.style === "police" ? "#2e4a73" : (b.style === "church" ? PAL.churchStone : (b.style === "pizza" ? PAL.pizzaBrickHi : PAL.wallMid)));
+        R(g, w.x + 2, w.y + 2, w.w - 4, 3, b.style === "police" ? "#60a5fa" : PAL.wallHi);
       });
     });
 
@@ -495,28 +744,34 @@ export function drawBuildingRoof(g, b, cx, cy, alpha) {
   g.save();
   g.globalAlpha = alpha;
   R(g, rx, ry, b.w, b.h - 46, PAL.roofDeep);
-  R(g, rx + 8, ry + 8, b.w - 16, b.h - 62, b.style === "church" ? "#262838" : (b.style === "pizza" ? "#3b232e" : PAL.roofMid));
-  R(g, rx, ry, b.w, 5, b.style === "church" ? PAL.churchHi : (b.style === "pizza" ? PAL.wallCoral : PAL.roofEdge));
-  R(g, rx, ry + b.h - 51, b.w, 5, b.style === "church" ? PAL.churchHi : PAL.roofEdge);
-  R(g, rx, ry, 5, b.h - 46, PAL.roofEdge);
-  R(g, rx + b.w - 5, ry, 5, b.h - 46, PAL.roofEdge);
+  R(g, rx + 8, ry + 8, b.w - 16, b.h - 62, b.style === "police" ? "#1e2e4a" : (b.style === "church" ? "#262838" : (b.style === "pizza" ? "#3b232e" : PAL.roofMid)));
+  R(g, rx, ry, b.w, 5, b.style === "police" ? "#3b82f6" : (b.style === "church" ? PAL.churchHi : (b.style === "pizza" ? PAL.wallCoral : PAL.roofEdge)));
+  R(g, rx, ry + b.h - 51, b.w, 5, b.style === "police" ? "#3b82f6" : (b.style === "church" ? PAL.churchHi : PAL.roofEdge));
+  R(g, rx, ry, 5, b.h - 46, b.style === "police" ? "#3b82f6" : PAL.roofEdge);
+  R(g, rx + b.w - 5, ry, 5, b.h - 46, b.style === "police" ? "#3b82f6" : PAL.roofEdge);
   if (b.style === "church") {
     R(g, rx + b.w / 2 - 5, ry + 70, 10, 110, PAL.churchGold);
     R(g, rx + b.w / 2 - 34, ry + 100, 68, 10, PAL.churchGold);
+  } else if (b.style === "police") {
+    const midX = rx + Math.round(b.w / 2);
+    R(g, midX - 36, ry + 68, 34, 14, "#2563eb");
+    R(g, midX + 2, ry + 68, 34, 14, "#dc2626");
+    R(g, midX - 28, ry + 72, 18, 6, "#93c5fd");
+    R(g, midX + 10, ry + 72, 18, 6, "#fca5a5");
   }
-  g.fillStyle = "rgba(220, 240, 244, 0.78)";
+  g.fillStyle = b.style === "police" ? "rgba(191, 219, 254, 0.92)" : "rgba(220, 240, 244, 0.78)";
   g.font = "bold 12px monospace";
   g.textAlign = "center";
   g.fillText(b.name.toUpperCase(), rx + b.w / 2, ry + b.h - 68);
   g.textAlign = "left";
 
   const fy = ry + b.h - 46;
-  R(g, rx, fy, b.w, 28, b.style === "church" ? PAL.churchStone : (b.style === "pizza" ? PAL.pizzaBrickA : PAL.wallMid));
-  R(g, rx, fy, b.w, 3, PAL.wallHi);
+  R(g, rx, fy, b.w, 28, b.style === "police" ? "#263f66" : (b.style === "church" ? PAL.churchStone : (b.style === "pizza" ? PAL.pizzaBrickA : PAL.wallMid)));
+  R(g, rx, fy, b.w, 3, b.style === "police" ? "#60a5fa" : PAL.wallHi);
   for (let wx = rx + 26; wx + 32 < rx + b.w - 22; wx += 74) {
     if (b.doors.some((d) => d.side === "south" && wx + 30 > d.x - cx - 10 && wx < d.x - cx + d.w + 10)) continue;
     R(g, wx, fy + 6, 28, 16, PAL.winFrame);
-    R(g, wx + 2, fy + 8, 24, 12, b.style === "pizza" || b.style === "church" ? PAL.winWarm : PAL.winGlass);
+    R(g, wx + 2, fy + 8, 24, 12, b.style === "police" ? "#60a5fa" : (b.style === "pizza" || b.style === "church" ? PAL.winWarm : PAL.winGlass));
   }
   g.restore();
 }
