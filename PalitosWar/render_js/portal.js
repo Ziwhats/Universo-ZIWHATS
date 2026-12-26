@@ -77,7 +77,13 @@ const ui = {
   azNotifyModal: $("az-notify-modal"),
   btnAzClose: $("btn-az-close"),
   btnAzCancel: $("btn-az-cancel"),
-  btnAzConfirm: $("btn-az-confirm")
+  btnAzConfirm: $("btn-az-confirm"),
+  azAuthModal: $("az-auth-modal"),
+  azAuthForm: $("az-auth-form"),
+  azAuthInput: $("az-auth-input"),
+  azAuthErr: $("az-auth-err"),
+  btnAzAuthClose: $("btn-az-auth-close"),
+  btnAzAuthCancel: $("btn-az-auth-cancel")
 };
 
 function showToast(text, duration = 2600) {
@@ -401,13 +407,46 @@ $("hub-launch-forge").addEventListener("click", () => {
   $("forge-bar").style.width = "0%";
   showHubView("forge");
 });
+const AZ_ACCESS_KEY = "AZ LIMA";
+const openAzAuthModal = () => {
+  if (!ui.azAuthModal) return;
+  if (ui.azAuthErr) ui.azAuthErr.textContent = "";
+  if (ui.azAuthInput) ui.azAuthInput.value = "";
+  ui.azAuthModal.classList.remove("hidden");
+  setTimeout(() => ui.azAuthInput && ui.azAuthInput.focus(), 50);
+};
+const closeAzAuthModal = () => {
+  if (ui.azAuthModal) ui.azAuthModal.classList.add("hidden");
+};
 const closeAzModal = () => {
   if (ui.azNotifyModal) ui.azNotifyModal.classList.add("hidden");
 };
 $("hub-launch-az").addEventListener("click", () => {
   sfxUiClick();
-  navigateToAZ();
+  openAzAuthModal();
 });
+if (ui.azAuthForm) {
+  ui.azAuthForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const entered = ui.azAuthInput ? ui.azAuthInput.value : "";
+    if (entered !== AZ_ACCESS_KEY) {
+      if (ui.azAuthErr) ui.azAuthErr.textContent = "Clave incorrecta. Respeta mayúsculas y el espacio.";
+      sfxBlocked();
+      return;
+    }
+    sfxUiClick();
+    try { sessionStorage.setItem("ziwhats_az_auth", "1"); } catch {}
+    closeAzAuthModal();
+    navigateToAZ();
+  });
+}
+if (ui.btnAzAuthClose) ui.btnAzAuthClose.addEventListener("click", () => { sfxUiClick(); closeAzAuthModal(); });
+if (ui.btnAzAuthCancel) ui.btnAzAuthCancel.addEventListener("click", () => { sfxUiClick(); closeAzAuthModal(); });
+if (ui.azAuthModal) {
+  ui.azAuthModal.addEventListener("click", (e) => {
+    if (e.target === ui.azAuthModal) closeAzAuthModal();
+  });
+}
 if (ui.btnAzConfirm) {
   ui.btnAzConfirm.addEventListener("click", () => {
     sfxUiClick();
@@ -453,6 +492,9 @@ document.addEventListener("keydown", (e) => {
   }
   if (e.key === "Escape" && ui.azNotifyModal && !ui.azNotifyModal.classList.contains("hidden")) {
     closeAzModal();
+  }
+  if (e.key === "Escape" && ui.azAuthModal && !ui.azAuthModal.classList.contains("hidden")) {
+    closeAzAuthModal();
   }
 });
 

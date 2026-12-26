@@ -720,9 +720,13 @@ export const STORY_MAP_NODES = [
   }
 ];
 
-export function createInitialStorySave() {
+const VALID_STORY_DIFFS = ["easy", "normal", "god"];
+
+export function createInitialStorySave(initialDifficulty = "normal") {
+  const safeDiff = VALID_STORY_DIFFS.includes(initialDifficulty) ? initialDifficulty : "normal";
   return {
     version: 2,
+    difficulty: safeDiff,
     introSeen: false,
     completedNodes: [],
     unlockedNodes: ["n0_aldea"],
@@ -745,9 +749,11 @@ export function loadStorySave() {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.unlockedNodes)) return null;
+    const safeDiff = VALID_STORY_DIFFS.includes(parsed.difficulty) ? parsed.difficulty : "normal";
     return {
-      ...createInitialStorySave(),
+      ...createInitialStorySave(safeDiff),
       ...parsed,
+      difficulty: safeDiff,
       paidNodes: Array.isArray(parsed.paidNodes) ? parsed.paidNodes : [],
       nodeClears: parsed.nodeClears && typeof parsed.nodeClears === "object" ? parsed.nodeClears : {}
     };

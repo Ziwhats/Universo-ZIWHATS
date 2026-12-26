@@ -6,7 +6,7 @@
   <title>Universo Ziwhats · Sala de Juegos</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%239a3412' stroke='%23f6c445' stroke-width='4'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fff0a8'%3E%E2%9A%94%3C/text%3E%3C/svg%3E" />
   <meta name="description" content="Portal web de juegos y minijuegos de Universo Ziwhats. Elige un juego para entrar con carga independiente." />
-  <link rel="stylesheet" href="PalitosWar/styles.css?v=20261225d" />
+  <link rel="stylesheet" href="PalitosWar/styles.css?v=20261225e" />
 </head>
 <body>
   <header>
@@ -124,6 +124,10 @@
       </button>
 
       <button type="button" class="hub-tile mini-tile az-tile" id="hub-launch-az">
+        <div class="auth-sign" aria-hidden="true">
+          <span>🔒</span>
+          <span>Solo personal autorizado</span>
+        </div>
         <div class="zombie-hand-art" aria-hidden="true">
           <svg viewBox="0 0 120 120" width="96" height="96">
             <ellipse cx="60" cy="108" rx="36" ry="8" fill="#1a120c" opacity="0.85"/>
@@ -139,10 +143,10 @@
           </svg>
         </div>
         <div class="hub-tile-body">
-          <span class="tag">Prototipo · RPG</span>
+          <span class="tag">Acceso Restringido</span>
           <h2>A-Z</h2>
           <p>Infección zombie en ... LIMA!!???</p>
-          <span class="tile-cta">Entrar →</span>
+          <span class="tile-cta">Ingresar clave →</span>
         </div>
       </button>
 
@@ -242,6 +246,29 @@
     </div>
   </div>
 
+  <!-- A-Z ACCESS KEY MODAL -->
+  <div class="name-modal-overlay hidden" id="az-auth-modal" role="dialog" aria-modal="true" aria-labelledby="az-auth-title">
+    <form class="name-modal-card az-auth-card" id="az-auth-form" autocomplete="off">
+      <div class="profile-modal-head">
+        <div>
+          <span class="hub-kicker">Solo personal autorizado</span>
+          <h2 class="arena-heading" id="az-auth-title">Acceso a A-Z</h2>
+        </div>
+        <button type="button" class="pill-btn" id="btn-az-auth-close" aria-label="Cerrar">✕</button>
+      </div>
+      <p class="arena-note">Ingresa la clave de pruebas para acceder a A-Z.</p>
+      <div class="profile-name-field">
+        <label class="cosmetic-label" for="az-auth-input">Clave de acceso</label>
+        <input type="password" class="arena-input name-modal-input" id="az-auth-input" maxlength="24" placeholder="Escribe la clave..." required />
+      </div>
+      <p class="name-modal-err" id="az-auth-err"></p>
+      <div class="az-modal-actions">
+        <button type="submit" class="start-fight-btn" id="btn-az-auth-submit">Ingresar</button>
+        <button type="button" class="pill-btn" id="btn-az-auth-cancel">Cancelar</button>
+      </div>
+    </form>
+  </div>
+
   <!-- CRT TRANSITION OVERLAY -->
   <div class="crt-overlay hidden" id="crt-overlay" aria-hidden="true">
     <div class="crt-screen-flash"></div>
@@ -256,6 +283,6 @@
 
   <div class="net-toast hidden" id="net-toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="PalitosWar/render_js/portal.js?v=20261225d"></script>
+  <script type="module" src="PalitosWar/render_js/portal.js?v=20261225e"></script>
 </body>
 </html>

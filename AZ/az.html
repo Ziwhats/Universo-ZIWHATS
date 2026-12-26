@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>A-Z · Universo Ziwhats</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230d1520' stroke='%235d8aa8' stroke-width='4'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='28' font-weight='700' text-anchor='middle' fill='%23b9d8ea'%3EAZ%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="az.css?v=20261225b" />
+  <link rel="stylesheet" href="az.css?v=20261225c" />
 </head>
 <body>
   <main class="az-stage" aria-label="A-Z">
@@ -13,13 +13,63 @@
 
     <a href="../index.html" class="az-back" id="az-back-btn">← Portal</a>
 
-    <div class="az-hud-hint" aria-hidden="true">
-      <span>WASD / Flechas</span>
+    <!-- Minimal top-right status -->
+    <div class="az-status hidden" id="az-status" aria-live="polite">
+      <div class="az-hp-wrap" title="Salud">
+        <span class="az-hp-label">HP</span>
+        <div class="az-hp-track"><div class="az-hp-fill" id="az-hp-fill"></div></div>
+      </div>
+      <div class="az-kills" id="az-kills" title="Eliminados">☠ 0</div>
+    </div>
+
+    <!-- Minimal bottom-left ammo -->
+    <div class="az-ammo hidden" id="az-ammo" aria-live="polite">
+      <div class="az-shells" id="az-shells"></div>
+      <div class="az-ammo-txt">
+        <strong id="az-ammo-count">8</strong><span> / ∞</span>
+        <em class="az-reload-tag hidden" id="az-reload-tag">RECARGANDO...</em>
+      </div>
+    </div>
+
+    <div class="az-hud-hint hidden" id="az-hud-hint" aria-hidden="true">
+      <span>WASD mover</span>
       <span class="dot">·</span>
-      <span>Shift correr</span>
+      <span>Mouse apuntar</span>
+      <span class="dot">·</span>
+      <span>Click disparar</span>
+      <span class="dot">·</span>
+      <span>R recargar</span>
+    </div>
+
+    <!-- Direct-access password gate (protects opening az.html directly) -->
+    <div class="az-overlay hidden" id="az-gate" role="dialog" aria-modal="true" aria-labelledby="az-gate-title">
+      <form class="az-card" id="az-gate-form" autocomplete="off">
+        <span class="az-kicker">Solo personal autorizado</span>
+        <h1 id="az-gate-title">A-Z · Acceso</h1>
+        <p class="az-card-desc">Ingresa la clave para iniciar la prueba.</p>
+        <input type="password" class="az-input" id="az-gate-input" maxlength="24" placeholder="Clave de acceso..." required />
+        <p class="az-err" id="az-gate-err"></p>
+        <div class="az-actions">
+          <button type="submit" class="az-btn primary">Ingresar</button>
+          <a href="../index.html" class="az-btn">← Portal</a>
+        </div>
+      </form>
+    </div>
+
+    <!-- Death overlay -->
+    <div class="az-overlay hidden" id="az-gameover" role="dialog" aria-modal="true" aria-labelledby="az-go-title">
+      <div class="az-card">
+        <span class="az-kicker">Infección en Lima</span>
+        <h2 id="az-go-title">Has caído</h2>
+        <p class="az-card-desc" id="az-go-stats">Zombies eliminados: 0</p>
+        <div class="az-actions">
+          <button type="button" class="az-btn primary" id="az-retry-btn">Reintentar</button>
+          <a href="../index.html" class="az-btn">← Portal</a>
+        </div>
+      </div>
     </div>
   </main>
 
-  <script type="module" src="az.js?v=20261225b"></script>
+  <script type="module" src="az.js?v=20261225c"></script>
 </body>
 </html>

@@ -68,6 +68,8 @@ const ui = {
   storySaveSummary: $("story-save-summary"),
   storySaveProgressTxt: $("story-save-progress-txt"),
   storySaveGearTxt: $("story-save-gear-txt"),
+  storySaveDiffTxt: $("story-save-diff-txt"),
+  storyDiffPickerLabel: $("story-diff-picker-label"),
   storySaveDesc: $("story-save-desc"),
   btnStoryContinue: $("btn-story-continue"),
   btnStoryNew: $("btn-story-new"),
@@ -86,7 +88,9 @@ const ui = {
   storyMapScreen: $("story-map-screen"),
   storyMapCanvas: $("story-map-canvas"),
   storyMapNodes: $("story-map-nodes"),
+  storyMapDiff: $("story-map-diff"),
   storyMapProgress: $("story-map-progress"),
+  diffLockNote: $("diff-lock-note"),
   storyArmorRow: $("story-armor-row"),
   storySkillsRow: $("story-skills-row"),
   storyNodeTag: $("story-node-tag"),
@@ -312,7 +316,9 @@ let stageId = STAGES[0].id;
 let hostStageVote = STAGES[0].id;
 let guestStageVote = STAGES[0].id;
 let gameMode = "free"; // "free" | "story" | "online"
+const DIFF_LABELS = { easy: "Fácil", normal: "Normal", god: "Dios" };
 let difficulty = readPref(STORAGE_DIFF, "normal");
+let pendingStoryNewDiff = ["easy", "normal", "god"].includes(difficulty) ? difficulty : "normal";
 let gfxQuality = readPref(STORAGE_GFX, "medium");
 let punchLimit = DEFAULT_PUNCH_LIMIT;
 let kickLimit = DEFAULT_KICK_LIMIT;
@@ -738,7 +744,7 @@ function updateOnlineUI() {
     : "¡Pelear!";
   $("btn-start-fight").disabled = isOn && (!net.connected || !localIsHost);
   $("btn-rematch").disabled = isOn && !localIsHost;
-  $("difficulty-select").disabled = isOn;
+  syncDifficultyLockUI();
 
   // Story mode locks punch & kick limits to defaults!
   const lockHits = gameMode === "story" || (isOn && !localIsHost);
@@ -937,6 +943,7 @@ function showScreen(name) {
   if (ui.btnHeaderMenu) ui.btnHeaderMenu.classList.toggle("hidden", !inPW);
   ui.headerFps.classList.toggle("hidden", name !== "fight");
   if (ui.moveModal) ui.moveModal.classList.add("hidden");
+  syncDifficultyLockUI();
   applyMusicStateForScreen(name);
 }
 function triggerSelectReveal() {
@@ -1351,17 +1358,46 @@ function getEquippedArmorObj() {
 function hasStorySkill(skillId) {
   return !!(storySave && Array.isArray(storySave.unlockedSkills) && storySave.unlockedSkills.includes(skillId));
 }
+function syncStoryDiffPickerUI() {
+  document.querySelectorAll("[data-story-diff]").forEach((btn) => {
+    const active = btn.dataset.storyDiff === pendingStoryNewDiff;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-checked", String(active));
+  });
+}
+function isStoryDiffLocked() {
+  return gameMode === "story" && (activeScreen === "storyMap" || activeScreen === "fight") && !!storySave;
+}
+function syncDifficultyLockUI() {
+  const sel = $("difficulty-select");
+  const lockedStory = isStoryDiffLocked();
+  const lockedOnline = isOnlineActive();
+  if (sel) {
+    sel.disabled = lockedStory || lockedOnline;
+    sel.value = lockedStory ? (storySave.difficulty || "normal") : difficulty;
+  }
+  if (ui.diffLockNote) ui.diffLockNote.classList.toggle("hidden", !lockedStory);
+}
 function openStorySaveModal() {
   storySave = loadStorySave();
   if (!ui.storySaveModal) return;
   const hasSave = !!storySave;
+  pendingStoryNewDiff = ["easy", "normal", "god"].includes(difficulty) ? difficulty : "normal";
+  syncStoryDiffPickerUI();
   if (ui.storySaveSummary) ui.storySaveSummary.classList.toggle("hidden", !hasSave);
   if (ui.btnStoryContinue) ui.btnStoryContinue.classList.toggle("hidden", !hasSave);
+  if (ui.storyDiffPickerLabel) {
+    ui.storyDiffPickerLabel.textContent = hasSave
+      ? "Dificultad si inicias Nueva Partida"
+      : "Elige la dificultad de tu partida";
+  }
   if (hasSave) {
     const arm = getEquippedArmorObj();
+    const savedLabel = DIFF_LABELS[storySave.difficulty] || "Normal";
     if (ui.storySaveProgressTxt) ui.storySaveProgressTxt.textContent = `Progreso guardado: ${storySave.completedNodes.length} / ${STORY_MAP_NODES.length} niveles${storySave.storyBeaten ? " · ¡Completado!" : ""}`;
     if (ui.storySaveGearTxt) ui.storySaveGearTxt.textContent = `Armadura: ${arm.name} · ${storySave.unlockedSkills.length} habilidades`;
-    if (ui.storySaveDesc) ui.storySaveDesc.textContent = "Continúa tu camino hacia Solarius o empieza una Nueva Partida desde cero.";
+    if (ui.storySaveDiffTxt) ui.storySaveDiffTxt.textContent = `🔒 Dificultad bloqueada: ${savedLabel}`;
+    if (ui.storySaveDesc) ui.storySaveDesc.textContent = "Continúa tu camino hacia Solarius con la dificultad guardada o empieza una Nueva Partida eligiendo otra.";
   } else if (ui.storySaveDesc) {
     ui.storySaveDesc.textContent = "Controlas a Voltaris, el Dios del Rayo. Ábrete camino contra guardias, golems y protectores hasta Solarius.";
   }
@@ -1527,7 +1563,10 @@ function drawStoryMapCanvas() {
   });
 }
 function getEffectiveDiff() {
-  if (gameMode === "story" && activeStoryNode && activeStoryNode.forceNormal) return "normal";
+  if (gameMode === "story") {
+    if (activeStoryNode && activeStoryNode.forceNormal) return "normal";
+    if (storySave && ["easy", "normal", "god"].includes(storySave.difficulty)) return storySave.difficulty;
+  }
   return difficulty;
 }
 function getStoryProvokeMax() {
@@ -1641,9 +1680,11 @@ function resolveMultiDefense(choice) {
   if (cb) cb(choice);
 }
 function renderStoryMap() {
-  if (!storySave) storySave = createInitialStorySave();
+  if (!storySave) storySave = createInitialStorySave("normal");
   if (ui.storyMapCoins) ui.storyMapCoins.textContent = `🪙 ${playerCoins}`;
+  if (ui.storyMapDiff) ui.storyMapDiff.textContent = `🔒 ${DIFF_LABELS[storySave.difficulty] || "Normal"}`;
   if (ui.storyMapProgress) ui.storyMapProgress.textContent = `${storySave.completedNodes.length} / ${STORY_MAP_NODES.length} niveles`;
+  syncDifficultyLockUI();
   // Armor equip buttons
   if (ui.storyArmorRow) {
     ui.storyArmorRow.innerHTML = "";
@@ -4942,10 +4983,19 @@ $("nav-story").addEventListener("click", () => {
 });
 
 // Story Mode: Save / Continue modal
+document.querySelectorAll("[data-story-diff]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const val = btn.dataset.storyDiff;
+    if (!["easy", "normal", "god"].includes(val)) return;
+    sfxUiClick();
+    pendingStoryNewDiff = val;
+    syncStoryDiffPickerUI();
+  });
+});
 if (ui.btnStoryContinue) {
   ui.btnStoryContinue.addEventListener("click", () => {
     sfxUiClick();
-    storySave = loadStorySave() || createInitialStorySave();
+    storySave = loadStorySave() || createInitialStorySave("normal");
     ui.storySaveModal.classList.add("hidden");
     showScreen("storyMap");
     renderStoryMap();
@@ -4954,11 +5004,13 @@ if (ui.btnStoryContinue) {
 if (ui.btnStoryNew) {
   ui.btnStoryNew.addEventListener("click", () => {
     sfxUiClick();
+    const chosenDiff = ["easy", "normal", "god"].includes(pendingStoryNewDiff) ? pendingStoryNewDiff : "normal";
     clearStorySave();
-    storySave = createInitialStorySave();
+    storySave = createInitialStorySave(chosenDiff);
     persistStorySave(storySave);
     selectedStoryNodeId = "n0_aldea";
     ui.storySaveModal.classList.add("hidden");
+    showNetToast(`Nueva Partida creada · Dificultad bloqueada: ${DIFF_LABELS[chosenDiff] || "Normal"}`, 3400);
     playStoryComic("intro", () => {
       showScreen("storyMap");
       renderStoryMap();
@@ -5379,7 +5431,14 @@ ui.btnRematch.addEventListener("click", () => handlePostmatchButton("rematch"));
 ui.btnNext.addEventListener("click", () => {
     if (gameMode === "story" && storyStage < storyQueue.length - 1) { sfxUiClick(); storyStage++; initMatch(false); }
 });
-$("difficulty-select").addEventListener("change", (e) => { difficulty = e.target.value; writePref(STORAGE_DIFF, difficulty); });
+$("difficulty-select").addEventListener("change", (e) => {
+  if (isStoryDiffLocked() || isOnlineActive()) {
+    syncDifficultyLockUI();
+    return;
+  }
+  difficulty = e.target.value;
+  writePref(STORAGE_DIFF, difficulty);
+});
 $("sound-toggle").addEventListener("click", (e) => {
   const next = !e.currentTarget.classList.contains("active");
   sfxEnabled = next;

@@ -1,97 +1,145 @@
-// A-Z · Prototipo inicial: Mapa pixel-art en 3ra persona (una calle, un jugador, paleta fría, sprite 64x64)
+// A-Z · Infección zombie en Lima (prototipo avanzado)
+// Mapa pixel-art amplio (colores fríos), jugador 64x64 con corte honguito, 8 direcciones guiadas por el mouse,
+// arma de 8 balas con cartuchos infinitos (recarga con R), campo de visión nublado tipo foco pequeño y zombies.
 
 const VIEW_W = 640;
 const VIEW_H = 360;
-const WORLD_W = 1920; // Una avenida recta larga (3 pantallas)
+const WORLD_W = 2400;
+const WORLD_H = 1600;
 const SPRITE_SIZE = 64;
+const PLAYER_R = 12;
+const ZOMBIE_R = 12;
 
-// Límites verticales de la calle (perspectiva 3/4 RPG)
-const NORTH_FACADE_BOTTOM = 132; // Base de edificios / fachadas
-const NORTH_CURB_Y = 184;        // Borde norte de la vereda
-const SOUTH_CURB_Y = 296;        // Borde sur de la pista
-const SOUTH_PARAPET_Y = 336;     // Borde sur de la vereda inferior
+const AZ_ACCESS_KEY = "AZ LIMA";
+const MAX_AMMO = 8;
+const RELOAD_TIME = 1.1;
+const FIRE_COOLDOWN = 0.2;
 
-// Área caminable para el centro de los pies del jugador
-const WALK_MIN_X = 24;
-const WALK_MAX_X = WORLD_W - 24;
-const WALK_MIN_Y = NORTH_FACADE_BOTTOM + 6;
-const WALK_MAX_Y = SOUTH_PARAPET_Y - 6;
+// Campo de visión pequeño alrededor del jugador
+const VISION_CLEAR_R = 88;
+const VISION_FADE_R = 156;
+const VISION_VISIBLE_R = 152; // Fuera de este radio NO se dibujan zombies
+const ZOMBIE_SPAWN_MIN_R = 168;
+const ZOMBIE_SPAWN_MAX_R = 204;
 
-const PALETTE = {
-  outline: "#0b111a",
-  // Cielo y bruma fría
-  skyTop: "#0a111b",
-  skyMid: "#111c2b",
-  skyLow: "#1b2c40",
-  // Fachadas frías
-  wallDark: "#1c2736",
-  wallMid: "#263547",
-  wallLight: "#33465c",
-  wallAlt: "#223040",
-  wallTrim: "#3f556e",
-  wallShadow: "#141d29",
-  shutterDark: "#15202c",
-  shutterMid: "#223142",
-  shutterHi: "#314459",
-  windowFrame: "#101822",
-  windowGlass: "#1e3447",
-  windowReflect: "#456b87",
-  windowGlow: "#6fa6c7",
-  // Veredas y concreto
-  walkBase: "#3b4c5f",
-  walkLight: "#495d73",
-  walkDark: "#2d3b4a",
-  walkCrack: "#212c38",
-  curbTop: "#5a6f85",
-  curbFace: "#273341",
-  // Pista asfáltica
-  roadDark: "#161f2b",
+const DIRS_8 = [
+  "right",
+  "down_right",
+  "down",
+  "down_left",
+  "left",
+  "up_left",
+  "up",
+  "up_right"
+];
+
+const PAL = {
+  outline: "#090f17",
+  // Cielo / vacío frío
+  void: "#0b121c",
+  // Asfalto
+  roadDark: "#151e2a",
   roadBase: "#1d2836",
-  roadLight: "#253344",
-  roadSpeck: "#2f4054",
-  lanePaint: "#637c94",
-  laneFade: "#3d5063",
-  puddleDark: "#284158",
-  puddleMid: "#3f6380",
-  puddleHi: "#7aa4c2",
-  // Postes y luz fría
+  roadSpeck: "#2b3b4e",
+  lane: "#607991",
+  laneFade: "#3b4e61",
+  crosswalk: "#587087",
+  // Veredas y plazas
+  walkBase: "#38495c",
+  walkLight: "#455970",
+  walkDark: "#2a3747",
+  walkCrack: "#1e2733",
+  curbTop: "#5a7087",
+  curbFace: "#232f3d",
+  plazaTile: "#3e5166",
+  plazaAlt: "#314154",
+  // Edificios fríos
+  roofDark: "#17202b",
+  roofMid: "#202c3b",
+  roofEdge: "#34485f",
+  wallDark: "#1b2634",
+  wallMid: "#253446",
+  wallLight: "#314358",
+  wallTrim: "#3f556e",
+  shutterDark: "#141e29",
+  shutterMid: "#213041",
+  shutterHi: "#32465c",
+  winFrame: "#0e1620",
+  winGlass: "#1e3447",
+  winGlow: "#659bbd",
+  winRefl: "#3e627d",
+  // Charcos y postes
+  puddleDark: "#263f54",
+  puddleMid: "#3c607d",
+  puddleHi: "#7ca8c7",
   lampDark: "#101722",
-  lampMid: "#233142",
-  lampHi: "#3f566e",
-  lampBulb: "#e2f4ff",
-  lampHalo: "#7ebad9",
-  // Personaje 64x64 (paleta fría)
-  skinLight: "#cfd6e0",
+  lampMid: "#243344",
+  lampHi: "#425b75",
+  lampBulb: "#dcf2ff",
+  // Jugador (corte honguito, paleta fría)
+  skinLight: "#d1d8e2",
   skinMid: "#b2bdc9",
-  skinShade: "#8896a8",
-  hairDark: "#141c28",
-  hairMid: "#243347",
-  hairHi: "#3c526e",
-  jacketHi: "#5685a3",
-  jacketMid: "#38607a",
-  jacketDark: "#213c4f",
-  scarfLight: "#7f9bb2",
-  scarfMid: "#536d82",
-  scarfDark: "#364959",
-  shirt: "#cbd6e2",
+  skinShade: "#8694a6",
+  hairDark: "#121a24",
+  hairMid: "#213042",
+  hairHi: "#3c5470",
+  jacketHi: "#5a8aa8",
+  jacketMid: "#39617c",
+  jacketDark: "#203b4e",
+  scarfLight: "#87a4ba",
+  scarfMid: "#536e84",
+  scarfDark: "#324554",
+  shirt: "#ccd7e2",
   pantsMid: "#263242",
-  pantsDark: "#18212c",
-  pantsHi: "#38485c",
+  pantsDark: "#17202c",
+  pantsHi: "#38495e",
   bootDark: "#0e151f",
   bootMid: "#1e2938",
-  bootHi: "#3c4f66",
-  packDark: "#172330",
-  packMid: "#2a3e54",
-  packHi: "#44627f",
-  eye: "#101824",
-  eyeGlint: "#d4ebff"
+  bootHi: "#3f536b",
+  packDark: "#16212e",
+  packMid: "#283c52",
+  packHi: "#43607d",
+  gunDark: "#111822",
+  gunMid: "#334155",
+  gunHi: "#94a3b8",
+  eye: "#0f1722",
+  eyeGlint: "#d4ebff",
+  // Zombies (paleta fría pálida/verdosa)
+  zSkinLight: "#87a189",
+  zSkinMid: "#668068",
+  zSkinDark: "#455947",
+  zClothMid: "#2d3847",
+  zClothDark: "#1b232e",
+  zClothHi: "#435266",
+  zPantsMid: "#1f2630",
+  zPantsDark: "#131820",
+  zStain: "#4d232b",
+  zEye: "#e2f5b0"
 };
 
+// ---- DOM ----
 const canvas = document.getElementById("az-canvas");
 const ctx = canvas.getContext("2d");
 ctx.imageSmoothingEnabled = false;
 
-// Pseudo-aleatorio determinista para textura pixel art consistente
+const elStatus = document.getElementById("az-status");
+const elHpFill = document.getElementById("az-hp-fill");
+const elKills = document.getElementById("az-kills");
+const elAmmo = document.getElementById("az-ammo");
+const elShells = document.getElementById("az-shells");
+const elAmmoCount = document.getElementById("az-ammo-count");
+const elReloadTag = document.getElementById("az-reload-tag");
+const elHint = document.getElementById("az-hud-hint");
+const elGate = document.getElementById("az-gate");
+const elGateForm = document.getElementById("az-gate-form");
+const elGateInput = document.getElementById("az-gate-input");
+const elGateErr = document.getElementById("az-gate-err");
+const elGameOver = document.getElementById("az-gameover");
+const elGoStats = document.getElementById("az-go-stats");
+const elRetryBtn = document.getElementById("az-retry-btn");
+const elBackBtn = document.getElementById("az-back-btn");
+
+// ---- UTILIDADES ----
 function hash2D(x, y) {
   let n = Math.imul(x, 374761393) + Math.imul(y, 668265263);
   n = (n ^ (n >>> 13)) >>> 0;
@@ -108,798 +156,1332 @@ function makeCanvas(w, h) {
   return [c, g];
 }
 
-// ---- UTILIDAD DE DIBUJO DE PIXELES ----
 function rect(g, x, y, w, h, color) {
   g.fillStyle = color;
   g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
 }
 
-// ---- GENERADOR DEL SPRITE DEL JUGADOR (64x64) ----
-function drawCharacterFrame(g, dir, phase) {
-  // phase: 0 = idleA, 1 = idleB, 2 = stepA, 3 = passA, 4 = stepB, 5 = passB
-  const isLeft = dir === "left";
-  const isSide = dir === "left" || dir === "right";
+function angleToDir8(rad) {
+  const deg = (rad * 180) / Math.PI;
+  const norm = ((deg % 360) + 360) % 360;
+  const idx = Math.round(norm / 45) % 8;
+  return DIRS_8[idx];
+}
+
+// ---- SFX PROCEDURALES (Web Audio) ----
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+}
+
+function playGunshot() {
+  ensureAudio();
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  // Ruido corto de disparo seco
+  const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 0.14), audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (data.length * 0.22));
+  }
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  const filt = audioCtx.createBiquadFilter();
+  filt.type = "bandpass";
+  filt.frequency.setValueAtTime(1150, t);
+  filt.frequency.exponentialRampToValueAtTime(240, t + 0.12);
+  filt.Q.value = 0.7;
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.28, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+  src.connect(filt).connect(gain).connect(audioCtx.destination);
+  src.start(t);
+
+  // Golpe grave
+  const osc = audioCtx.createOscillator();
+  const og = audioCtx.createGain();
+  osc.type = "triangle";
+  osc.frequency.setValueAtTime(155, t);
+  osc.frequency.exponentialRampToValueAtTime(42, t + 0.09);
+  og.gain.setValueAtTime(0.24, t);
+  og.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+  osc.connect(og).connect(audioCtx.destination);
+  osc.start(t);
+  osc.stop(t + 0.1);
+}
+
+function playDryClick() {
+  ensureAudio();
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = "square";
+  osc.frequency.setValueAtTime(920, t);
+  osc.frequency.exponentialRampToValueAtTime(340, t + 0.035);
+  g.gain.setValueAtTime(0.08, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+  osc.connect(g).connect(audioCtx.destination);
+  osc.start(t);
+  osc.stop(t + 0.04);
+}
+
+function playReloadSfx() {
+  ensureAudio();
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  [0, 0.34, 0.72].forEach((off, i) => {
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(i === 2 ? 620 : 380 + i * 90, t + off);
+    osc.frequency.exponentialRampToValueAtTime(i === 2 ? 920 : 180, t + off + 0.07);
+    g.gain.setValueAtTime(0.06, t + off);
+    g.gain.exponentialRampToValueAtTime(0.001, t + off + 0.08);
+    osc.connect(g).connect(audioCtx.destination);
+    osc.start(t + off);
+    osc.stop(t + off + 0.085);
+  });
+}
+
+function playHitSfx(killed = false) {
+  ensureAudio();
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = "triangle";
+  osc.frequency.setValueAtTime(killed ? 190 : 280, t);
+  osc.frequency.exponentialRampToValueAtTime(killed ? 52 : 110, t + (killed ? 0.14 : 0.07));
+  g.gain.setValueAtTime(killed ? 0.16 : 0.1, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + (killed ? 0.15 : 0.08));
+  osc.connect(g).connect(audioCtx.destination);
+  osc.start(t);
+  osc.stop(t + 0.16);
+}
+
+function playPlayerHurtSfx() {
+  ensureAudio();
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = "sawtooth";
+  osc.frequency.setValueAtTime(140, t);
+  osc.frequency.exponentialRampToValueAtTime(48, t + 0.18);
+  g.gain.setValueAtTime(0.14, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
+  osc.connect(g).connect(audioCtx.destination);
+  osc.start(t);
+  osc.stop(t + 0.2);
+}
+
+// ---- MAPA PARCIALMENTE GRANDE (DISTRITO FRÍO DE LIMA, 2400x1600) ----
+// Avenidas horizontales: y ∈ [360..540] y [1040..1220]
+// Calles verticales: x ∈ [280..460], [1110..1290], [1940..2120]
+const H_ROADS = [
+  { y: 360, h: 180 },
+  { y: 1040, h: 180 }
+];
+const V_ROADS = [
+  { x: 280, w: 180 },
+  { x: 1110, w: 180 },
+  { x: 1940, w: 180 }
+];
+
+// Bloques de edificios con colisión sólida (dejan amplias veredas alrededor)
+const BUILDINGS = [
+  // Fila norte
+  { x: 0, y: 0, w: 232, h: 312, style: 0 },
+  { x: 508, y: 0, w: 554, h: 312, style: 1 },
+  { x: 1338, y: 0, w: 554, h: 312, style: 2 },
+  { x: 2168, y: 0, w: 232, h: 312, style: 0 },
+  // Fila central (las manzanas rodeadas de calle!)
+  { x: 0, y: 588, w: 232, h: 404, style: 1 },
+  { x: 508, y: 588, w: 260, h: 200, style: 2 },
+  { x: 856, y: 588, w: 206, h: 404, style: 0 },
+  { x: 1338, y: 588, w: 224, h: 404, style: 1 },
+  { x: 1644, y: 780, w: 248, h: 212, style: 2 },
+  { x: 2168, y: 588, w: 232, h: 404, style: 1 },
+  // Fila sur
+  { x: 0, y: 1268, w: 232, h: 332, style: 2 },
+  { x: 508, y: 1268, w: 554, h: 332, style: 0 },
+  { x: 1338, y: 1268, w: 554, h: 332, style: 1 },
+  { x: 2168, y: 1268, w: 232, h: 332, style: 2 }
+];
+
+// Postes de luz fría en las esquinas de las intersecciones
+const LAMP_POSTS = [];
+H_ROADS.forEach((hr) => {
+  V_ROADS.forEach((vr) => {
+    LAMP_POSTS.push({ x: vr.x - 16, y: hr.y - 14 });
+    LAMP_POSTS.push({ x: vr.x + vr.w + 16, y: hr.y + hr.h + 14 });
+  });
+});
+// Postes adicionales en tramos largos
+[780, 1610].forEach((lx) => {
+  LAMP_POSTS.push({ x: lx, y: 344 });
+  LAMP_POSTS.push({ x: lx, y: 1024 });
+});
+
+// Charcos fríos distribuidos en pistas
+const PUDDLES = [
+  { x: 640, y: 420, w: 56, h: 16 },
+  { x: 960, y: 478, w: 48, h: 14 },
+  { x: 1170, y: 760, w: 60, h: 18 },
+  { x: 1200, y: 210, w: 52, h: 14 },
+  { x: 1520, y: 446, w: 62, h: 16 },
+  { x: 1760, y: 1098, w: 54, h: 15 },
+  { x: 350, y: 780, w: 50, h: 15 },
+  { x: 760, y: 1126, w: 58, h: 16 },
+  { x: 2010, y: 720, w: 52, h: 15 },
+  { x: 1400, y: 1152, w: 48, h: 13 }
+];
+
+function pointHitsWall(x, y, r = PLAYER_R) {
+  if (x - r < 8 || x + r > WORLD_W - 8 || y - r < 8 || y + r > WORLD_H - 8) return true;
+  for (let i = 0; i < BUILDINGS.length; i++) {
+    const b = BUILDINGS[i];
+    if (x + r > b.x && x - r < b.x + b.w && y + r > b.y && y - r < b.y + b.h) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function moveWithCollision(ent, dx, dy, r) {
+  const nx = ent.x + dx;
+  if (!pointHitsWall(nx, ent.y, r)) ent.x = nx;
+  const ny = ent.y + dy;
+  if (!pointHitsWall(ent.x, ny, r)) ent.y = ny;
+}
+
+// ---- SPRITE GENERATOR: JUGADOR 64x64 CON CORTE HONGUITO (8 DIRECCIONES) ----
+function drawBowlCutHair(g, cx, by, dir) {
   const isUp = dir === "up";
+  const isUpDiag = dir === "up_left" || dir === "up_right";
+  const isSide = dir === "left" || dir === "right";
+  const isDownDiag = dir === "down_left" || dir === "down_right";
+
+  // Silueta clásica de corte honguito: domo redondeado ancho + flequillo recto parejo
+  if (isSide) {
+    // Domo lateral
+    rect(g, cx - 10, 4 + by, 18, 3, PAL.outline);
+    rect(g, cx - 12, 6 + by, 22, 5, PAL.outline);
+    rect(g, cx - 13, 10 + by, 23, 5, PAL.outline);
+    // Relleno cabello
+    rect(g, cx - 9, 5 + by, 16, 2, PAL.hairHi);
+    rect(g, cx - 11, 7 + by, 20, 6, PAL.hairMid);
+    rect(g, cx - 12, 10 + by, 21, 4, PAL.hairMid);
+    // Nuca curva de hongo (corte recto atrás)
+    rect(g, cx - 12, 13 + by, 11, 3, PAL.hairDark);
+    rect(g, cx - 12, 11 + by, 5, 4, PAL.hairDark);
+    // Flequillo recto en la frente
+    rect(g, cx + 2, 12 + by, 8, 2, PAL.hairDark);
+    // Brillo en el domo
+    rect(g, cx - 7, 7 + by, 12, 2, PAL.hairHi);
+    return;
+  }
+
+  // Frontal, diagonal o trasero: domo redondeado ancho de hongo
+  rect(g, cx - 9, 4 + by, 18, 3, PAL.outline);
+  rect(g, cx - 12, 6 + by, 24, 5, PAL.outline);
+  rect(g, cx - 13, 9 + by, 26, 6, PAL.outline);
+
+  if (isUp || isUpDiag) {
+    // Vista trasera/diagonal trasera: hongo parejo cubriendo la nuca
+    rect(g, cx - 8, 5 + by, 16, 2, PAL.hairHi);
+    rect(g, cx - 11, 7 + by, 22, 8, PAL.hairMid);
+    rect(g, cx - 12, 10 + by, 24, 6, PAL.hairMid);
+    // Línea recta inferior del corte honguito
+    rect(g, cx - 12, 15 + by, 24, 2, PAL.hairDark);
+    rect(g, cx - 11, 16 + by, 22, 2, PAL.outline);
+    // Brillo arqueado
+    rect(g, cx - 7, 7 + by, 14, 2, PAL.hairHi);
+    rect(g, cx - 9, 9 + by, 4, 1, PAL.hairHi);
+    rect(g, cx + 5, 9 + by, 4, 1, PAL.hairHi);
+  } else {
+    // Frente o diagonal frontal: flequillo recto clásico corte honguito!
+    rect(g, cx - 8, 5 + by, 16, 2, PAL.hairHi);
+    rect(g, cx - 11, 7 + by, 22, 5, PAL.hairMid);
+    rect(g, cx - 12, 10 + by, 24, 3, PAL.hairMid);
+    // Flequillo recto horizontal parejo
+    const shift = isDownDiag ? 2 : 0;
+    rect(g, cx - 11 + shift, 12 + by, 22 - (isDownDiag ? 2 : 0), 2, PAL.hairDark);
+    // Mechones verticales sutiles de hongo
+    rect(g, cx - 5 + shift, 10 + by, 1, 3, PAL.hairDark);
+    rect(g, cx + 4 + shift, 10 + by, 1, 3, PAL.hairDark);
+    // Laterales envolventes sobre orejas
+    rect(g, cx - 12, 12 + by, 3, 4, PAL.hairDark);
+    rect(g, cx + 9, 12 + by, 3, 4, PAL.hairDark);
+    // Brillo redondeado
+    rect(g, cx - 7, 7 + by, 13, 2, PAL.hairHi);
+  }
+}
+
+function drawCharacter8Dir(g, dir, phase, isZombie = false) {
+  const mirror = dir === "left" || dir === "down_left" || dir === "up_left";
+  const baseDir = mirror ? dir.replace("left", "right") : dir;
+  const isSide = baseDir === "right";
+  const isUp = baseDir === "up";
+  const isUpDiag = baseDir === "up_right";
+  const isDownDiag = baseDir === "down_right";
 
   g.save();
-  if (isLeft) {
+  if (mirror) {
     g.translate(SPRITE_SIZE, 0);
     g.scale(-1, 1);
   }
 
-  let bob = 0;
-  let legL = 0;
-  let legR = 0;
-  let armL = 0;
-  let armR = 0;
-  let scarfSway = 0;
-
-  if (phase === 1) {
-    bob = 1;
-    scarfSway = 1;
-  } else if (phase === 2) {
-    bob = -1;
-    legL = -4;
-    legR = 4;
-    armL = 3;
-    armR = -3;
-    scarfSway = -1;
-  } else if (phase === 3) {
-    bob = 0;
-    legL = -1;
-    legR = 1;
-    scarfSway = 0;
-  } else if (phase === 4) {
-    bob = -1;
-    legL = 4;
-    legR = -4;
-    armL = -3;
-    armR = 3;
-    scarfSway = 2;
-  } else if (phase === 5) {
-    bob = 0;
-    legL = 1;
-    legR = -1;
-    scarfSway = 1;
-  }
+  let bob = 0, legL = 0, legR = 0, armL = 0, armR = 0, scarf = 0;
+  if (phase === 1) { bob = 1; scarf = 1; }
+  else if (phase === 2) { bob = -1; legL = -4; legR = 4; armL = 3; armR = -3; scarf = -1; }
+  else if (phase === 3) { legL = -1; legR = 1; }
+  else if (phase === 4) { bob = -1; legL = 4; legR = -4; armL = -3; armR = 3; scarf = 2; }
+  else if (phase === 5) { legL = 1; legR = -1; scarf = 1; }
 
   const cx = 32;
   const footY = 60;
   const by = bob;
 
-  // Coordenadas base pensadas para una silueta RPG 64x64 legible y detallada
+  const skinL = isZombie ? PAL.zSkinLight : PAL.skinLight;
+  const skinM = isZombie ? PAL.zSkinMid : PAL.skinMid;
+  const skinD = isZombie ? PAL.zSkinDark : PAL.skinShade;
+  const bodyH = isZombie ? PAL.zClothHi : PAL.jacketHi;
+  const bodyM = isZombie ? PAL.zClothMid : PAL.jacketMid;
+  const bodyD = isZombie ? PAL.zClothDark : PAL.jacketDark;
+  const pantsM = isZombie ? PAL.zPantsMid : PAL.pantsMid;
+  const pantsD = isZombie ? PAL.zPantsDark : PAL.pantsDark;
+  const pantsH = isZombie ? PAL.zClothMid : PAL.pantsHi;
+
+  const hipY = 42 + by;
+
   if (!isSide) {
-    // --- VISTA FRONTAL (down) O TRASERA (up) ---
-    // Piernas y botas (fondo)
+    // Piernas
     const lx = cx - 9;
     const rx = cx + 2;
-    const hipY = 42 + by;
-
-    // Pierna izquierda
     const llLen = 11 + Math.round(legL * 0.45);
-    rect(g, lx - 1, hipY - 1, 9, llLen + 7, PALETTE.outline);
-    rect(g, lx, hipY, 7, llLen, PALETTE.pantsMid);
-    rect(g, lx, hipY, 2, llLen, PALETTE.pantsHi);
-    rect(g, lx + 5, hipY, 2, llLen, PALETTE.pantsDark);
-    // Rodilla
-    rect(g, lx + 1, hipY + Math.floor(llLen * 0.55), 4, 2, PALETTE.pantsDark);
-    // Bota izquierda
-    const blY = Math.min(footY - 5, hipY + llLen);
-    rect(g, lx - 1, blY, 8, 5, PALETTE.bootMid);
-    rect(g, lx - 1, blY + 3, 8, 2, PALETTE.bootDark);
-    rect(g, lx, blY, 5, 1, PALETTE.bootHi);
-
-    // Pierna derecha
     const rlLen = 11 + Math.round(legR * 0.45);
-    rect(g, rx - 1, hipY - 1, 9, rlLen + 7, PALETTE.outline);
-    rect(g, rx, hipY, 7, rlLen, PALETTE.pantsMid);
-    rect(g, rx + 5, hipY, 2, rlLen, PALETTE.pantsDark);
-    rect(g, rx, hipY, 2, rlLen, PALETTE.pantsHi);
-    rect(g, rx + 1, hipY + Math.floor(rlLen * 0.55), 4, 2, PALETTE.pantsDark);
-    // Bota derecha
+
+    rect(g, lx - 1, hipY - 1, 9, llLen + 7, PAL.outline);
+    rect(g, lx, hipY, 7, llLen, pantsM);
+    rect(g, lx, hipY, 2, llLen, pantsH);
+    rect(g, lx + 5, hipY, 2, llLen, pantsD);
+    const blY = Math.min(footY - 5, hipY + llLen);
+    rect(g, lx - 1, blY, 8, 5, PAL.bootMid);
+    rect(g, lx - 1, blY + 3, 8, 2, PAL.bootDark);
+    rect(g, lx, blY, 5, 1, PAL.bootHi);
+
+    rect(g, rx - 1, hipY - 1, 9, rlLen + 7, PAL.outline);
+    rect(g, rx, hipY, 7, rlLen, pantsM);
+    rect(g, rx + 5, hipY, 2, rlLen, pantsD);
+    rect(g, rx, hipY, 2, rlLen, pantsH);
     const brY = Math.min(footY - 5, hipY + rlLen);
-    rect(g, rx, brY, 8, 5, PALETTE.bootMid);
-    rect(g, rx, brY + 3, 8, 2, PALETTE.bootDark);
-    rect(g, rx + 2, brY, 5, 1, PALETTE.bootHi);
+    rect(g, rx, brY, 8, 5, PAL.bootMid);
+    rect(g, rx, brY + 3, 8, 2, PAL.bootDark);
+    rect(g, rx + 2, brY, 5, 1, PAL.bootHi);
 
     // Brazos
     const armY = 26 + by;
     const alOff = Math.round(armL * 0.6);
     const arOff = Math.round(armR * 0.6);
-    // Brazo izquierdo
-    rect(g, cx - 16, armY + alOff - 1, 8, 17, PALETTE.outline);
-    rect(g, cx - 15, armY + alOff, 6, 12, PALETTE.jacketMid);
-    rect(g, cx - 15, armY + alOff, 2, 11, PALETTE.jacketHi);
-    rect(g, cx - 11, armY + alOff + 8, 2, 4, PALETTE.jacketDark);
-    rect(g, cx - 15, armY + alOff + 12, 6, 3, PALETTE.skinMid);
-    rect(g, cx - 15, armY + alOff + 14, 6, 1, PALETTE.skinShade);
-
-    // Brazo derecho
-    rect(g, cx + 8, armY + arOff - 1, 8, 17, PALETTE.outline);
-    rect(g, cx + 9, armY + arOff, 6, 12, PALETTE.jacketMid);
-    rect(g, cx + 13, armY + arOff, 2, 11, PALETTE.jacketDark);
-    rect(g, cx + 9, armY + arOff, 2, 9, PALETTE.jacketHi);
-    rect(g, cx + 9, armY + arOff + 12, 6, 3, PALETTE.skinMid);
-    rect(g, cx + 9, armY + arOff + 14, 6, 1, PALETTE.skinShade);
-
-    // Torso (cortavientos frío)
-    rect(g, cx - 11, 24 + by, 22, 20, PALETTE.outline);
-    rect(g, cx - 10, 25 + by, 20, 18, PALETTE.jacketMid);
-    rect(g, cx - 10, 25 + by, 5, 16, PALETTE.jacketHi);
-    rect(g, cx + 6, 25 + by, 4, 17, PALETTE.jacketDark);
-    // Dobladillo inferior
-    rect(g, cx - 10, 41 + by, 20, 2, PALETTE.jacketDark);
-
-    if (!isUp) {
-      // Cierre y polera interior
-      rect(g, cx - 2, 26 + by, 4, 15, PALETTE.jacketDark);
-      rect(g, cx - 1, 26 + by, 2, 15, PALETTE.shirt);
-      // Bolsillos
-      rect(g, cx - 8, 35 + by, 4, 2, PALETTE.jacketDark);
-      rect(g, cx + 4, 35 + by, 4, 2, PALETTE.jacketDark);
+    if (isZombie) {
+      // Brazos extendidos de zombie
+      rect(g, cx - 16, armY + alOff, 7, 13, PAL.outline);
+      rect(g, cx - 15, armY + alOff + 1, 5, 9, bodyM);
+      rect(g, cx - 15, armY + alOff + 9, 5, 4, skinM);
+      rect(g, cx + 9, armY + arOff, 7, 13, PAL.outline);
+      rect(g, cx + 10, armY + arOff + 1, 5, 9, bodyM);
+      rect(g, cx + 10, armY + arOff + 9, 5, 4, skinM);
     } else {
-      // Mochila compacta en la espalda
-      rect(g, cx - 9, 25 + by, 18, 16, PALETTE.outline);
-      rect(g, cx - 8, 26 + by, 16, 14, PALETTE.packMid);
-      rect(g, cx - 8, 26 + by, 16, 3, PALETTE.packHi);
-      rect(g, cx - 8, 36 + by, 16, 4, PALETTE.packDark);
-      rect(g, cx - 5, 31 + by, 10, 2, PALETTE.packHi);
-      // Correas
-      rect(g, cx - 10, 25 + by, 2, 9, PALETTE.packDark);
-      rect(g, cx + 8, 25 + by, 2, 9, PALETTE.packDark);
+      rect(g, cx - 15, armY + alOff - 1, 7, 16, PAL.outline);
+      rect(g, cx - 14, armY + alOff, 5, 11, bodyM);
+      rect(g, cx - 14, armY + alOff, 2, 10, bodyH);
+      rect(g, cx - 14, armY + alOff + 11, 5, 3, skinM);
+
+      rect(g, cx + 8, armY + arOff - 1, 7, 16, PAL.outline);
+      rect(g, cx + 9, armY + arOff, 5, 11, bodyM);
+      rect(g, cx + 12, armY + arOff, 2, 10, bodyD);
+      rect(g, cx + 9, armY + arOff + 11, 5, 3, skinM);
     }
 
-    // Bufanda gris-celeste
-    rect(g, cx - 10, 22 + by, 20, 5, PALETTE.outline);
-    rect(g, cx - 9, 23 + by, 18, 3, PALETTE.scarfMid);
-    rect(g, cx - 8, 23 + by, 10, 1, PALETTE.scarfLight);
-    rect(g, cx - 9, 25 + by, 18, 1, PALETTE.scarfDark);
-    if (!isUp) {
-      // Punta de la bufanda cayendo
-      rect(g, cx + 2 + scarfSway, 26 + by, 5, 7, PALETTE.outline);
-      rect(g, cx + 3 + scarfSway, 26 + by, 3, 6, PALETTE.scarfMid);
-      rect(g, cx + 3 + scarfSway, 26 + by, 1, 5, PALETTE.scarfLight);
+    // Torso
+    rect(g, cx - 11, 24 + by, 22, 20, PAL.outline);
+    rect(g, cx - 10, 25 + by, 20, 18, bodyM);
+    rect(g, cx - 10, 25 + by, 5, 16, bodyH);
+    rect(g, cx + 6, 25 + by, 4, 17, bodyD);
+    rect(g, cx - 10, 41 + by, 20, 2, bodyD);
+
+    if (isZombie) {
+      // Manchas y desgarros
+      rect(g, cx - 6, 30 + by, 5, 4, PAL.zStain);
+      rect(g, cx + 2, 34 + by, 4, 6, PAL.zClothDark);
+      rect(g, cx - 2, 27 + by, 3, 2, PAL.zStain);
+    } else if (!isUp && !isUpDiag) {
+      rect(g, cx - 2, 26 + by, 4, 15, bodyD);
+      rect(g, cx - 1, 26 + by, 2, 15, PAL.shirt);
+      rect(g, cx - 8, 35 + by, 4, 2, bodyD);
+      rect(g, cx + 4, 35 + by, 4, 2, bodyD);
     } else {
-      rect(g, cx - 2 + scarfSway, 26 + by, 4, 5, PALETTE.outline);
-      rect(g, cx - 1 + scarfSway, 26 + by, 2, 4, PALETTE.scarfMid);
+      // Mochila compacta atrás
+      rect(g, cx - 9, 25 + by, 18, 16, PAL.outline);
+      rect(g, cx - 8, 26 + by, 16, 14, PAL.packMid);
+      rect(g, cx - 8, 26 + by, 16, 3, PAL.packHi);
+      rect(g, cx - 8, 36 + by, 16, 4, PAL.packDark);
+      rect(g, cx - 5, 31 + by, 10, 2, PAL.packHi);
     }
 
-    // Cabeza (estilo RPG 64x64 proporcionado)
-    rect(g, cx - 10, 7 + by, 20, 16, PALETTE.outline);
-    rect(g, cx - 11, 9 + by, 22, 12, PALETTE.outline);
-    if (!isUp) {
-      // Rostro
-      rect(g, cx - 9, 11 + by, 18, 11, PALETTE.skinMid);
-      rect(g, cx - 9, 11 + by, 14, 7, PALETTE.skinLight);
-      rect(g, cx - 8, 20 + by, 16, 2, PALETTE.skinShade);
-      // Orejas
-      rect(g, cx - 11, 15 + by, 2, 4, PALETTE.skinShade);
-      rect(g, cx + 9, 15 + by, 2, 4, PALETTE.skinShade);
-      // Ojos expresivos
-      rect(g, cx - 6, 15 + by, 3, 4, PALETTE.eye);
-      rect(g, cx + 3, 15 + by, 3, 4, PALETTE.eye);
-      rect(g, cx - 5, 15 + by, 1, 2, PALETTE.eyeGlint);
-      rect(g, cx + 4, 15 + by, 1, 2, PALETTE.eyeGlint);
-      // Cejas sutiles
-      rect(g, cx - 7, 13 + by, 4, 1, PALETTE.hairDark);
-      rect(g, cx + 3, 13 + by, 4, 1, PALETTE.hairDark);
-      // Boca neutra
-      rect(g, cx - 2, 20 + by, 4, 1, PALETTE.skinShade);
-    } else {
-      // Parte trasera de la cabeza con cabello completo
-      rect(g, cx - 10, 8 + by, 20, 14, PALETTE.hairMid);
-      rect(g, cx - 9, 18 + by, 18, 4, PALETTE.hairDark);
-      rect(g, cx - 6, 14 + by, 12, 2, PALETTE.hairHi);
+    if (!isZombie) {
+      // Bufanda fría
+      rect(g, cx - 10, 22 + by, 20, 5, PAL.outline);
+      rect(g, cx - 9, 23 + by, 18, 3, PAL.scarfMid);
+      rect(g, cx - 8, 23 + by, 10, 1, PAL.scarfLight);
+      rect(g, cx - 9, 25 + by, 18, 1, PAL.scarfDark);
+      if (!isUp && !isUpDiag) {
+        rect(g, cx + 2 + scarf, 26 + by, 5, 7, PAL.outline);
+        rect(g, cx + 3 + scarf, 26 + by, 3, 6, PAL.scarfMid);
+        rect(g, cx + 3 + scarf, 26 + by, 1, 5, PAL.scarfLight);
+      }
     }
 
-    // Cabello superior redondeado (capas y mechones fríos)
-    rect(g, cx - 8, 4 + by, 16, 3, PALETTE.outline);
-    rect(g, cx - 10, 6 + by, 20, 4, PALETTE.outline);
-    rect(g, cx - 7, 5 + by, 14, 2, PALETTE.hairHi);
-    rect(g, cx - 9, 6 + by, 18, 5, PALETTE.hairMid);
-    rect(g, cx - 8, 7 + by, 12, 2, PALETTE.hairHi);
-    rect(g, cx - 10, 9 + by, 3, 6, PALETTE.hairDark);
-    rect(g, cx + 7, 9 + by, 3, 6, PALETTE.hairDark);
-    if (!isUp) {
-      // Flequillo asimétrico
-      rect(g, cx - 9, 10 + by, 5, 4, PALETTE.hairMid);
-      rect(g, cx - 4, 10 + by, 4, 2, PALETTE.hairMid);
-      rect(g, cx + 1, 10 + by, 4, 3, PALETTE.hairDark);
-      rect(g, cx + 5, 10 + by, 4, 4, PALETTE.hairMid);
-      rect(g, cx - 7, 8 + by, 6, 1, PALETTE.hairHi);
+    // Cabeza
+    rect(g, cx - 10, 7 + by, 20, 16, PAL.outline);
+    rect(g, cx - 11, 9 + by, 22, 12, PAL.outline);
+
+    if (isUp) {
+      rect(g, cx - 10, 8 + by, 20, 14, isZombie ? skinD : PAL.hairMid);
     } else {
-      rect(g, cx - 7, 8 + by, 5, 2, PALETTE.hairHi);
-      rect(g, cx - 2, 12 + by, 6, 2, PALETTE.hairDark);
-      rect(g, cx + 4, 15 + by, 4, 2, PALETTE.hairDark);
-      rect(g, cx - 8, 17 + by, 3, 2, PALETTE.hairDark);
+      // Cara (ligeramente desplazada si es diagonal)
+      const fx = isDownDiag ? 2 : (isUpDiag ? 3 : 0);
+      rect(g, cx - 9, 12 + by, 18, 10, skinM);
+      rect(g, cx - 9, 12 + by, 13, 6, skinL);
+      rect(g, cx - 8, 20 + by, 16, 2, skinD);
+      if (!isUpDiag) {
+        if (isZombie) {
+          rect(g, cx - 6 + fx, 15 + by, 3, 3, PAL.outline);
+          rect(g, cx + 2 + fx, 15 + by, 3, 3, PAL.outline);
+          rect(g, cx - 5 + fx, 16 + by, 1, 1, PAL.zEye);
+          rect(g, cx + 3 + fx, 16 + by, 1, 1, PAL.zEye);
+          rect(g, cx - 3 + fx, 19 + by, 6, 2, PAL.zStain);
+        } else {
+          rect(g, cx - 6 + fx, 15 + by, 3, 4, PAL.eye);
+          rect(g, cx + 2 + fx, 15 + by, 3, 4, PAL.eye);
+          rect(g, cx - 5 + fx, 15 + by, 1, 2, PAL.eyeGlint);
+          rect(g, cx + 3 + fx, 15 + by, 1, 2, PAL.eyeGlint);
+          rect(g, cx - 2 + fx, 20 + by, 4, 1, skinD);
+        }
+      }
+    }
+
+    if (isZombie) {
+      // Pelo ralo zombie
+      rect(g, cx - 9, 6 + by, 18, 5, PAL.outline);
+      rect(g, cx - 8, 7 + by, 16, 4, PAL.zClothDark);
+      rect(g, cx - 6, 8 + by, 5, 2, PAL.zSkinDark);
+      rect(g, cx + 3, 10 + by, 4, 2, PAL.zClothDark);
+    } else {
+      drawBowlCutHair(g, cx, by, baseDir);
     }
   } else {
     // --- VISTA LATERAL (right; left se espejea) ---
-    const hipY = 42 + by;
+    rect(g, cx - 4 - armR, 26 + by, 7, 14, PAL.outline);
+    rect(g, cx - 3 - armR, 27 + by, 5, 10, bodyD);
+    rect(g, cx - 3 - armR, 37 + by, 5, 3, skinD);
 
-    // Brazo trasero
-    rect(g, cx - 4 - armR, 26 + by, 7, 15, PALETTE.outline);
-    rect(g, cx - 3 - armR, 27 + by, 5, 11, PALETTE.jacketDark);
-    rect(g, cx - 3 - armR, 38 + by, 5, 3, PALETTE.skinShade);
+    rect(g, cx - 5 - Math.round(legR * 0.8), hipY - 1, 8, 17, PAL.outline);
+    rect(g, cx - 4 - Math.round(legR * 0.8), hipY, 6, 11, pantsD);
+    rect(g, cx - 4 - Math.round(legR * 0.8), hipY + 11, 8, 5, PAL.bootDark);
 
-    // Pierna trasera
-    rect(g, cx - 5 - Math.round(legR * 0.8), hipY - 1, 8, 17, PALETTE.outline);
-    rect(g, cx - 4 - Math.round(legR * 0.8), hipY, 6, 11, PALETTE.pantsDark);
-    rect(g, cx - 4 - Math.round(legR * 0.8), hipY + 11, 8, 5, PALETTE.bootDark);
+    rect(g, cx - 3 + Math.round(legL * 0.8), hipY - 1, 8, 18, PAL.outline);
+    rect(g, cx - 2 + Math.round(legL * 0.8), hipY, 6, 12, pantsM);
+    rect(g, cx - 2 + Math.round(legL * 0.8), hipY, 2, 11, pantsH);
+    rect(g, cx - 2 + Math.round(legL * 0.8), hipY + 12, 9, 5, PAL.bootMid);
+    rect(g, cx - 2 + Math.round(legL * 0.8), hipY + 15, 9, 2, PAL.bootDark);
+    rect(g, cx, hipY + 12, 6, 1, PAL.bootHi);
 
-    // Pierna delantera
-    rect(g, cx - 3 + Math.round(legL * 0.8), hipY - 1, 8, 18, PALETTE.outline);
-    rect(g, cx - 2 + Math.round(legL * 0.8), hipY, 6, 12, PALETTE.pantsMid);
-    rect(g, cx - 2 + Math.round(legL * 0.8), hipY, 2, 11, PALETTE.pantsHi);
-    rect(g, cx - 2 + Math.round(legL * 0.8), hipY + 12, 9, 5, PALETTE.bootMid);
-    rect(g, cx - 2 + Math.round(legL * 0.8), hipY + 15, 9, 2, PALETTE.bootDark);
-    rect(g, cx, hipY + 12, 6, 1, PALETTE.bootHi);
+    if (!isZombie) {
+      rect(g, cx - 14, 25 + by, 8, 16, PAL.outline);
+      rect(g, cx - 13, 26 + by, 6, 14, PAL.packMid);
+      rect(g, cx - 13, 26 + by, 6, 3, PAL.packHi);
+      rect(g, cx - 13, 36 + by, 6, 4, PAL.packDark);
+    }
 
-    // Mochila lateral (atrás)
-    rect(g, cx - 14, 25 + by, 8, 16, PALETTE.outline);
-    rect(g, cx - 13, 26 + by, 6, 14, PALETTE.packMid);
-    rect(g, cx - 13, 26 + by, 6, 3, PALETTE.packHi);
-    rect(g, cx - 13, 36 + by, 6, 4, PALETTE.packDark);
+    rect(g, cx - 8, 24 + by, 16, 20, PAL.outline);
+    rect(g, cx - 7, 25 + by, 14, 18, bodyM);
+    rect(g, cx + 2, 25 + by, 5, 16, bodyH);
+    rect(g, cx - 7, 25 + by, 4, 17, bodyD);
 
-    // Torso lateral
-    rect(g, cx - 8, 24 + by, 16, 20, PALETTE.outline);
-    rect(g, cx - 7, 25 + by, 14, 18, PALETTE.jacketMid);
-    rect(g, cx + 2, 25 + by, 5, 16, PALETTE.jacketHi);
-    rect(g, cx - 7, 25 + by, 4, 17, PALETTE.jacketDark);
-    rect(g, cx - 7, 41 + by, 14, 2, PALETTE.jacketDark);
+    if (isZombie) {
+      rect(g, cx + 1, 30 + by, 5, 5, PAL.zStain);
+      // Brazo zombie estirado hacia adelante
+      rect(g, cx + 2, 26 + by, 14, 7, PAL.outline);
+      rect(g, cx + 3, 27 + by, 9, 5, bodyM);
+      rect(g, cx + 12, 27 + by, 4, 5, skinM);
+    } else {
+      rect(g, cx - 8, 22 + by, 16, 5, PAL.outline);
+      rect(g, cx - 7, 23 + by, 14, 3, PAL.scarfMid);
+      rect(g, cx - 6, 23 + by, 9, 1, PAL.scarfLight);
+      rect(g, cx - 11 - Math.abs(scarf), 25 + by, 5, 5, PAL.outline);
+      rect(g, cx - 10 - Math.abs(scarf), 26 + by, 3, 3, PAL.scarfMid);
 
-    // Bufanda lateral
-    rect(g, cx - 8, 22 + by, 16, 5, PALETTE.outline);
-    rect(g, cx - 7, 23 + by, 14, 3, PALETTE.scarfMid);
-    rect(g, cx - 6, 23 + by, 9, 1, PALETTE.scarfLight);
-    rect(g, cx - 11 - Math.abs(scarfSway), 25 + by, 5, 5, PALETTE.outline);
-    rect(g, cx - 10 - Math.abs(scarfSway), 26 + by, 3, 3, PALETTE.scarfMid);
-
-    // Brazo delantero
-    rect(g, cx - 4 + armL, 26 + by, 8, 16, PALETTE.outline);
-    rect(g, cx - 3 + armL, 27 + by, 6, 11, PALETTE.jacketMid);
-    rect(g, cx + 1 + armL, 27 + by, 2, 10, PALETTE.jacketHi);
-    rect(g, cx - 3 + armL, 38 + by, 6, 3, PALETTE.skinMid);
+      rect(g, cx - 3 + armL, 26 + by, 7, 15, PAL.outline);
+      rect(g, cx - 2 + armL, 27 + by, 5, 10, bodyM);
+      rect(g, cx + 1 + armL, 27 + by, 2, 9, bodyH);
+      rect(g, cx - 2 + armL, 37 + by, 5, 3, skinM);
+    }
 
     // Cabeza de perfil
-    rect(g, cx - 10, 6 + by, 20, 18, PALETTE.outline);
-    // Rostro perfil
-    rect(g, cx - 4, 11 + by, 13, 12, PALETTE.skinMid);
-    rect(g, cx + 1, 11 + by, 8, 7, PALETTE.skinLight);
-    rect(g, cx - 4, 20 + by, 12, 3, PALETTE.skinShade);
-    // Nariz pixel
-    rect(g, cx + 9, 16 + by, 1, 2, PALETTE.skinLight);
-    // Ojo perfil
-    rect(g, cx + 4, 15 + by, 3, 4, PALETTE.eye);
-    rect(g, cx + 6, 15 + by, 1, 2, PALETTE.eyeGlint);
-    rect(g, cx + 3, 13 + by, 4, 1, PALETTE.hairDark);
-    // Oreja
-    rect(g, cx - 4, 15 + by, 2, 4, PALETTE.skinShade);
-
-    // Cabello lateral
-    rect(g, cx - 10, 5 + by, 20, 6, PALETTE.outline);
-    rect(g, cx - 9, 6 + by, 18, 6, PALETTE.hairMid);
-    rect(g, cx - 9, 11 + by, 6, 11, PALETTE.hairDark);
-    rect(g, cx - 7, 10 + by, 5, 6, PALETTE.hairMid);
-    rect(g, cx - 6, 6 + by, 11, 2, PALETTE.hairHi);
-    rect(g, cx + 2, 10 + by, 7, 3, PALETTE.hairMid);
-    rect(g, cx + 5, 11 + by, 4, 2, PALETTE.hairDark);
+    rect(g, cx - 10, 7 + by, 20, 16, PAL.outline);
+    rect(g, cx - 4, 12 + by, 13, 10, skinM);
+    rect(g, cx + 1, 12 + by, 8, 6, skinL);
+    rect(g, cx - 4, 20 + by, 12, 2, skinD);
+    rect(g, cx + 9, 16 + by, 1, 2, skinL);
+    if (isZombie) {
+      rect(g, cx + 4, 15 + by, 3, 3, PAL.outline);
+      rect(g, cx + 5, 16 + by, 1, 1, PAL.zEye);
+      rect(g, cx + 5, 19 + by, 4, 2, PAL.zStain);
+      rect(g, cx - 9, 6 + by, 16, 6, PAL.outline);
+      rect(g, cx - 8, 7 + by, 14, 4, PAL.zClothDark);
+    } else {
+      rect(g, cx + 4, 15 + by, 3, 4, PAL.eye);
+      rect(g, cx + 6, 15 + by, 1, 2, PAL.eyeGlint);
+      drawBowlCutHair(g, cx, by, "right");
+    }
   }
 
   g.restore();
 }
 
-function buildPlayerSprites() {
-  const dirs = ["down", "up", "left", "right"];
+function buildSpriteBank(isZombie) {
   const bank = {};
-  for (const dir of dirs) {
+  for (const dir of DIRS_8) {
     bank[dir] = [];
     for (let phase = 0; phase < 6; phase++) {
       const [c, g] = makeCanvas(SPRITE_SIZE, SPRITE_SIZE);
-      drawCharacterFrame(g, dir, phase);
+      drawCharacter8Dir(g, dir, phase, isZombie);
       bank[dir].push(c);
     }
   }
   return bank;
 }
 
-// ---- GENERACIÓN DE LA CALLE EN PIXEL ART ----
-const lampPositions = [110, 410, 710, 1010, 1310, 1610, 1830];
-const puddles = [
-  { x: 245, y: 218, w: 58, h: 14 },
-  { x: 560, y: 256, w: 46, h: 12 },
-  { x: 840, y: 212, w: 72, h: 16 },
-  { x: 1175, y: 262, w: 62, h: 14 },
-  { x: 1485, y: 224, w: 54, h: 13 },
-  { x: 1730, y: 258, w: 44, h: 11 }
-];
-
-function drawBuildingBlock(g, x, w, roofY, style) {
-  const baseColor = style === 0 ? PALETTE.wallMid : (style === 1 ? PALETTE.wallAlt : PALETTE.wallLight);
-  const darkColor = style === 2 ? PALETTE.wallMid : PALETTE.wallDark;
-  const h = NORTH_FACADE_BOTTOM - roofY;
-
-  // Cuerpo de fachada
-  rect(g, x, roofY, w, h, baseColor);
-  // Borde vertical derecho en sombra
-  rect(g, x + w - 4, roofY, 4, h, darkColor);
-  rect(g, x, roofY, 2, h, PALETTE.wallTrim);
-
-  // Cornisa superior
-  rect(g, x - 1, roofY - 4, w + 2, 5, PALETTE.wallTrim);
-  rect(g, x, roofY + 1, w, 3, PALETTE.wallShadow);
-
-  // Dither / desgaste sutil de pintura húmeda fría
-  for (let py = roofY + 6; py < NORTH_FACADE_BOTTOM - 6; py += 2) {
-    for (let px = x + 4; px < x + w - 6; px += 2) {
-      const n = hash2D(px, py);
-      if (n > 0.94) rect(g, px, py, 2, 2, darkColor);
-      else if (n < 0.03) rect(g, px, py, 2, 2, PALETTE.wallTrim);
+// ---- DIBUJO DEL MAPA PIXEL-ART ----
+function drawPuddle(g, p) {
+  const ry = Math.max(4, Math.floor(p.h / 2));
+  const rx = Math.floor(p.w / 2);
+  const pcx = p.x + rx;
+  const pcy = p.y + ry;
+  for (let dy = -ry; dy <= ry; dy += 2) {
+    const t = dy / ry;
+    const span = Math.round(rx * Math.sqrt(Math.max(0, 1 - t * t)));
+    if (span <= 2) continue;
+    const jitter = Math.round((hash2D(pcx, pcy + dy) - 0.5) * 6);
+    rect(g, pcx - span + jitter, pcy + dy, span * 2, 2, PAL.puddleDark);
+    if (Math.abs(dy) <= ry - 2 && span > 6) {
+      rect(g, pcx - span + 4 + jitter, pcy + dy, (span - 4) * 2, 2, PAL.puddleMid);
     }
   }
-
-  // Zócalo oscuro en la base
-  rect(g, x, NORTH_FACADE_BOTTOM - 12, w, 12, darkColor);
-  rect(g, x, NORTH_FACADE_BOTTOM - 13, w, 1, PALETTE.wallShadow);
-
-  // Ventanas superiores (2 pisos visibles)
-  const cols = Math.max(2, Math.floor((w - 24) / 36));
-  const gap = Math.floor((w - cols * 22) / (cols + 1));
-  for (let c = 0; c < cols; c++) {
-    const wx = x + gap + c * (22 + gap);
-    const wy = roofY + 16;
-    if (wy + 26 < NORTH_FACADE_BOTTOM - 46) {
-      const lit = hash2D(wx, wy) > 0.72;
-      rect(g, wx - 2, wy - 2, 26, 26, PALETTE.wallShadow);
-      rect(g, wx, wy, 22, 22, PALETTE.windowFrame);
-      rect(g, wx + 2, wy + 2, 18, 18, lit ? "#2b4d63" : PALETTE.windowGlass);
-      // Reflejo diagonal frío
-      rect(g, wx + 4, wy + 3, 5, 2, lit ? PALETTE.windowGlow : PALETTE.windowReflect);
-      rect(g, wx + 3, wy + 6, 3, 4, lit ? "#4f83a3" : PALETTE.windowReflect);
-      // Cruz de marco
-      rect(g, wx + 10, wy + 2, 2, 18, PALETTE.windowFrame);
-      rect(g, wx + 2, wy + 11, 18, 2, PALETTE.windowFrame);
-      // Repisa
-      rect(g, wx - 3, wy + 22, 28, 3, PALETTE.wallTrim);
-    }
-  }
-
-  // Planta baja: persiana metálica enrollada o puerta fría
-  const doorX = x + 16;
-  const shutterX = x + 54;
-  // Puerta de ingreso
-  rect(g, doorX - 2, NORTH_FACADE_BOTTOM - 38, 24, 38, PALETTE.wallShadow);
-  rect(g, doorX, NORTH_FACADE_BOTTOM - 36, 20, 36, PALETTE.shutterDark);
-  rect(g, doorX + 2, NORTH_FACADE_BOTTOM - 33, 16, 14, PALETTE.windowGlass);
-  rect(g, doorX + 4, NORTH_FACADE_BOTTOM - 31, 4, 8, PALETTE.windowReflect);
-  rect(g, doorX + 15, NORTH_FACADE_BOTTOM - 17, 2, 2, PALETTE.wallTrim);
-
-  // Cortina metálica enrollada si entra
-  if (shutterX + 54 < x + w - 10) {
-    const sw = Math.min(82, x + w - shutterX - 16);
-    rect(g, shutterX - 2, NORTH_FACADE_BOTTOM - 40, sw + 4, 40, PALETTE.wallShadow);
-    rect(g, shutterX, NORTH_FACADE_BOTTOM - 38, sw, 38, PALETTE.shutterMid);
-    for (let sy = NORTH_FACADE_BOTTOM - 36; sy < NORTH_FACADE_BOTTOM - 2; sy += 4) {
-      rect(g, shutterX, sy, sw, 1, PALETTE.shutterDark);
-      rect(g, shutterX, sy + 1, sw, 1, PALETTE.shutterHi);
-    }
-    // Toldo metálico oscuro
-    rect(g, shutterX - 4, NORTH_FACADE_BOTTOM - 44, sw + 8, 5, "#192636");
-    rect(g, shutterX - 4, NORTH_FACADE_BOTTOM - 40, sw + 8, 2, "#354b63");
-  }
-
-  // Tubo de desagüe lateral
-  rect(g, x + w - 9, roofY + 2, 3, h - 2, "#192431");
-  rect(g, x + w - 8, roofY + 2, 1, h - 2, "#384e66");
-
-  // Sombra proyectada por la fachada sobre la vereda
-  rect(g, x, NORTH_FACADE_BOTTOM, w, 6, "rgba(10, 16, 25, 0.45)");
+  rect(g, pcx - Math.floor(rx * 0.45), pcy - Math.floor(ry * 0.45), Math.floor(rx * 0.7), 2, PAL.puddleHi);
 }
 
-function buildStreetLayer() {
-  const [c, g] = makeCanvas(WORLD_W, VIEW_H);
-
-  // 1. Cielo nublado limeño en bandas frías
-  rect(g, 0, 0, WORLD_W, 40, PALETTE.skyTop);
-  rect(g, 0, 40, WORLD_W, 44, PALETTE.skyMid);
-  rect(g, 0, 84, WORLD_W, 56, PALETTE.skyLow);
-  // Nubes bajas sutiles en pixel art
-  for (let cx = 0; cx < WORLD_W; cx += 64) {
-    const h = 10 + Math.floor(hash2D(cx, 1) * 18);
-    rect(g, cx, 50 + (cx % 128 === 0 ? 4 : -4), 76, h, "rgba(46, 70, 96, 0.28)");
+function drawBuildingTopDown(g, b) {
+  // Vereda perimetral alrededor del edificio
+  rect(g, b.x - 48, b.y - 48, b.w + 96, b.h + 96, PAL.walkBase);
+  for (let y = Math.max(0, b.y - 48); y < Math.min(WORLD_H, b.y + b.h + 48); y += 24) {
+    rect(g, Math.max(0, b.x - 48), y, Math.min(WORLD_W, b.w + 96), 1, PAL.walkDark);
+  }
+  for (let x = Math.max(0, b.x - 48); x < Math.min(WORLD_W, b.x + b.w + 48); x += 32) {
+    rect(g, x, Math.max(0, b.y - 48), 1, Math.min(WORLD_H, b.h + 96), PAL.walkDark);
   }
 
-  // 2. Siluetas lejanas entre edificios
-  for (let bx = 0; bx < WORLD_W; bx += 96) {
-    const bh = 28 + Math.floor(hash2D(bx, 9) * 32);
-    rect(g, bx, NORTH_FACADE_BOTTOM - 88 - bh, 80, 90 + bh, "#14202e");
+  // Sardinel / borde
+  rect(g, b.x - 48, b.y + b.h + 44, b.w + 96, 4, PAL.curbTop);
+  rect(g, b.x - 48, b.y - 48, b.w + 96, 4, PAL.curbTop);
+
+  // Sombra proyectada por el edificio
+  rect(g, b.x + 6, b.y + b.h, b.w, 12, "rgba(6, 10, 18, 0.52)");
+
+  // Fachada sur visible (perspectiva 3/4)
+  const facadeH = 54;
+  const roofH = Math.max(24, b.h - facadeH);
+  const wallColor = b.style === 0 ? PAL.wallMid : (b.style === 1 ? PAL.wallLight : PAL.wallDark);
+
+  // Techo frío con borde
+  rect(g, b.x, b.y, b.w, roofH, PAL.roofDark);
+  rect(g, b.x + 6, b.y + 6, b.w - 12, roofH - 12, PAL.roofMid);
+  rect(g, b.x, b.y, b.w, 4, PAL.roofEdge);
+  rect(g, b.x, b.y + roofH - 4, b.w, 4, PAL.roofEdge);
+  rect(g, b.x, b.y, 4, roofH, PAL.roofEdge);
+  rect(g, b.x + b.w - 4, b.y, 4, roofH, PAL.roofEdge);
+
+  // Detalles sutiles de azotea (cajas de ventilación)
+  if (b.w >= 180 && roofH >= 80) {
+    rect(g, b.x + 28, b.y + 24, 34, 24, PAL.roofDark);
+    rect(g, b.x + 30, b.y + 26, 30, 20, PAL.wallMid);
+    rect(g, b.x + 34, b.y + 30, 22, 12, PAL.shutterDark);
   }
 
-  // 3. Fachadas a lo largo del lado norte
-  const buildings = [
-    { x: 0, w: 170, roof: 24, style: 0 },
-    { x: 170, w: 150, roof: 38, style: 1 },
-    { x: 320, w: 200, roof: 16, style: 2 },
-    { x: 520, w: 140, roof: 34, style: 0 },
-    { x: 660, w: 190, roof: 20, style: 1 },
-    { x: 850, w: 160, roof: 36, style: 2 },
-    { x: 1010, w: 210, roof: 18, style: 0 },
-    { x: 1220, w: 150, roof: 32, style: 1 },
-    { x: 1370, w: 180, roof: 22, style: 2 },
-    { x: 1550, w: 190, roof: 30, style: 0 },
-    { x: 1740, w: 180, roof: 20, style: 1 }
-  ];
-  buildings.forEach((b) => drawBuildingBlock(g, b.x, b.w, b.roof, b.style));
+  // Fachada frontal (perspectiva sur)
+  const fy = b.y + roofH;
+  rect(g, b.x, fy, b.w, facadeH, wallColor);
+  rect(g, b.x, fy, b.w, 3, PAL.wallTrim);
+  rect(g, b.x, fy + facadeH - 8, b.w, 8, PAL.wallDark);
 
-  // Cables aéreos finos cruzando en perspectiva
-  for (let i = 0; i < lampPositions.length - 1; i++) {
-    const x1 = lampPositions[i];
-    const x2 = lampPositions[i + 1];
-    for (let t = 0; t <= 40; t++) {
-      const f = t / 40;
-      const wx = x1 + (x2 - x1) * f;
-      const sag = Math.sin(f * Math.PI) * 10;
-      rect(g, wx, 96 + sag, 2, 1, "#121b26");
-      rect(g, wx, 102 + sag * 0.75, 2, 1, "#16212e");
-    }
-  }
-
-  // 4. Vereda norte (baldosas frías con grietas)
-  rect(g, 0, NORTH_FACADE_BOTTOM, WORLD_W, NORTH_CURB_Y - NORTH_FACADE_BOTTOM, PALETTE.walkBase);
-  for (let y = NORTH_FACADE_BOTTOM; y < NORTH_CURB_Y; y += 16) {
-    rect(g, 0, y, WORLD_W, 1, PALETTE.walkDark);
-    for (let x = 0; x < WORLD_W; x += 32) {
-      const off = ((y - NORTH_FACADE_BOTTOM) / 16) % 2 === 0 ? 0 : 16;
-      const tx = x + off;
-      rect(g, tx, y, 1, 16, PALETTE.walkDark);
-      const n = hash2D(tx, y);
-      if (n > 0.76) rect(g, tx + 2, y + 2, 26, 12, PALETTE.walkLight);
-      else if (n < 0.2) rect(g, tx + 4, y + 6, 10, 1, PALETTE.walkCrack);
-      if (n > 0.88) rect(g, tx + 10, y + 3, 2, 2, PALETTE.puddleDark);
-    }
-  }
-  // Sardinel / borde de la vereda norte
-  rect(g, 0, NORTH_CURB_Y - 3, WORLD_W, 3, PALETTE.curbTop);
-  rect(g, 0, NORTH_CURB_Y, WORLD_W, 6, PALETTE.curbFace);
-  // Alcantarillas / rejillas junto al borde
-  for (let gx = 195; gx < WORLD_W; gx += 460) {
-    rect(g, gx, NORTH_CURB_Y + 7, 26, 8, PALETTE.outline);
-    for (let s = 2; s < 24; s += 4) {
-      rect(g, gx + s, NORTH_CURB_Y + 8, 2, 6, PALETTE.curbFace);
-    }
-  }
-
-  // 5. Pista asfáltica fría
-  const roadTop = NORTH_CURB_Y + 6;
-  rect(g, 0, roadTop, WORLD_W, SOUTH_CURB_Y - roadTop, PALETTE.roadBase);
-  // Bandas sutiles de desgaste vehicular
-  rect(g, 0, roadTop + 14, WORLD_W, 12, PALETTE.roadDark);
-  rect(g, 0, roadTop + 44, WORLD_W, 2, PALETTE.roadDark);
-  rect(g, 0, SOUTH_CURB_Y - 26, WORLD_W, 12, PALETTE.roadDark);
-
-  // Grano pixelado sutil del asfalto
-  for (let y = roadTop; y < SOUTH_CURB_Y; y += 2) {
-    for (let x = 0; x < WORLD_W; x += 4) {
-      const n = hash2D(x, y);
-      if (n > 0.94) rect(g, x, y, 2, 2, PALETTE.roadSpeck);
-      else if (n < 0.05) rect(g, x, y, 2, 2, PALETTE.roadDark);
-    }
-  }
-
-  // Grietas finas en la pista
-  for (let kx = 80; kx < WORLD_W; kx += 240) {
-    let cx = kx;
-    let cy = roadTop + 16 + Math.floor(hash2D(kx, 3) * 60);
-    for (let s = 0; s < 10; s++) {
-      rect(g, cx, cy, 3, 1, PALETTE.outline);
-      cx += 4;
-      cy += hash2D(cx, cy) > 0.5 ? 2 : -1;
-    }
-  }
-
-  // Línea central discontinua desgastada
-  const centerY = Math.round((roadTop + SOUTH_CURB_Y) / 2) - 2;
-  for (let lx = 20; lx < WORLD_W; lx += 76) {
-    rect(g, lx, centerY, 44, 4, PALETTE.lanePaint);
-    rect(g, lx, centerY + 3, 44, 1, PALETTE.laneFade);
-    // Desgaste pixelado
-    rect(g, lx + 12, centerY, 4, 2, PALETTE.roadBase);
-    rect(g, lx + 30, centerY + 2, 6, 2, PALETTE.roadBase);
-  }
-
-  // Charcos fríos reflectantes (silueta escalonada orgánica)
-  puddles.forEach((p) => {
-    const ry = Math.max(4, Math.floor(p.h / 2));
-    const rx = Math.floor(p.w / 2);
-    const pcx = p.x + rx;
-    const pcy = p.y + ry;
-    for (let dy = -ry; dy <= ry; dy += 2) {
-      const t = dy / ry;
-      const span = Math.round(rx * Math.sqrt(Math.max(0, 1 - t * t)));
-      if (span <= 2) continue;
-      const jitter = Math.round((hash2D(pcx, pcy + dy) - 0.5) * 6);
-      rect(g, pcx - span + jitter, pcy + dy, span * 2, 2, PALETTE.puddleDark);
-      if (Math.abs(dy) <= ry - 2 && span > 6) {
-        rect(g, pcx - span + 4 + jitter, pcy + dy, (span - 4) * 2, 2, PALETTE.puddleMid);
+  // Ventanas / persianas frías en la fachada sur
+  for (let wx = b.x + 18; wx + 30 < b.x + b.w - 14; wx += 58) {
+    if (hash2D(wx, fy) > 0.45) {
+      rect(g, wx, fy + 10, 26, 22, PAL.winFrame);
+      rect(g, wx + 2, fy + 12, 22, 18, hash2D(wx + 3, fy) > 0.72 ? "#284c63" : PAL.winGlass);
+      rect(g, wx + 4, fy + 14, 6, 3, hash2D(wx + 3, fy) > 0.72 ? PAL.winGlow : PAL.winRefl);
+      rect(g, wx + 12, fy + 12, 2, 18, PAL.winFrame);
+      rect(g, wx - 2, fy + 32, 30, 3, PAL.wallTrim);
+    } else {
+      // Persiana metálica cerrada
+      rect(g, wx - 2, fy + 12, 38, facadeH - 12, PAL.shutterDark);
+      rect(g, wx, fy + 14, 34, facadeH - 14, PAL.shutterMid);
+      for (let sy = fy + 16; sy < fy + facadeH - 2; sy += 5) {
+        rect(g, wx, sy, 34, 1, PAL.shutterDark);
+        rect(g, wx, sy + 1, 34, 1, PAL.shutterHi);
       }
     }
-    rect(g, pcx - Math.floor(rx * 0.5), pcy - Math.floor(ry * 0.45), Math.floor(rx * 0.72), 2, PALETTE.puddleHi);
-    rect(g, pcx + 4, pcy + 2, Math.floor(rx * 0.28), 1, PALETTE.puddleHi);
-  });
+  }
+}
 
-  // 6. Vereda sur y muro bajo
-  rect(g, 0, SOUTH_CURB_Y, WORLD_W, 3, PALETTE.curbTop);
-  rect(g, 0, SOUTH_CURB_Y + 3, WORLD_W, SOUTH_PARAPET_Y - SOUTH_CURB_Y - 3, PALETTE.walkBase);
-  for (let y = SOUTH_CURB_Y + 3; y < SOUTH_PARAPET_Y; y += 16) {
-    rect(g, 0, y, WORLD_W, 1, PALETTE.walkDark);
+function buildWorldCanvas() {
+  const [c, g] = makeCanvas(WORLD_W, WORLD_H);
+
+  // Base de concreto frío (vereda / plaza)
+  rect(g, 0, 0, WORLD_W, WORLD_H, PAL.plazaAlt);
+  for (let y = 0; y < WORLD_H; y += 32) {
     for (let x = 0; x < WORLD_W; x += 32) {
-      rect(g, x, y, 1, 16, PALETTE.walkDark);
-      if (hash2D(x, y + 77) > 0.72) rect(g, x + 2, y + 2, 26, 12, PALETTE.walkLight);
+      rect(g, x, y, 31, 31, (x / 32 + y / 32) % 2 === 0 ? PAL.walkBase : PAL.plazaTile);
+      if (hash2D(x, y) > 0.85) rect(g, x + 5, y + 8, 10, 2, PAL.walkCrack);
     }
   }
-  // Borde inferior / parapeto oscuro
-  rect(g, 0, SOUTH_PARAPET_Y, WORLD_W, 4, PALETTE.curbTop);
-  rect(g, 0, SOUTH_PARAPET_Y + 4, WORLD_W, VIEW_H - SOUTH_PARAPET_Y - 4, "#0d1520");
-  for (let rx = 0; rx < WORLD_W; rx += 40) {
-    rect(g, rx, SOUTH_PARAPET_Y + 4, 2, 16, "#1a2838");
-  }
 
-  // 7. Pozos de luz fría sobre vereda y asfalto (bajo cada poste)
-  lampPositions.forEach((lx) => {
-    const gPool = g.createRadialGradient(lx, NORTH_CURB_Y + 8, 8, lx, NORTH_CURB_Y + 8, 118);
-    gPool.addColorStop(0, "rgba(130, 196, 232, 0.24)");
-    gPool.addColorStop(0.55, "rgba(86, 146, 186, 0.09)");
-    gPool.addColorStop(1, "rgba(0, 0, 0, 0)");
-    g.fillStyle = gPool;
-    g.fillRect(lx - 120, NORTH_FACADE_BOTTOM - 10, 240, 190);
+  // Avenidas horizontales
+  H_ROADS.forEach((hr) => {
+    rect(g, 0, hr.y, WORLD_W, hr.h, PAL.roadBase);
+    rect(g, 0, hr.y, WORLD_W, 4, PAL.curbFace);
+    rect(g, 0, hr.y + hr.h - 4, WORLD_W, 4, PAL.curbFace);
+    const cy = hr.y + hr.h / 2 - 2;
+    for (let x = 16; x < WORLD_W; x += 80) {
+      rect(g, x, cy, 44, 4, PAL.lane);
+      rect(g, x + 16, cy, 4, 2, PAL.roadBase);
+    }
   });
 
-  // Sombras suaves en los extremos de la avenida (cierran el mapa con niebla)
-  const fogL = g.createLinearGradient(0, 0, 72, 0);
-  fogL.addColorStop(0, "rgba(8, 13, 21, 0.92)");
-  fogL.addColorStop(1, "rgba(8, 13, 21, 0)");
-  g.fillStyle = fogL;
-  g.fillRect(0, 0, 72, VIEW_H);
+  // Calles verticales
+  V_ROADS.forEach((vr) => {
+    rect(g, vr.x, 0, vr.w, WORLD_H, PAL.roadBase);
+    rect(g, vr.x, 0, 4, WORLD_H, PAL.curbFace);
+    rect(g, vr.x + vr.w - 4, 0, 4, WORLD_H, PAL.curbFace);
+    const cx = vr.x + vr.w / 2 - 2;
+    for (let y = 16; y < WORLD_H; y += 80) {
+      rect(g, cx, y, 4, 44, PAL.lane);
+      rect(g, cx, y + 18, 2, 4, PAL.roadBase);
+    }
+  });
 
-  const fogR = g.createLinearGradient(WORLD_W - 72, 0, WORLD_W, 0);
-  fogR.addColorStop(0, "rgba(8, 13, 21, 0)");
-  fogR.addColorStop(1, "rgba(8, 13, 21, 0.92)");
-  g.fillStyle = fogR;
-  g.fillRect(WORLD_W - 72, 0, 72, VIEW_H);
+  // Grano asfalto sutil en intersecciones/calles
+  H_ROADS.forEach((hr) => {
+    for (let y = hr.y + 8; y < hr.y + hr.h - 8; y += 6) {
+      for (let x = 0; x < WORLD_W; x += 12) {
+        const n = hash2D(x, y);
+        if (n > 0.93) rect(g, x, y, 2, 2, PAL.roadSpeck);
+        else if (n < 0.06) rect(g, x, y, 2, 2, PAL.roadDark);
+      }
+    }
+  });
+
+  // Cruces peatonales fríos en cada intersección
+  H_ROADS.forEach((hr) => {
+    V_ROADS.forEach((vr) => {
+      for (let i = 0; i < 6; i++) {
+        rect(g, vr.x + 14 + i * 26, hr.y - 2, 14, 16, PAL.crosswalk);
+        rect(g, vr.x + 14 + i * 26, hr.y + hr.h - 14, 14, 16, PAL.crosswalk);
+        rect(g, vr.x - 2, hr.y + 14 + i * 26, 16, 14, PAL.crosswalk);
+        rect(g, vr.x + vr.w - 14, hr.y + 14 + i * 26, 16, 14, PAL.crosswalk);
+      }
+    });
+  });
+
+  // Charcos orgánicos
+  PUDDLES.forEach((p) => drawPuddle(g, p));
+
+  // Edificios sólidos con fachada fría
+  BUILDINGS.forEach((b) => drawBuildingTopDown(g, b));
+
+  // Luz fría de postes impresa en el suelo
+  LAMP_POSTS.forEach((lp) => {
+    const grd = g.createRadialGradient(lp.x, lp.y, 4, lp.x, lp.y, 72);
+    grd.addColorStop(0, "rgba(140, 204, 240, 0.2)");
+    grd.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grd;
+    g.fillRect(lp.x - 74, lp.y - 74, 148, 148);
+  });
 
   return c;
 }
 
-function drawLampPost(g, x, baseY) {
-  const topY = baseY - 98;
-  // Base
-  rect(g, x - 5, baseY - 6, 10, 6, PALETTE.lampDark);
-  rect(g, x - 4, baseY - 5, 8, 4, PALETTE.lampMid);
-  // Poste vertical
-  rect(g, x - 2, topY, 4, 93, PALETTE.lampDark);
-  rect(g, x - 1, topY, 2, 92, PALETTE.lampMid);
-  rect(g, x, topY, 1, 90, PALETTE.lampHi);
-  // Brazo hacia la pista
-  rect(g, x - 2, topY - 2, 18, 4, PALETTE.lampDark);
-  rect(g, x - 1, topY - 1, 16, 2, PALETTE.lampMid);
-  // Luminaria fría
-  rect(g, x + 10, topY + 2, 10, 4, PALETTE.lampDark);
-  rect(g, x + 11, topY + 5, 8, 3, PALETTE.lampBulb);
-
-  // Halo suave en pixel art
-  const halo = g.createRadialGradient(x + 15, topY + 8, 2, x + 15, topY + 8, 56);
-  halo.addColorStop(0, "rgba(218, 244, 255, 0.42)");
-  halo.addColorStop(0.35, "rgba(126, 186, 217, 0.16)");
-  halo.addColorStop(1, "rgba(0, 0, 0, 0)");
-  g.fillStyle = halo;
-  g.fillRect(x - 42, topY - 46, 114, 114);
+function drawLampPost(g, sx, sy) {
+  rect(g, sx - 4, sy - 4, 8, 5, PAL.lampDark);
+  rect(g, sx - 2, sy - 54, 4, 52, PAL.lampDark);
+  rect(g, sx - 1, sy - 54, 2, 50, PAL.lampMid);
+  rect(g, sx, sy - 52, 1, 46, PAL.lampHi);
+  rect(g, sx - 2, sy - 56, 12, 4, PAL.lampDark);
+  rect(g, sx + 5, sy - 52, 5, 3, PAL.lampBulb);
 }
 
-// ---- ESTADO DEL JUGADOR Y AMBIENTE ----
-const playerSprites = buildPlayerSprites();
-const streetCanvas = buildStreetLayer();
+// ---- ESTADO DEL JUEGO ----
+const playerSprites = buildSpriteBank(false);
+const zombieSprites = buildSpriteBank(true);
+const worldCanvas = buildWorldCanvas();
+const [fogCanvas, fogCtx] = makeCanvas(VIEW_W, VIEW_H);
+
+let unlocked = false;
+let gameOver = false;
+let camX = 0;
+let camY = 0;
+let shake = 0;
 
 const player = {
-  x: 280,
-  y: 232,
+  x: 1200,
+  y: 450,
+  hp: 100,
+  maxHp: 100,
+  hurtTimer: 0,
   dir: "right",
+  aimAngle: 0,
   moving: false,
   walkTime: 0,
   idleTime: 0,
   speedWalk: 112,
-  speedRun: 186
+  speedRun: 164,
+  ammo: MAX_AMMO,
+  reloading: false,
+  reloadTimer: 0,
+  fireCd: 0,
+  recoil: 0,
+  muzzleTimer: 0,
+  kills: 0
 };
 
-let camX = 0;
+let zombies = [];
+let tracers = [];
+let particles = [];
+let spawnTimer = 1.1;
 
-// Garúa fría sutil (llovizna fina limeña)
-const drizzle = Array.from({ length: 68 }, () => ({
+// Mouse en coordenadas de viewport interno (640x360)
+const mouse = { sx: VIEW_W * 0.65, sy: VIEW_H * 0.5, wx: 1260, wy: 450, down: false };
+
+// Garúa fría
+const drizzle = Array.from({ length: 64 }, () => ({
   x: Math.random() * VIEW_W,
   y: Math.random() * VIEW_H,
   len: 5 + Math.floor(Math.random() * 6),
   spd: 145 + Math.random() * 75,
-  alpha: 0.12 + Math.random() * 0.14
+  alpha: 0.14 + Math.random() * 0.14
 }));
 
-// Niebla fría rasante
-const mistBands = Array.from({ length: 6 }, (_, i) => ({
-  x: i * 140,
-  y: 162 + (i % 3) * 58,
-  w: 170 + (i % 2) * 50,
-  h: 22,
-  spd: 9 + (i % 3) * 4
-}));
+// ---- HUD ----
+function buildShellsUI() {
+  if (!elShells) return;
+  elShells.innerHTML = "";
+  for (let i = 0; i < MAX_AMMO; i++) {
+    const s = document.createElement("span");
+    s.className = "az-shell";
+    elShells.appendChild(s);
+  }
+}
+buildShellsUI();
 
-// ---- CONTROLES ----
+function syncHUD() {
+  if (elHpFill) {
+    const pct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
+    elHpFill.style.width = `${pct}%`;
+    elHpFill.classList.toggle("low", pct <= 35);
+  }
+  if (elKills) elKills.textContent = `☠ ${player.kills}`;
+  if (elAmmoCount) elAmmoCount.textContent = String(player.ammo);
+  if (elShells) {
+    const nodes = elShells.querySelectorAll(".az-shell");
+    nodes.forEach((n, idx) => n.classList.toggle("empty", idx >= player.ammo));
+  }
+  if (elReloadTag) {
+    if (player.reloading) {
+      elReloadTag.textContent = "RECARGANDO...";
+      elReloadTag.classList.remove("hidden", "warn");
+    } else if (player.ammo === 0) {
+      elReloadTag.textContent = "PULSA [R]";
+      elReloadTag.classList.remove("hidden");
+      elReloadTag.classList.add("warn");
+    } else {
+      elReloadTag.classList.add("hidden");
+    }
+  }
+}
+
+function showGameHUD(show) {
+  [elStatus, elAmmo, elHint].forEach((el) => el && el.classList.toggle("hidden", !show));
+}
+
+function resetGame() {
+  player.x = 1200;
+  player.y = 450;
+  player.hp = player.maxHp;
+  player.hurtTimer = 0;
+  player.ammo = MAX_AMMO;
+  player.reloading = false;
+  player.reloadTimer = 0;
+  player.fireCd = 0;
+  player.recoil = 0;
+  player.muzzleTimer = 0;
+  player.kills = 0;
+  player.dir = "right";
+  player.walkTime = 0;
+  player.idleTime = 0;
+  zombies = [];
+  tracers = [];
+  particles = [];
+  spawnTimer = 0.8;
+  shake = 0;
+  gameOver = false;
+  camX = Math.max(0, Math.min(WORLD_W - VIEW_W, player.x - VIEW_W / 2));
+  camY = Math.max(0, Math.min(WORLD_H - VIEW_H, player.y - VIEW_H / 2));
+  if (elGameOver) elGameOver.classList.add("hidden");
+  syncHUD();
+}
+
+// ---- DISPARO Y RECARGA ----
+function startReload() {
+  if (gameOver || player.reloading || player.ammo >= MAX_AMMO) return;
+  player.reloading = true;
+  player.reloadTimer = RELOAD_TIME;
+  playReloadSfx();
+  syncHUD();
+}
+
+function getGunOrigin() {
+  const gx = player.x + Math.cos(player.aimAngle) * 14;
+  const gy = player.y - 26 + Math.sin(player.aimAngle) * 10;
+  return { x: gx, y: gy };
+}
+
+function shoot() {
+  if (!unlocked || gameOver || player.reloading || player.fireCd > 0) return;
+  if (player.ammo <= 0) {
+    player.fireCd = 0.2;
+    playDryClick();
+    syncHUD();
+    return;
+  }
+  player.ammo--;
+  player.fireCd = FIRE_COOLDOWN;
+  player.recoil = 5;
+  player.muzzleTimer = 0.06;
+  shake = Math.min(7, shake + 3.4);
+  playGunshot();
+
+  const origin = getGunOrigin();
+  const dx = Math.cos(player.aimAngle);
+  const dy = Math.sin(player.aimAngle);
+  const maxDist = Math.min(260, Math.max(60, Math.hypot(mouse.wx - player.x, mouse.wy - (player.y - 22))));
+
+  // Raycast de bala (choca con edificios o con zombies visibles)
+  let hitX = origin.x + dx * maxDist;
+  let hitY = origin.y + dy * maxDist;
+  let hitZombie = null;
+  let hitStep = maxDist;
+
+  for (let d = 6; d <= maxDist; d += 5) {
+    const px = origin.x + dx * d;
+    const py = origin.y + dy * d;
+    if (pointHitsWall(px, py + 12, 2)) {
+      hitX = px;
+      hitY = py;
+      hitStep = d;
+      break;
+    }
+    // Comprobar impacto con zombies dentro del alcance del campo de visión
+    for (let i = 0; i < zombies.length; i++) {
+      const z = zombies[i];
+      if (z.hp <= 0) continue;
+      const distToZ = Math.hypot(px - z.x, py - (z.y - 24));
+      if (distToZ <= 18) {
+        hitZombie = z;
+        hitX = px;
+        hitY = py;
+        hitStep = d;
+        break;
+      }
+    }
+    if (hitZombie) break;
+  }
+
+  tracers.push({ x1: origin.x, y1: origin.y, x2: hitX, y2: hitY, life: 0.08 });
+
+  // Casquillo cayendo
+  particles.push({
+    x: origin.x - dy * 3,
+    y: origin.y + dx * 2,
+    vx: -dy * (28 + Math.random() * 14) - dx * 10,
+    vy: -36 - Math.random() * 18,
+    g: 180,
+    life: 0.45,
+    color: "#cbd5e1",
+    size: 2
+  });
+
+  if (hitZombie) {
+    hitZombie.hp -= 1;
+    hitZombie.hitFlash = 0.1;
+    hitZombie.x += dx * 12;
+    hitZombie.y += dy * 10;
+    if (pointHitsWall(hitZombie.x, hitZombie.y, ZOMBIE_R)) {
+      hitZombie.x -= dx * 12;
+      hitZombie.y -= dy * 10;
+    }
+    const dead = hitZombie.hp <= 0;
+    playHitSfx(dead);
+    for (let k = 0; k < (dead ? 12 : 6); k++) {
+      const ang = player.aimAngle + (Math.random() - 0.5) * 1.1;
+      const spd = 28 + Math.random() * 72;
+      particles.push({
+        x: hitX,
+        y: hitY,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 14,
+        g: 110,
+        life: dead ? 0.52 : 0.28,
+        color: k % 2 === 0 ? "#5b1e26" : "#6b8472",
+        size: dead ? 3 : 2
+      });
+    }
+    if (dead) {
+      player.kills++;
+      zombies = zombies.filter((z) => z !== hitZombie);
+    }
+  } else if (hitStep < maxDist) {
+    // Chispa contra pared fría
+    for (let k = 0; k < 4; k++) {
+      particles.push({
+        x: hitX,
+        y: hitY,
+        vx: -dx * 25 + (Math.random() - 0.5) * 40,
+        vy: -dy * 25 + (Math.random() - 0.5) * 40,
+        g: 90,
+        life: 0.22,
+        color: "#bae6fd",
+        size: 2
+      });
+    }
+  }
+
+  syncHUD();
+}
+
+// ---- ZOMBIES: APARECEN EN EL LÍMITE DEL CAMPO DE VISIÓN ----
+function spawnZombieAtVisionEdge() {
+  if (zombies.length >= 14) return;
+  for (let tries = 0; tries < 18; tries++) {
+    const ang = Math.random() * Math.PI * 2;
+    const dist = ZOMBIE_SPAWN_MIN_R + Math.random() * (ZOMBIE_SPAWN_MAX_R - ZOMBIE_SPAWN_MIN_R);
+    const zx = player.x + Math.cos(ang) * dist;
+    const zy = player.y + Math.sin(ang) * dist;
+    if (pointHitsWall(zx, zy, ZOMBIE_R + 4)) continue;
+    zombies.push({
+      x: zx,
+      y: zy,
+      hp: 2,
+      speed: 42 + Math.random() * 18,
+      dir: "down",
+      walkTime: Math.random() * 4,
+      hitFlash: 0,
+      atkCd: 0
+    });
+    return;
+  }
+}
+
+// ---- INPUT ----
 const keys = new Set();
 window.addEventListener("keydown", (e) => {
+  if (!unlocked) return;
   const k = e.key.toLowerCase();
-  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " ", "w", "a", "s", "d", "shift"].includes(k)) {
+  if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "shift", "r"].includes(k)) {
     e.preventDefault();
   }
   keys.add(k);
+  if (k === "r") startReload();
 });
-window.addEventListener("keyup", (e) => {
-  keys.delete(e.key.toLowerCase());
+window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
+window.addEventListener("blur", () => {
+  keys.clear();
+  mouse.down = false;
 });
-window.addEventListener("blur", () => keys.clear());
 
-// Volver al portal con transición coherente
-const backBtn = document.getElementById("az-back-btn");
-if (backBtn) {
-  backBtn.addEventListener("click", () => {
+function updateMousePos(e) {
+  const r = canvas.getBoundingClientRect();
+  if (r.width <= 0 || r.height <= 0) return;
+  mouse.sx = Math.max(0, Math.min(VIEW_W, ((e.clientX - r.left) / r.width) * VIEW_W));
+  mouse.sy = Math.max(0, Math.min(VIEW_H, ((e.clientY - r.top) / r.height) * VIEW_H));
+}
+canvas.addEventListener("mousemove", updateMousePos);
+canvas.addEventListener("mousedown", (e) => {
+  if (e.button !== 0 || !unlocked) return;
+  ensureAudio();
+  updateMousePos(e);
+  mouse.down = true;
+  shoot();
+});
+window.addEventListener("mouseup", () => { mouse.down = false; });
+
+if (elRetryBtn) {
+  elRetryBtn.addEventListener("click", () => {
+    ensureAudio();
+    resetGame();
+  });
+}
+if (elBackBtn) {
+  elBackBtn.addEventListener("click", () => {
     try { sessionStorage.setItem("ziwhats_crt_boot", "return"); } catch {}
   });
 }
 
 // ---- ACTUALIZACIÓN ----
 function update(dt) {
-  let mx = 0;
-  let my = 0;
+  if (!unlocked || gameOver) return;
+
+  // Movimiento WASD / Flechas
+  let mx = 0, my = 0;
   if (keys.has("a") || keys.has("arrowleft")) mx -= 1;
   if (keys.has("d") || keys.has("arrowright")) mx += 1;
   if (keys.has("w") || keys.has("arrowup")) my -= 1;
   if (keys.has("s") || keys.has("arrowdown")) my += 1;
 
-  const running = keys.has("shift");
   player.moving = mx !== 0 || my !== 0;
-
+  const running = keys.has("shift");
   if (player.moving) {
-    // Normalizar diagonal
     const len = Math.hypot(mx, my);
     mx /= len;
     my /= len;
-
     const spd = running ? player.speedRun : player.speedWalk;
-    player.x = Math.max(WALK_MIN_X, Math.min(WALK_MAX_X, player.x + mx * spd * dt));
-    player.y = Math.max(WALK_MIN_Y, Math.min(WALK_MAX_Y, player.y + my * spd * dt));
-
-    if (Math.abs(mx) >= Math.abs(my)) {
-      player.dir = mx < 0 ? "left" : "right";
-    } else {
-      player.dir = my < 0 ? "up" : "down";
-    }
-    player.walkTime += dt * (running ? 11 : 7.5);
+    moveWithCollision(player, mx * spd * dt, my * spd * dt, PLAYER_R);
+    player.walkTime += dt * (running ? 10.5 : 7.5);
   } else {
     player.idleTime += dt;
     player.walkTime = 0;
   }
 
-  // Cámara suave horizontal ajustada a la avenida
-  const targetCamX = Math.max(0, Math.min(WORLD_W - VIEW_W, player.x - VIEW_W * 0.5));
-  camX += (targetCamX - camX) * Math.min(1, dt * 8);
+  // Cámara centrada en el jugador
+  const targetCamX = Math.max(0, Math.min(WORLD_W - VIEW_W, player.x - VIEW_W / 2));
+  const targetCamY = Math.max(0, Math.min(WORLD_H - VIEW_H, player.y - VIEW_H / 2));
+  camX += (targetCamX - camX) * Math.min(1, dt * 9);
+  camY += (targetCamY - camY) * Math.min(1, dt * 9);
 
-  // Actualizar garúa y niebla
+  // Actualizar mouse en coordenadas del mundo y orientación (MANDA A DONDE APUNTAS!)
+  mouse.wx = mouse.sx + camX;
+  mouse.wy = mouse.sy + camY;
+  player.aimAngle = Math.atan2(mouse.wy - (player.y - 18), mouse.wx - player.x);
+  player.dir = angleToDir8(player.aimAngle);
+
+  // Cooldowns de arma
+  if (player.fireCd > 0) player.fireCd = Math.max(0, player.fireCd - dt);
+  if (player.recoil > 0) player.recoil = Math.max(0, player.recoil - dt * 28);
+  if (player.muzzleTimer > 0) player.muzzleTimer = Math.max(0, player.muzzleTimer - dt);
+  if (player.hurtTimer > 0) player.hurtTimer = Math.max(0, player.hurtTimer - dt);
+  if (shake > 0) shake = Math.max(0, shake - dt * 22);
+
+  if (player.reloading) {
+    player.reloadTimer -= dt;
+    if (player.reloadTimer <= 0) {
+      player.reloading = false;
+      player.ammo = MAX_AMMO;
+      syncHUD();
+    }
+  } else if (mouse.down && player.fireCd <= 0 && player.ammo > 0) {
+    shoot();
+  }
+
+  // Spawneo de zombies desde el límite de tu visión
+  spawnTimer -= dt;
+  if (spawnTimer <= 0) {
+    spawnZombieAtVisionEdge();
+    spawnTimer = Math.max(1.05, 2.3 - player.kills * 0.04);
+  }
+
+  // Actualizar zombies
+  for (let i = 0; i < zombies.length; i++) {
+    const z = zombies[i];
+    if (z.hitFlash > 0) z.hitFlash = Math.max(0, z.hitFlash - dt);
+    if (z.atkCd > 0) z.atkCd = Math.max(0, z.atkCd - dt);
+
+    const dx = player.x - z.x;
+    const dy = player.y - z.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 4) {
+      const ux = dx / dist;
+      const uy = dy / dist;
+      moveWithCollision(z, ux * z.speed * dt, uy * z.speed * dt, ZOMBIE_R);
+      z.dir = angleToDir8(Math.atan2(uy, ux));
+      z.walkTime += dt * 4.6;
+    }
+
+    // Separación leve entre zombies
+    for (let j = i + 1; j < zombies.length; j++) {
+      const z2 = zombies[j];
+      const sx = z.x - z2.x;
+      const sy = z.y - z2.y;
+      const sd = Math.hypot(sx, sy);
+      if (sd > 0 && sd < 22) {
+        const push = (22 - sd) * 0.25;
+        moveWithCollision(z, (sx / sd) * push * dt * 10, (sy / sd) * push * dt * 10, ZOMBIE_R);
+      }
+    }
+
+    // Mordida al jugador
+    if (dist < 22 && z.atkCd <= 0 && player.hurtTimer <= 0) {
+      z.atkCd = 0.85;
+      player.hurtTimer = 0.55;
+      player.hp = Math.max(0, player.hp - 18);
+      shake = 6;
+      playPlayerHurtSfx();
+      syncHUD();
+      if (player.hp <= 0) {
+        gameOver = true;
+        if (elGoStats) elGoStats.textContent = `Zombies eliminados: ${player.kills}`;
+        if (elGameOver) elGameOver.classList.remove("hidden");
+      }
+    }
+  }
+
+  // Trazadores y partículas
+  for (let i = tracers.length - 1; i >= 0; i--) {
+    tracers[i].life -= dt;
+    if (tracers[i].life <= 0) tracers.splice(i, 1);
+  }
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += p.g * dt;
+    p.life -= dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+
+  // Garúa fría
   for (let i = 0; i < drizzle.length; i++) {
     const d = drizzle[i];
     d.x -= d.spd * 0.14 * dt;
     d.y += d.spd * dt;
     if (d.y > VIEW_H + 10) {
       d.y = -10;
-      d.x = Math.random() * (VIEW_W + 40);
+      d.x = Math.random() * (VIEW_W + 30);
     }
     if (d.x < -10) d.x = VIEW_W + 10;
-  }
-
-  for (let i = 0; i < mistBands.length; i++) {
-    const m = mistBands[i];
-    m.x -= m.spd * dt;
-    if (m.x + m.w < -40) m.x = VIEW_W + 30;
   }
 }
 
 // ---- RENDERIZADO ----
-function render(now) {
-  const cx = Math.round(camX);
-  const px = Math.round(player.x - cx);
-  const py = Math.round(player.y);
-
-  // Capa base: calle pixel art
-  ctx.drawImage(streetCanvas, cx, 0, VIEW_W, VIEW_H, 0, 0, VIEW_W, VIEW_H);
-
-  // Brillo animado sutil en charcos visibles
-  const shimmer = Math.floor(now / 380) % 2;
-  for (let i = 0; i < puddles.length; i++) {
-    const p = puddles[i];
-    const sx = p.x - cx;
-    if (sx + p.w < 0 || sx > VIEW_W) continue;
-    rect(ctx, sx + 10 + shimmer * 8, p.y + 6, 10, 1, "rgba(170, 214, 240, 0.35)");
+function getFrame(bank, dir, moving, walkT, idleT) {
+  const frames = bank[dir] || bank.right;
+  if (moving) {
+    const idx = Math.abs(Math.floor(walkT)) % 4;
+    return frames[2 + idx] || frames[0];
   }
+  const idx = Math.abs(Math.floor(idleT * 1.4)) % 2;
+  return frames[idx] || frames[0];
+}
 
-  // Lista ordenada por Y para que el jugador pase por delante/detrás de postes
-  const drawList = [];
-  for (let i = 0; i < lampPositions.length; i++) {
-    const lx = lampPositions[i];
-    if (lx < cx - 80 || lx > cx + VIEW_W + 80) continue;
-    drawList.push({
-      y: NORTH_CURB_Y,
-      draw: () => drawLampPost(ctx, Math.round(lx - cx), NORTH_CURB_Y)
+function drawWeapon(g, px, py) {
+  const ang = player.aimAngle;
+  const dist = 10 - player.recoil;
+  const wx = Math.round(px + Math.cos(ang) * dist);
+  const wy = Math.round(py - 22 + Math.sin(ang) * (dist * 0.72));
+
+  g.save();
+  g.translate(wx, wy);
+  g.rotate(ang);
+  // Pistola pixel art compacta
+  rect(g, -2, -2, 11, 5, PAL.gunDark);
+  rect(g, 0, -2, 9, 2, PAL.gunHi);
+  rect(g, 0, 0, 7, 2, PAL.gunMid);
+  rect(g, -1, 2, 4, 4, PAL.gunDark);
+
+  // Destello de disparo
+  if (player.muzzleTimer > 0) {
+    rect(g, 9, -4, 7, 8, "rgba(254, 240, 138, 0.88)");
+    rect(g, 11, -2, 9, 4, "#ffffff");
+  }
+  g.restore();
+}
+
+function drawAimReticle(g, sx, sy, now) {
+  const pulse = player.reloading ? 0.5 : (player.muzzleTimer > 0 ? 1 : 0.85);
+  const r = player.muzzleTimer > 0 ? 10 : 8;
+  const col = player.reloading
+    ? "rgba(253, 230, 138, 0.85)"
+    : (player.ammo === 0 ? "rgba(248, 113, 113, 0.9)" : `rgba(186, 230, 253, ${pulse})`);
+
+  g.save();
+  g.translate(Math.round(sx), Math.round(sy));
+  g.strokeStyle = col;
+  g.lineWidth = 1.5;
+  if (player.reloading) g.setLineDash([3, 3]);
+  g.beginPath();
+  // Círculo aplanado en el suelo (perspectiva RPG 3/4)
+  g.ellipse(0, 0, r, r * 0.72, 0, 0, Math.PI * 2);
+  g.stroke();
+  g.setLineDash([]);
+
+  // Punto central
+  g.fillStyle = col;
+  g.fillRect(-1, -1, 2, 2);
+
+  // Arco sutil de recarga alrededor de la mira
+  if (player.reloading) {
+    const prog = 1 - Math.max(0, player.reloadTimer / RELOAD_TIME);
+    g.strokeStyle = "#fde68a";
+    g.lineWidth = 2;
+    g.beginPath();
+    g.arc(0, 0, r + 4, -Math.PI / 2, -Math.PI / 2 + prog * Math.PI * 2);
+    g.stroke();
+  }
+  void now;
+  g.restore();
+}
+
+function render(now) {
+  const shX = shake > 0 ? (Math.random() - 0.5) * shake : 0;
+  const shY = shake > 0 ? (Math.random() - 0.5) * shake : 0;
+  const cx = Math.round(camX + shX);
+  const cy = Math.round(camY + shY);
+
+  // 1. Mapa frío base
+  ctx.fillStyle = PAL.void;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  ctx.drawImage(worldCanvas, cx, cy, VIEW_W, VIEW_H, 0, 0, VIEW_W, VIEW_H);
+
+  // 2. Entidades ordenadas por Y (zombies FUERA del campo de visión NO se dibujan)
+  const drawables = [];
+
+  for (let i = 0; i < LAMP_POSTS.length; i++) {
+    const lp = LAMP_POSTS[i];
+    if (lp.x < cx - 40 || lp.x > cx + VIEW_W + 40 || lp.y < cy - 70 || lp.y > cy + VIEW_H + 40) continue;
+    drawables.push({
+      y: lp.y,
+      draw: () => drawLampPost(ctx, Math.round(lp.x - cx), Math.round(lp.y - cy))
     });
   }
 
-  drawList.push({
-    y: py,
-    draw: () => {
-      // Sombra en los pies
-      ctx.fillStyle = "rgba(6, 11, 18, 0.48)";
-      ctx.fillRect(px - 12, py - 3, 24, 5);
-      ctx.fillRect(px - 9, py - 4, 18, 7);
-
-      // Reflejo leve si pisa un charco
-      for (let i = 0; i < puddles.length; i++) {
-        const p = puddles[i];
-        if (player.x > p.x && player.x < p.x + p.w && player.y > p.y - 4 && player.y < p.y + p.h + 4) {
+  for (let i = 0; i < zombies.length; i++) {
+    const z = zombies[i];
+    const distFromPlayer = Math.hypot(z.x - player.x, z.y - player.y);
+    if (distFromPlayer > VISION_VISIBLE_R) continue; // INVISIBLE fuera del campo de visión
+    const zsx = Math.round(z.x - cx);
+    const zsy = Math.round(z.y - cy);
+    drawables.push({
+      y: z.y,
+      draw: () => {
+        ctx.fillStyle = "rgba(5, 9, 16, 0.5)";
+        ctx.fillRect(zsx - 11, zsy - 3, 22, 5);
+        const frame = getFrame(zombieSprites, z.dir, true, z.walkTime, 0);
+        if (z.hitFlash > 0) {
           ctx.save();
-          ctx.globalAlpha = 0.2;
-          ctx.translate(px, py + 4);
-          ctx.scale(1, -0.35);
-          ctx.drawImage(getActiveFrame(), -SPRITE_SIZE / 2, -60);
+          ctx.filter = "brightness(2.1)";
+          ctx.drawImage(frame, zsx - SPRITE_SIZE / 2, zsy - 60);
           ctx.restore();
-          break;
+        } else {
+          ctx.drawImage(frame, zsx - SPRITE_SIZE / 2, zsy - 60);
         }
       }
+    });
+  }
 
-      // Sprite 64x64 exacto del jugador
-      const sprite = getActiveFrame();
-      ctx.drawImage(sprite, px - SPRITE_SIZE / 2, py - 60);
+  const psx = Math.round(player.x - cx);
+  const psy = Math.round(player.y - cy);
+  drawables.push({
+    y: player.y,
+    draw: () => {
+      // Sombra en pies
+      ctx.fillStyle = "rgba(5, 9, 16, 0.55)";
+      ctx.fillRect(psx - 12, psy - 3, 24, 5);
+      const facingUp = player.dir === "up" || player.dir === "up_left" || player.dir === "up_right";
+      if (facingUp) drawWeapon(ctx, psx, psy);
+      const frame = getFrame(playerSprites, player.dir, player.moving, player.walkTime, player.idleTime);
+      ctx.save();
+      if (player.hurtTimer > 0 && Math.floor(now / 70) % 2 === 0) ctx.globalAlpha = 0.55;
+      ctx.drawImage(frame, psx - SPRITE_SIZE / 2, psy - 60);
+      ctx.restore();
+      if (!facingUp) drawWeapon(ctx, psx, psy);
     }
   });
 
-  drawList.sort((a, b) => a.y - b.y);
-  for (let i = 0; i < drawList.length; i++) {
-    drawList[i].draw();
-  }
+  drawables.sort((a, b) => a.y - b.y);
+  for (let i = 0; i < drawables.length; i++) drawables[i].draw();
 
-  // Niebla baja sutil
-  for (let i = 0; i < mistBands.length; i++) {
-    const m = mistBands[i];
-    ctx.fillStyle = "rgba(116, 152, 184, 0.045)";
-    ctx.fillRect(Math.round(m.x), m.y, m.w, m.h);
+  // 3. Trazadores de bala y partículas
+  for (let i = 0; i < tracers.length; i++) {
+    const tr = tracers[i];
+    ctx.strokeStyle = `rgba(224, 242, 254, ${Math.min(1, tr.life * 14)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(tr.x1 - cx, tr.y1 - cy);
+    ctx.lineTo(tr.x2 - cx, tr.y2 - cy);
+    ctx.stroke();
   }
+  for (let i = 0; i < particles.length; i++) {
+    const p = particles[i];
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2.5));
+    rect(ctx, p.x - cx, p.y - cy, p.size, p.size, p.color);
+  }
+  ctx.globalAlpha = 1;
 
-  // Garúa fría pixelada
+  // 4. Garúa fría
   for (let i = 0; i < drizzle.length; i++) {
     const d = drizzle[i];
     ctx.fillStyle = `rgba(176, 212, 238, ${d.alpha})`;
     ctx.fillRect(Math.round(d.x), Math.round(d.y), 1, d.len);
   }
 
-  // Viñeta fría muy leve
-  const vig = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, 190, VIEW_W / 2, VIEW_H / 2, 390);
-  vig.addColorStop(0, "rgba(0,0,0,0)");
-  vig.addColorStop(1, "rgba(5, 10, 18, 0.42)");
-  ctx.fillStyle = vig;
-  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-}
+  // 5. CAMPO DE VISIÓN NUBLADO (foco pequeño alrededor del jugador)
+  fogCtx.clearRect(0, 0, VIEW_W, VIEW_H);
+  fogCtx.globalCompositeOperation = "source-over";
+  fogCtx.fillStyle = "rgba(6, 11, 19, 0.92)";
+  fogCtx.fillRect(0, 0, VIEW_W, VIEW_H);
 
-function getActiveFrame() {
-  const frames = playerSprites[player.dir] || playerSprites.right;
-  if (player.moving) {
-    const idx = Math.abs(Math.floor(player.walkTime)) % 4;
-    return frames[2 + idx] || frames[0];
+  fogCtx.globalCompositeOperation = "destination-out";
+  const fg = fogCtx.createRadialGradient(psx, psy - 16, VISION_CLEAR_R, psx, psy - 16, VISION_FADE_R);
+  fg.addColorStop(0, "rgba(0, 0, 0, 1)");
+  fg.addColorStop(0.68, "rgba(0, 0, 0, 0.72)");
+  fg.addColorStop(1, "rgba(0, 0, 0, 0)");
+  fogCtx.fillStyle = fg;
+  fogCtx.beginPath();
+  fogCtx.arc(psx, psy - 16, VISION_FADE_R, 0, Math.PI * 2);
+  fogCtx.fill();
+  fogCtx.globalCompositeOperation = "source-over";
+
+  ctx.drawImage(fogCanvas, 0, 0);
+
+  // Halo suave en el borde de la niebla
+  const rim = ctx.createRadialGradient(psx, psy - 16, VISION_CLEAR_R, psx, psy - 16, VISION_FADE_R);
+  rim.addColorStop(0, "rgba(126, 186, 217, 0)");
+  rim.addColorStop(0.85, "rgba(86, 128, 160, 0.08)");
+  rim.addColorStop(1, "rgba(8, 14, 24, 0.25)");
+  ctx.fillStyle = rim;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+  // 6. Círculo de puntería en el suelo (siempre legible incluso en penumbra)
+  if (!gameOver) {
+    drawAimReticle(ctx, mouse.sx, mouse.sy, now);
   }
-  const idx = Math.abs(Math.floor(player.idleTime * 1.4)) % 2;
-  return frames[idx] || frames[0];
 }
 
 // ---- BUCLE PRINCIPAL ----
@@ -913,4 +1495,41 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-requestAnimationFrame(loop);
+// ---- PUERTA DE ACCESO (CLAVE EXACTA: "AZ LIMA") ----
+function unlockGame() {
+  unlocked = true;
+  if (elGate) elGate.classList.add("hidden");
+  showGameHUD(true);
+  resetGame();
+  requestAnimationFrame(loop);
+}
+
+function initAuthGate() {
+  let authed = false;
+  try { authed = sessionStorage.getItem("ziwhats_az_auth") === "1"; } catch {}
+  if (authed) {
+    unlockGame();
+    return;
+  }
+  showGameHUD(false);
+  if (elGate) elGate.classList.remove("hidden");
+  // Renderizar un cuadro oscuro de fondo
+  ctx.fillStyle = PAL.void;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  setTimeout(() => elGateInput && elGateInput.focus(), 50);
+
+  if (elGateForm) {
+    elGateForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = elGateInput ? elGateInput.value : "";
+      if (val !== AZ_ACCESS_KEY) {
+        if (elGateErr) elGateErr.textContent = "Clave incorrecta. Respeta mayúsculas y el espacio.";
+        return;
+      }
+      try { sessionStorage.setItem("ziwhats_az_auth", "1"); } catch {}
+      unlockGame();
+    });
+  }
+}
+
+initAuthGate();

@@ -6,7 +6,7 @@
   <title>Palitos War: Dioses &amp; Titanes · Universo Ziwhats</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%239a3412' stroke='%23f6c445' stroke-width='4'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fff0a8'%3E%E2%9A%94%3C/text%3E%3C/svg%3E" />
   <meta name="description" content="Arena de combate elemental con 9 deidades, duelos en línea P2P, votación de escenarios, modo historia, choque de ultimates y arenas destructibles." />
-  <link rel="stylesheet" href="styles.css?v=20261225c" />
+  <link rel="stylesheet" href="styles.css?v=20261225d" />
   <link rel="preload" as="image" href="img/story/greek_01_gods.jpg" />
   <link rel="preload" as="image" href="img/story/greek_02_humans.jpg" />
   <link rel="preload" as="image" href="img/story/greek_03_shadow.jpg" />
@@ -87,6 +87,7 @@
               <option value="normal" selected>Normal</option>
               <option value="god">Dios</option>
             </select>
+            <span class="diff-lock-note hidden" id="diff-lock-note">🔒 Bloqueada en Modo Historia (inicia Nueva Partida para cambiar).</span>
           </div>
 
           <div class="settings-row">
@@ -401,6 +402,7 @@
       </div>
       <div class="story-map-top-actions">
         <span class="story-badge gold-badge" id="story-map-coins">🪙 100</span>
+        <span class="story-badge story-diff-badge" id="story-map-diff" title="Dificultad bloqueada para esta partida. Crea una Nueva Partida para cambiarla.">🔒 Normal</span>
         <span class="story-badge" id="story-map-progress">0 / 14 niveles</span>
         <button type="button" class="pill-btn" id="btn-story-watch-intro">Ver Prólogo</button>
         <button type="button" class="pill-btn" id="btn-story-map-menu">← Menú</button>
@@ -726,8 +728,18 @@
         <button type="button" class="pill-btn" id="btn-story-save-close" aria-label="Cerrar">✕</button>
       </div>
       <div class="story-save-summary hidden" id="story-save-summary">
-        <strong id="story-save-progress-txt">Progreso guardado: 0 / 11 niveles</strong>
+        <strong id="story-save-progress-txt">Progreso guardado: 0 / 14 niveles</strong>
         <span id="story-save-gear-txt">Armadura: Armadura del Rayo · 0 habilidades</span>
+        <span id="story-save-diff-txt">🔒 Dificultad bloqueada: Normal</span>
+      </div>
+      <div class="story-diff-picker" id="story-diff-picker">
+        <span class="cosmetic-label" id="story-diff-picker-label">Dificultad para Nueva Partida</span>
+        <div class="story-diff-row" role="radiogroup" aria-label="Dificultad de la nueva partida">
+          <button type="button" class="chip-btn story-diff-btn" data-story-diff="easy">Fácil</button>
+          <button type="button" class="chip-btn story-diff-btn active" data-story-diff="normal">Normal</button>
+          <button type="button" class="chip-btn story-diff-btn" data-story-diff="god">Dios</button>
+        </div>
+        <span class="story-diff-hint">Una vez creada la partida, no podrás cambiar la dificultad hasta empezar una Nueva Partida.</span>
       </div>
       <p class="arena-note" id="story-save-desc">Controlas a Voltaris, el Dios del Rayo. Ábrete camino contra guardias, golems y protectores hasta Solarius.</p>
       <div class="story-save-actions">
@@ -807,6 +819,6 @@
       inPalitos: true
     };
   </script>
-  <script type="module" src="render_js/main.js?v=20261225c"></script>
+  <script type="module" src="render_js/main.js?v=20261225d"></script>
 </body>
 </html>
