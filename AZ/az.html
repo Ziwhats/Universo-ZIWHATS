@@ -2,10 +2,10 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>A-Z · Miraflores · Universo Ziwhats</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23121427' stroke='%23438594' stroke-width='4'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='28' font-weight='700' text-anchor='middle' fill='%23bfe8eb'%3EAZ%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="az.css?v=20261226a" />
+  <link rel="stylesheet" href="az.css?v=20261226d" />
 </head>
 <body>
   <main class="az-stage" aria-label="A-Z">
@@ -23,16 +23,12 @@
             </linearGradient>
           </defs>
           <rect x="0" y="0" width="64" height="112" fill="url(#holoScan)" opacity="0.28"/>
-          <!-- Head -->
           <circle id="holo-head" class="holo-zone" cx="32" cy="16" r="10"/>
-          <!-- Torso -->
           <path id="holo-torso" class="holo-zone" d="M21 30 L43 30 L45 64 L19 64 Z"/>
-          <!-- Arms -->
           <g id="holo-arms" class="holo-zone">
             <path d="M11 32 L19 32 L17 64 L9 64 Z"/>
             <path d="M45 32 L53 32 L55 64 L47 64 Z"/>
           </g>
-          <!-- Legs -->
           <g id="holo-legs" class="holo-zone">
             <path d="M20 67 L30 67 L29 104 L19 104 Z"/>
             <path d="M34 67 L44 67 L45 104 L35 104 Z"/>
@@ -47,47 +43,211 @@
         </div>
         <div class="az-hp-track"><div class="az-hp-fill" id="az-hp-fill"></div></div>
         <div class="az-holo-status ok" id="az-holo-status">ESTADO: ÓPTIMO</div>
+        <div class="az-falls-row" id="az-falls-row" title="Caídas antes de perder">
+          <span class="az-fall-dot" id="fall-dot-1"></span>
+          <span class="az-fall-dot" id="fall-dot-2"></span>
+          <span class="az-fall-dot skull" id="fall-dot-3"></span>
+        </div>
         <ul class="az-injuries-list" id="az-injuries-list"></ul>
       </div>
     </div>
 
-    <!-- TOP-RIGHT: COMPACT COUNTERS + BAG / PAUSE BUTTONS -->
+    <!-- TOP-RIGHT: ZONE / POINTS, KILLS, QUICK CONTROLS, BAG & PAUSE -->
     <div class="az-topright hidden" id="az-topright">
+      <div class="az-points-pill hidden" id="az-points-pill">◈ 0 pts</div>
       <div class="az-zone-pill" id="az-zone-pill">Parque Kennedy</div>
       <div class="az-kills" id="az-kills" title="Eliminados">☠ 0</div>
-      <button type="button" class="az-icon-btn" id="az-bag-btn" title="Mochila [I / Tab]">🎒 <span id="az-bag-count">3</span></button>
+      <button type="button" class="az-icon-btn" id="az-ctrl-quick" title="Cambiar controles (Teclado / Joystick)">⌨</button>
+      <button type="button" class="az-icon-btn" id="az-bag-btn" title="Mochila [I / Tab]">🎒 <span id="az-bag-count">4</span></button>
       <button type="button" class="az-icon-btn" id="az-pause-btn" title="Pausa [ESC]">⏸</button>
     </div>
 
-    <!-- TOP-CENTER: SPECIAL ZOMBIE ALERT -->
+    <!-- TOP-CENTER: ALERTS -->
     <div class="az-special-alert hidden" id="az-special-alert" aria-live="polite"></div>
 
-    <!-- BOTTOM-LEFT: AMMO (8 / ∞) + STAMINA -->
+    <!-- FIERY ROMAN NUMERAL ROUND BANNER (flies to bottom-left corner!) -->
+    <div class="az-round-banner hidden" id="az-round-banner" aria-live="assertive">
+      <span class="az-fire-roman" id="az-round-banner-txt">I</span>
+    </div>
+
+    <!-- BOTTOM-LEFT: BURNING ROMAN ROUND BADGE (ROUNDS MODE) -->
+    <div class="az-round-corner hidden" id="az-round-corner" aria-label="Ronda actual">
+      <span class="az-round-corner-lbl">RONDA</span>
+      <strong class="az-round-corner-num" id="az-round-corner-num">I</strong>
+    </div>
+
+    <!-- BOTTOM-LEFT: WEAPON / AMMO + STAMINA -->
     <div class="az-ammo hidden" id="az-ammo" aria-live="polite">
+      <div class="az-weapon-pill hidden" id="az-weapon-pill">Pistola 9mm</div>
       <div class="az-shells" id="az-shells"></div>
       <div class="az-ammo-txt">
-        <strong id="az-ammo-count">8</strong><span> / ∞</span>
+        <strong id="az-ammo-count">8</strong><span id="az-mags-count"> / ∞</span>
         <em class="az-reload-tag hidden" id="az-reload-tag">RECARGANDO...</em>
       </div>
-      <div class="az-stam-wrap" title="Energía (Shift correr)">
+      <div class="az-stam-wrap" title="Energía (Shift correr · Ctrl deslizar)">
         <span class="az-stam-lbl" id="az-stam-lbl">ESTAMINA</span>
         <div class="az-stam-track"><div class="az-stam-fill" id="az-stam-fill"></div></div>
       </div>
     </div>
 
-    <!-- BOTTOM-CENTER: MINIMAL HINT -->
+    <!-- DESKTOP KEYBOARD HINT -->
     <div class="az-hud-hint hidden" id="az-hud-hint" aria-hidden="true">
-      <span>WASD mover</span>
-      <span class="dot">·</span>
-      <span>SHIFT correr</span>
-      <span class="dot">·</span>
-      <span>E puerta</span>
-      <span class="dot">·</span>
-      <span>R recargar</span>
-      <span class="dot">·</span>
-      <span>I mochila</span>
-      <span class="dot">·</span>
+      <span>WASD mover</span><span class="dot">·</span>
+      <span>SHIFT correr</span><span class="dot">·</span>
+      <span>CTRL deslizar</span><span class="dot">·</span>
+      <span>E interactuar / reanimar</span><span class="dot">·</span>
+      <span>R recargar</span><span class="dot">·</span>
       <span>ESC pausa</span>
+    </div>
+
+    <!-- TOUCH / MOBILE VIRTUAL JOYSTICKS (SHOWN WHEN CONTROLES = JOYSTICK) -->
+    <div class="az-touch-layer hidden" id="az-touch-layer" aria-label="Controles táctiles">
+      <div class="az-joy-zone left" id="touch-move-joy">
+        <div class="az-joy-base">
+          <div class="az-joy-knob" id="touch-move-knob"></div>
+        </div>
+        <span class="az-joy-lbl">MOVER</span>
+      </div>
+
+      <div class="az-touch-actions">
+        <button type="button" class="az-tbtn" id="tbtn-run" aria-pressed="false" title="Correr">⚡</button>
+        <button type="button" class="az-tbtn slide" id="tbtn-slide" title="Deslizar">💨</button>
+        <button type="button" class="az-tbtn" id="tbtn-door" title="Interactuar / Reanimar">E</button>
+        <button type="button" class="az-tbtn" id="tbtn-reload" title="Recargar">R</button>
+      </div>
+
+      <div class="az-joy-zone right" id="touch-aim-joy">
+        <div class="az-joy-base aim">
+          <div class="az-joy-knob aim" id="touch-aim-knob"></div>
+        </div>
+        <span class="az-joy-lbl">APUNTAR / DISPARAR</span>
+      </div>
+    </div>
+
+    <!-- DOWNED / REVIVE BLUR OVERLAY -->
+    <div class="az-downed-overlay hidden" id="az-downed-overlay" aria-live="assertive">
+      <div class="az-downed-box">
+        <span class="az-downed-kicker">HERIDO DE GRAVEDAD</span>
+        <h2 class="az-downed-title" id="az-downed-title">REANIMANDO...</h2>
+        <div class="az-revive-track">
+          <div class="az-revive-fill" id="az-revive-fill"></div>
+        </div>
+        <p class="az-downed-sub" id="az-downed-sub">Esperando ayuda...</p>
+      </div>
+    </div>
+
+    <!-- FADE TO BLACK + EYELID BLINK WAKE-UP TRANSITIONS -->
+    <div class="az-fade-black hidden" id="az-fade-black" aria-hidden="true"></div>
+    <div class="az-blink-overlay hidden" id="az-blink-overlay" aria-hidden="true">
+      <div class="az-eyelid top"></div>
+      <div class="az-eyelid bottom"></div>
+    </div>
+
+    <!-- START SCREEN (AFTER AZ LIMA AUTH) -->
+    <div class="az-overlay az-start-screen hidden" id="az-start-screen" role="dialog" aria-modal="true" aria-labelledby="az-start-title">
+      <div class="az-start-wrap">
+        <span class="az-kicker green">Universo Ziwhats · Lima, Perú</span>
+        <h1 class="az-start-title" id="az-start-title">A-Z</h1>
+        <p class="az-start-sub">Infección zombie en ... LIMA!!???</p>
+        <nav class="az-start-menu" aria-label="Menú principal">
+          <button type="button" class="az-menu-btn primary" id="btn-start-solo">Supervivencia</button>
+          <button type="button" class="az-menu-btn mp" id="btn-start-mp">Multijugador</button>
+          <button type="button" class="az-menu-btn" id="btn-start-ctrl">Controles: <span id="start-ctrl-val">Teclado</span></button>
+          <a href="../index.html" class="az-menu-btn back" id="az-start-portal">← Volver al Portal</a>
+        </nav>
+      </div>
+    </div>
+
+    <!-- SURVIVOR NAME MODAL (ON CLICKING MULTIJUGADOR) -->
+    <div class="az-overlay hidden" id="az-surv-name-modal" role="dialog" aria-modal="true" aria-labelledby="az-surv-title">
+      <form class="az-card az-lab-card" id="az-surv-name-form" autocomplete="off">
+        <span class="az-kicker green">Laboratorio de Contención</span>
+        <h2 id="az-surv-title">Ingresa tu nombre de superviviente</h2>
+        <p class="az-card-desc">Usa el mismo código de sala que tus compañeros para jugar juntos (sin bots).</p>
+        <input type="text" class="az-input green" id="az-surv-name-input" maxlength="16" placeholder="Ej: Zimmer28" required />
+        <label class="az-muted" for="az-surv-room-input">Código de sala (compártelo con tu equipo)</label>
+        <input type="text" class="az-input green" id="az-surv-room-input" maxlength="8" value="LIMA" placeholder="Ej: LIMA" />
+        <div class="az-actions">
+          <button type="submit" class="az-btn lab-primary">Entrar a la sala</button>
+          <button type="button" class="az-btn" id="btn-surv-cancel">Cancelar</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- MULTIPLAYER GREEN LAB LOBBY (MAX 4 REAL PLAYERS, NO BOTS) -->
+    <div class="az-overlay az-lobby-screen hidden" id="az-lobby-screen" role="dialog" aria-modal="true" aria-labelledby="az-lobby-title">
+      <div class="az-lobby-shell">
+        <header class="az-lobby-head">
+          <div>
+            <span class="az-kicker green">Sector Subterráneo · Bio-Lab 04</span>
+            <h2 id="az-lobby-title">Sala de Contención · <span id="az-lobby-room-lbl">LIMA</span></h2>
+          </div>
+          <div class="az-lobby-count" id="az-lobby-count">1 / 4 CÁPSULAS ACTIVAS</div>
+        </header>
+
+        <div class="az-lobby-grid">
+          <aside class="az-lobby-panel left">
+            <h3>Protocolo</h3>
+            <ul class="az-lobby-specs">
+              <li>Solo jugadores reales (sin bots)</li>
+              <li>Sin botiquín: un compañero debe reanimarte</li>
+              <li>Armas holográficas (recarga a mitad de precio)</li>
+              <li>Patio soleado entre Laboratorio y Cocina</li>
+              <li>Desde ronda V todos los zombies corren</li>
+            </ul>
+            <form class="az-room-form" id="az-room-switch-form" autocomplete="off">
+              <input type="text" id="az-room-switch-input" maxlength="8" placeholder="Sala..." />
+              <button type="submit">Unirse</button>
+            </form>
+            <div class="az-lobby-status-chip">
+              <span class="az-pulse-led"></span>
+              <span id="az-lobby-state-txt">Esperando jugadores</span>
+            </div>
+          </aside>
+
+          <div class="az-lobby-center">
+            <canvas id="az-lobby-canvas" width="600" height="360"></canvas>
+          </div>
+
+          <aside class="az-lobby-panel right">
+            <h3>Supervivientes (máx. 4)</h3>
+            <ul class="az-lobby-players" id="az-lobby-players"></ul>
+            <h3>Comunicación</h3>
+            <div class="az-lobby-chat" id="az-lobby-chat"></div>
+            <form class="az-lobby-chat-form" id="az-lobby-chat-form" autocomplete="off">
+              <input type="text" id="az-lobby-chat-input" maxlength="80" placeholder="Mensaje..." />
+              <button type="submit">OK</button>
+            </form>
+          </aside>
+        </div>
+
+        <footer class="az-lobby-foot">
+          <button type="button" class="az-btn danger" id="btn-lobby-leave">Abandonar sala</button>
+          <button type="button" class="az-btn lab-primary az-launch-btn" id="btn-lobby-start">Salir al exterior</button>
+          <button type="button" class="az-btn" id="btn-lobby-p2p">🔗 Conectar P2P</button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- WEBRTC DIRECT P2P MODAL (CONEXIÓN ENTRE DISTINTAS PCs SIN SERVIDOR) -->
+    <div class="az-overlay hidden" id="az-p2p-modal" role="dialog" aria-modal="true" aria-labelledby="az-p2p-title">
+      <div class="az-card az-lab-card az-p2p-card">
+        <div class="az-card-head">
+          <div>
+            <span class="az-kicker green">Conexión directa entre equipos</span>
+            <h2 id="az-p2p-title">Conectar P2P</h2>
+          </div>
+          <button type="button" class="az-mini-close" id="btn-p2p-close" aria-label="Cerrar">✕</button>
+        </div>
+        <p class="az-card-desc">En la misma PC basta usar el mismo código de sala en otra pestaña. Para otro equipo: 1) Crea una oferta y pásasela a tu amigo; 2) Él pega la oferta y te devuelve la respuesta; 3) Pégala aquí.</p>
+        <div class="az-actions">
+          <button type="button" class="az-btn lab-primary" id="btn-p2p-offer">1. Crear oferta</button>
+          <button type="button" class="az-btn" id="btn-p2p-answer">2. Responder oferta</button>
+          <button type="button" class="az-btn" id="btn-p2p-confirm">3. Confirmar respuesta</button>
+        </div>
+        <textarea class="az-input green az-p2p-box" id="az-p2p-text" rows="4" placeholder="Pega o copia el código de conexión aquí..."></textarea>
+        <p class="az-muted" id="az-p2p-status">Estado: listo.</p>
+      </div>
     </div>
 
     <!-- BACKPACK MODAL (MOCHILA) -->
@@ -102,35 +262,45 @@
         </div>
         <div class="az-bag-weapon">
           <div>
-            <strong>Pistola 9mm</strong>
-            <span class="az-muted">8 balas / cartuchos infinitos · R recargar</span>
+            <strong id="az-bag-wep-name">Pistola 9mm</strong>
+            <span class="az-muted" id="az-bag-wep-desc">8 balas / cartuchos infinitos · R recargar</span>
           </div>
           <span class="az-wep-ammo" id="az-bag-ammo">8 / ∞</span>
         </div>
         <div class="az-bag-grid" id="az-bag-grid"></div>
-        <p class="az-card-desc az-bag-note" id="az-bag-note">Explora las casas alrededor del Parque Kennedy para encontrar vendas, botiquines y energizantes.</p>
+        <p class="az-card-desc az-bag-note" id="az-bag-note">En multijugador no hay botiquines: tu equipo debe reanimarte con [E].</p>
         <div class="az-actions">
           <button type="button" class="az-btn primary" id="az-bag-resume">Cerrar [I]</button>
         </div>
       </div>
     </div>
 
-    <!-- PAUSE MENU (ESC) -->
+    <!-- PAUSE MENU (ESC) WITH CONTROLS TOGGLE -->
     <div class="az-overlay hidden" id="az-pause-modal" role="dialog" aria-modal="true" aria-labelledby="az-pause-title">
       <div class="az-card az-pause-card">
-        <span class="az-kicker cyan">Miraflores · Lima</span>
+        <span class="az-kicker cyan" id="az-pause-kicker">Miraflores · Lima</span>
         <h2 id="az-pause-title">En pausa</h2>
         <p class="az-card-desc" id="az-pause-stats">Eliminados: 0 · Estado: Óptimo</p>
+
+        <div class="az-ctrl-setting">
+          <span class="az-muted">Controles</span>
+          <div class="az-ctrl-row" role="radiogroup" aria-label="Modo de controles">
+            <button type="button" class="az-ctrl-opt active" data-ctrl="keyboard">⌨ Teclado</button>
+            <button type="button" class="az-ctrl-opt" data-ctrl="joystick">🕹 Joystick</button>
+          </div>
+        </div>
+
         <div class="az-pause-actions">
           <button type="button" class="az-btn primary" id="az-resume-btn">Continuar [ESC]</button>
           <button type="button" class="az-btn" id="az-pause-bag-btn">🎒 Abrir Mochila [I]</button>
           <button type="button" class="az-btn" id="az-pause-restart-btn">↻ Reiniciar partida</button>
+          <button type="button" class="az-btn" id="az-pause-menu-btn">☰ Menú principal</button>
           <a href="../index.html" class="az-btn danger" id="az-pause-portal-btn">← Volver al Portal</a>
         </div>
       </div>
     </div>
 
-    <!-- Direct-access password gate (protects opening az.html directly) -->
+    <!-- ACCESS KEY GATE -->
     <div class="az-overlay hidden" id="az-gate" role="dialog" aria-modal="true" aria-labelledby="az-gate-title">
       <form class="az-card" id="az-gate-form" autocomplete="off">
         <span class="az-kicker">Solo personal autorizado</span>
@@ -145,20 +315,42 @@
       </form>
     </div>
 
-    <!-- Death overlay -->
+    <!-- SOLO DEATH OVERLAY -->
     <div class="az-overlay hidden" id="az-gameover" role="dialog" aria-modal="true" aria-labelledby="az-go-title">
-      <div class="az-card">
-        <span class="az-kicker">Infección en Miraflores</span>
-        <h2 id="az-go-title">Has caído</h2>
+      <div class="az-card az-gameover-card">
+        <span class="az-kicker">Has perdido el conocimiento</span>
+        <h2 id="az-go-title">Fuiste consumido por la obscuridad</h2>
         <p class="az-card-desc" id="az-go-stats">Zombies eliminados: 0</p>
         <div class="az-actions">
-          <button type="button" class="az-btn primary" id="az-retry-btn">Reintentar</button>
-          <a href="../index.html" class="az-btn" id="az-go-back">← Portal</a>
+          <button type="button" class="az-btn primary" id="az-retry-btn">Despertar</button>
+          <button type="button" class="az-btn" id="az-go-menu-btn">Volver al menú</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MULTIPLAYER END SCOREBOARD OVERLAY -->
+    <div class="az-overlay hidden" id="az-mp-gameover" role="dialog" aria-modal="true" aria-labelledby="az-mp-go-title">
+      <div class="az-card az-gameover-card az-mp-go-card">
+        <span class="az-kicker">Todos han caído</span>
+        <h2 id="az-mp-go-title">Fin de la expedición</h2>
+        <p class="az-card-desc" id="az-mp-go-round">Ronda alcanzada: I</p>
+        <table class="az-score-table">
+          <thead>
+            <tr>
+              <th>Superviviente</th>
+              <th>Puntos</th>
+              <th>Bajas</th>
+            </tr>
+          </thead>
+          <tbody id="az-mp-score-body"></tbody>
+        </table>
+        <div class="az-actions">
+          <button type="button" class="az-btn danger" id="btn-accept-end">Aceptar el fin</button>
         </div>
       </div>
     </div>
   </main>
 
-  <script type="module" src="az.js?v=20261226a"></script>
+  <script type="module" src="az.js?v=20261226d"></script>
 </body>
 </html>

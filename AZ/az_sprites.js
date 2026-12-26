@@ -1,7 +1,8 @@
-// A-Z · Sprites detallados de 124x124 píxeles
-// Jugador (corte honguito, 8 direcciones, caminata/carrera SHIFT/agotado)
-// Zombies tradicionales (8 direcciones, brazos extendidos, tambaleo y dormidos)
-// 4 Zombies especiales inspirados en las referencias del usuario (124x124 con tambaleo)
+// A-Z · Sprites pixel-art de 124x124 con PROPORCIONES HUMANAS REALISTAS (cabeza ~1:5.6 del cuerpo)
+// Sombreado pixel-art complejo con luz de contorno fría, articulaciones de codos/rodillas y pliegues de ropa.
+// Jugador (corte honguito natural, 8 direcciones, idle/walk/run/tired)
+// Zombies tradicionales (8 direcciones, brazos extendidos, tambaleo, dormidos + animación de mordida/golpe)
+// 4 Zombies especiales anatómicos (Bruto/Tank con golpe que lanza lejos, Desollado, Astado, Acechador) + ataque
 
 export const SPRITE_SIZE = 124;
 export const DIRS_8 = [
@@ -10,117 +11,133 @@ export const DIRS_8 = [
 ];
 
 export const PAL = {
-  outline: "#0b0d1b",
-  void: "#0d0f20",
-  // Paleta Miraflores frío/índigo/teal + acentos ámbar/coral
-  roadDeep: "#14162b",
-  roadBase: "#1e273d",
-  roadTile: "#27374d",
-  roadCrack: "#0f1120",
+  outline: "#090b16",
+  void: "#0c0e1d",
+  // Paleta Miraflores frío/índigo/teal + ámbar/coral
+  roadDeep: "#13162a",
+  roadBase: "#1c2438",
+  roadTile: "#25334a",
+  roadSpeck: "#2f4159",
+  roadCrack: "#0d0f1d",
   lane: "#51808a",
-  crosswalk: "#4e7c86",
-  stoneDark: "#203d48",
-  stoneMid: "#2e5966",
-  stoneHi: "#437782",
-  stoneSeam: "#121c29",
+  laneFade: "#33525c",
+  crosswalk: "#4f7e87",
+  medianGreen: "#234744",
+  medianHi: "#35665d",
+  stoneDark: "#1f3a45",
+  stoneMid: "#2c5461",
+  stoneHi: "#40717c",
+  stoneSeam: "#121b28",
+  pizzaBrickA: "#452834",
+  pizzaBrickB: "#36202b",
+  pizzaBrickHi: "#613946",
   curbTop: "#5c8f99",
-  curbFace: "#1c2b3b",
-  grassDark: "#1c3839",
-  grassMid: "#274d4a",
-  grassHi: "#35665d",
-  // Interiores acogedores pero sombríos
-  floorTileA: "#2a3345",
-  floorTileB: "#222a3a",
-  floorWoodA: "#3b2c2a",
-  floorWoodB: "#2f2222",
-  floorChurch: "#332e42",
+  curbFace: "#1b2938",
+  grassDark: "#183333",
+  grassMid: "#244a46",
+  grassHi: "#33665c",
+  grassTip: "#468070",
+  // Interiores
+  floorTileA: "#2a3347",
+  floorTileB: "#21293a",
+  floorWoodA: "#3d2c29",
+  floorWoodB: "#2f2221",
+  floorChurch: "#342d42",
+  floorPizzaA: "#3e2b2e",
+  floorPizzaB: "#2d1f22",
   // Edificios
-  roofDeep: "#121324",
-  roofMid: "#1c1f35",
-  roofEdge: "#385f6d",
-  wallDeep: "#17172b",
-  wallMid: "#232540",
-  wallAlt: "#2c2442",
-  wallHi: "#416c78",
-  wallCoral: "#6e3848",
-  churchStone: "#393e52",
-  churchHi: "#5c667d",
-  churchGold: "#d9a24c",
-  shutterDark: "#151629",
+  roofDeep: "#111222",
+  roofMid: "#1c1f34",
+  roofEdge: "#39616f",
+  wallDeep: "#16162a",
+  wallMid: "#242642",
+  wallAlt: "#2d2342",
+  wallHi: "#43707d",
+  wallCoral: "#7a3b4c",
+  churchStone: "#3a3f54",
+  churchHi: "#616c85",
+  churchGold: "#e0aa52",
+  shutterDark: "#141526",
   shutterMid: "#252945",
-  shutterHi: "#3b4563",
+  shutterHi: "#3c4766",
   winFrame: "#0d0e1c",
   winGlass: "#1e3a4a",
   winWarm: "#e07b42",
   winWarmHi: "#ffd166",
-  puddleDark: "#1c3345",
-  puddleMid: "#2e5a6e",
-  puddleHi: "#70b3bd",
-  lampDark: "#121324",
+  puddleDark: "#1a3142",
+  puddleMid: "#2d596d",
+  puddleHi: "#72b6c2",
+  lampDark: "#101222",
   lampMid: "#282b47",
-  lampWarm: "#ff9d42",
-  lampCore: "#fff0b3",
-  // Jugador (corte honguito)
-  skinL: "#dce0ea",
-  skinM: "#b8c2d1",
-  skinD: "#8593a8",
-  hairD: "#121624",
-  hairM: "#232d42",
-  hairH: "#435578",
-  jacketH: "#61a1b5",
-  jacketM: "#36687c",
-  jacketD: "#1e3f4f",
-  scarfL: "#a3cbd4",
-  scarfM: "#5b8696",
-  scarfD: "#2f4a57",
-  shirt: "#dce8ef",
+  lampWarm: "#ff9e42",
+  lampCore: "#fff2bd",
+  // Jugador (proporción humana, piel trigueña cálida, corte honguito natural)
+  skinL: "#dba777",
+  skinM: "#b87e4e",
+  skinD: "#7f4f2b",
+  hairD: "#131521",
+  hairM: "#23283d",
+  hairH: "#3d4a6b",
+  hairRim: "#5c7496",
+  jacketH: "#5f9eb2",
+  jacketM: "#346275",
+  jacketD: "#1d3a49",
+  jacketRim: "#85c7d4",
+  scarfL: "#a7cfd8",
+  scarfM: "#588292",
+  scarfD: "#2c4552",
+  shirt: "#dde8ee",
+  pantsH: "#42536e",
   pantsM: "#273047",
   pantsD: "#161c2e",
-  pantsH: "#3f4f6b",
-  bootD: "#0e121f",
-  bootM: "#1f263b",
-  bootH: "#465875",
-  packD: "#161e2e",
+  bootD: "#0e121e",
+  bootM: "#21293f",
+  bootH: "#4c6180",
+  packD: "#161d2e",
   packM: "#2d3f57",
   packH: "#4f6f8f",
   gunD: "#0e1320",
-  gunM: "#354359",
-  gunH: "#a3bacf",
-  eye: "#0d121f",
-  eyeGlint: "#d4f1ff",
+  gunM: "#36455c",
+  gunH: "#a6bdd1",
+  eye: "#0d111c",
+  eyeGlint: "#e0f7ff",
   // Zombie tradicional
-  zSkinL: "#93ab92",
+  zSkinL: "#98b093",
   zSkinM: "#6b826d",
-  zSkinD: "#445747",
-  zCloth: "#2c3148",
-  zClothD: "#1a1d2e",
-  zClothH: "#414969",
-  zStain: "#661e2c",
-  zEye: "#e7f5a4",
-  // Especiales
-  hulkL: "#a9ba95",
-  hulkM: "#809472",
-  hulkD: "#4e5e46",
+  zSkinD: "#425444",
+  zClothH: "#434c6b",
+  zCloth: "#2c3147",
+  zClothD: "#191c2b",
+  zJeans: "#212638",
+  zStain: "#6e1c2b",
+  zEye: "#e8f5a2",
+  // Tank / Bruto Musgoso
+  hulkL: "#afc299",
+  hulkM: "#7e9470",
+  hulkD: "#495942",
   hulkMoss: "#8c7a3e",
-  hulkBlood: "#8f211c",
-  hulkBloodD: "#4f1010",
-  hulkEye: "#facc15",
-  flayL: "#c74634",
-  flayM: "#8f2a1d",
-  flayD: "#4a1511",
-  flayBone: "#c9bfb0",
-  flayBoneD: "#7d7466",
-  flayInner: "#3b0e15",
-  crawlL: "#e04f6e",
-  crawlM: "#a82b4b",
-  crawlD: "#57152f",
-  crawlTeeth: "#ebe2c5",
-  hornL: "#cfc49d",
-  hornM: "#9c8966",
+  hulkBlood: "#96201a",
+  hulkBloodD: "#4d0f10",
+  hulkEye: "#fde047",
+  // Coloso Desollado
+  flayL: "#cc4835",
+  flayM: "#91291d",
+  flayD: "#4a1410",
+  flayBone: "#cfc5b6",
+  flayBoneD: "#7d7366",
+  flayInner: "#3b0d14",
+  // Acechador Carmesí
+  crawlL: "#e65373",
+  crawlM: "#a82a4a",
+  crawlD: "#52142d",
+  crawlTeeth: "#eee5c8",
+  // Infectado Astado
+  hornL: "#d4c9a1",
+  hornM: "#9e8b67",
   hornD: "#5c262a",
-  hornBlood: "#4a0f18",
+  hornBlood: "#4a0e18",
   hornCloth: "#6f7564",
-  hornNail: "#96aab5"
+  hornNail: "#9eb3bd"
 };
 
 function hash(x, y) {
@@ -139,61 +156,189 @@ function makeCanvas(w = SPRITE_SIZE, h = SPRITE_SIZE) {
   return [c, g];
 }
 
-function R(g, x, y, w, h, color) {
-  g.fillStyle = color;
+function R(g, x, y, w, h, c) {
+  g.fillStyle = c;
   g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
 }
 
-// ---- JUGADOR 124x124 (CORTE HONGUITO, DETALLE ALTO) ----
-function drawBowlCut124(g, cx, hy, dir) {
-  const isSide = dir === "right";
-  const isUp = dir === "up";
-  const isUpDiag = dir === "up_right";
-  const isDownDiag = dir === "down_right";
+// Dibuja segmento grueso con contorno (brazos/piernas anatómicos con inclinación real!)
+function limb(g, x1, y1, x2, y2, thickness, color, hiColor = null, shColor = null) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 1.5));
+  const half = Math.max(1, Math.round(thickness / 2));
 
+  // Contorno
+  g.fillStyle = PAL.outline;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const px = Math.round(x1 + dx * t);
+    const py = Math.round(y1 + dy * t);
+    g.fillRect(px - half - 1, py - half - 1, thickness + 2, thickness + 2);
+  }
+  // Base
+  g.fillStyle = color;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const px = Math.round(x1 + dx * t);
+    const py = Math.round(y1 + dy * t);
+    g.fillRect(px - half, py - half, thickness, thickness);
+  }
+  // Sombra
+  if (shColor) {
+    g.fillStyle = shColor;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const px = Math.round(x1 + dx * t);
+      const py = Math.round(y1 + dy * t);
+      g.fillRect(px + Math.max(0, half - 2), py - half + 1, Math.min(2, thickness), thickness - 1);
+    }
+  }
+  // Brillo superior/izquierdo
+  if (hiColor) {
+    g.fillStyle = hiColor;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const px = Math.round(x1 + dx * t);
+      const py = Math.round(y1 + dy * t);
+      g.fillRect(px - half, py - half, Math.min(2, thickness), Math.max(1, thickness - 2));
+    }
+  }
+}
+
+// Dibuja cabeza ovalada humana con proporción realista (~15x19)
+function drawHumanHead(g, cx, cy, isSide, isUp, isDownDiag, isUpDiag, isZombie = false) {
+  const skinL = isZombie ? PAL.zSkinL : PAL.skinL;
+  const skinM = isZombie ? PAL.zSkinM : PAL.skinM;
+  const skinD = isZombie ? PAL.zSkinD : PAL.skinD;
+
+  // Mandíbula / óvalo craneal realista
   if (isSide) {
-    R(g, cx - 19, hy - 12, 34, 6, PAL.outline);
-    R(g, cx - 23, hy - 7, 42, 10, PAL.outline);
-    R(g, cx - 25, hy + 2, 44, 10, PAL.outline);
-    R(g, cx - 17, hy - 10, 30, 4, PAL.hairH);
-    R(g, cx - 21, hy - 6, 38, 12, PAL.hairM);
-    R(g, cx - 23, hy + 2, 40, 8, PAL.hairM);
-    R(g, cx - 23, hy + 8, 22, 6, PAL.hairD);
-    R(g, cx - 23, hy + 4, 9, 8, PAL.hairD);
-    R(g, cx + 3, hy + 6, 15, 4, PAL.hairD);
-    R(g, cx - 13, hy - 5, 22, 3, PAL.hairH);
-    R(g, cx - 18, hy, 10, 2, PAL.hairH);
+    R(g, cx - 7, cy - 10, 14, 2, PAL.outline);
+    R(g, cx - 9, cy - 8, 17, 13, PAL.outline);
+    R(g, cx - 7, cy + 5, 13, 4, PAL.outline);
+    R(g, cx - 8, cy - 7, 15, 12, skinM);
+    R(g, cx - 2, cy - 6, 8, 7, skinL);
+    R(g, cx - 6, cy + 4, 11, 4, skinD);
+    // Nariz fina de perfil
+    R(g, cx + 7, cy - 2, 2, 3, skinL);
+    R(g, cx + 7, cy + 1, 2, 1, skinD);
+    // Oreja
+    R(g, cx - 4, cy - 1, 2, 4, skinD);
+    if (isZombie) {
+      // Cráneo algo hundido + cabello desgreñado
+      R(g, cx - 8, cy - 10, 12, 3, PAL.outline);
+      R(g, cx - 7, cy - 9, 9, 2, "#242228");
+      R(g, cx + 2, cy - 3, 4, 4, PAL.outline);
+      R(g, cx + 4, cy - 2, 1, 1, "#f87171");
+      // Mandíbula descarnada entreabierta
+      R(g, cx + 2, cy + 2, 5, 4, PAL.outline);
+      R(g, cx + 3, cy + 3, 3, 2, PAL.zStain);
+      R(g, cx + 5, cy + 3, 1, 1, "#e2e8f0");
+    } else {
+      R(g, cx + 3, cy - 2, 3, 2, PAL.eye);
+      R(g, cx + 5, cy - 2, 1, 1, PAL.eyeGlint);
+      R(g, cx + 3, cy - 4, 3, 1, PAL.hairD);
+    }
     return;
   }
 
-  R(g, cx - 17, hy - 12, 34, 6, PAL.outline);
-  R(g, cx - 23, hy - 7, 46, 10, PAL.outline);
-  R(g, cx - 25, hy + 1, 50, 11, PAL.outline);
+  R(g, cx - 7, cy - 10, 14, 2, PAL.outline);
+  R(g, cx - 9, cy - 8, 18, 13, PAL.outline);
+  R(g, cx - 7, cy + 5, 14, 3, PAL.outline);
+  R(g, cx - 5, cy + 8, 10, 2, PAL.outline);
 
-  if (isUp || isUpDiag) {
-    R(g, cx - 15, hy - 10, 30, 4, PAL.hairH);
-    R(g, cx - 21, hy - 6, 42, 15, PAL.hairM);
-    R(g, cx - 23, hy + 2, 46, 11, PAL.hairM);
-    R(g, cx - 23, hy + 11, 46, 4, PAL.hairD);
-    R(g, cx - 21, hy + 14, 42, 3, PAL.outline);
-    R(g, cx - 14, hy - 5, 28, 3, PAL.hairH);
-  } else {
-    R(g, cx - 15, hy - 10, 30, 4, PAL.hairH);
-    R(g, cx - 21, hy - 6, 42, 10, PAL.hairM);
-    R(g, cx - 23, hy + 2, 46, 6, PAL.hairM);
-    const sh = isDownDiag ? 4 : 0;
-    R(g, cx - 21 + sh, hy + 6, 42 - sh, 4, PAL.hairD);
-    R(g, cx - 10 + sh, hy + 2, 2, 6, PAL.hairD);
-    R(g, cx + 8 + sh, hy + 2, 2, 6, PAL.hairD);
-    R(g, cx - 23, hy + 6, 6, 8, PAL.hairD);
-    R(g, cx + 17, hy + 6, 6, 8, PAL.hairD);
-    R(g, cx - 14, hy - 5, 25, 3, PAL.hairH);
-    R(g, cx - 18, hy - 1, 9, 2, PAL.hairH);
+  if (isUp) {
+    R(g, cx - 8, cy - 8, 16, 15, isZombie ? skinD : PAL.hairM);
+    R(g, cx - 6, cy + 6, 12, 3, isZombie ? skinD : PAL.hairD);
+    if (isZombie) {
+      R(g, cx - 7, cy - 9, 13, 4, "#1e1b22");
+      R(g, cx - 4, cy - 6, 3, 4, "#2d2830");
+    }
+    return;
+  }
+
+  const fx = isDownDiag ? 2 : (isUpDiag ? 3 : 0);
+  R(g, cx - 8, cy - 7, 16, 12, skinM);
+  R(g, cx - 6, cy + 4, 12, 3, skinM);
+  R(g, cx - 4, cy + 7, 8, 2, skinD);
+  R(g, cx - 7, cy - 6, 10, 8, skinL);
+  // Sombra sutil bajo pómulos/cuello
+  R(g, cx - 6, cy + 6, 12, 1, skinD);
+  // Orejas
+  R(g, cx - 9, cy - 1, 2, 4, skinD);
+  R(g, cx + 7, cy - 1, 2, 4, skinD);
+
+  if (!isUpDiag) {
+    if (isZombie) {
+      // Mechones ralos sobre la frente
+      R(g, cx - 8, cy - 10, 16, 3, "#1b1820");
+      R(g, cx - 7, cy - 7, 3, 3, "#25212c");
+      R(g, cx + 3, cy - 7, 4, 2, "#25212c");
+      // Cuencas profundas + ojeras oscuras + brillo carmesí tenue
+      R(g, cx - 6 + fx, cy - 3, 4, 4, PAL.outline);
+      R(g, cx + 2 + fx, cy - 3, 4, 4, PAL.outline);
+      R(g, cx - 4 + fx, cy - 1, 1, 1, "#f87171");
+      R(g, cx + 3 + fx, cy - 1, 1, 1, "#f87171");
+      // Pómulos hundidos
+      R(g, cx - 7 + fx, cy + 2, 2, 3, skinD);
+      R(g, cx + 5 + fx, cy + 2, 2, 3, skinD);
+      // Boca rasgada y ensangrentada
+      R(g, cx - 4 + fx, cy + 3, 8, 4, PAL.outline);
+      R(g, cx - 3 + fx, cy + 4, 6, 2, PAL.zStain);
+      R(g, cx - 2 + fx, cy + 4, 1, 1, "#e2e8f0");
+      R(g, cx + 1 + fx, cy + 4, 1, 1, "#e2e8f0");
+    } else {
+      R(g, cx - 5 + fx, cy - 2, 3, 2, PAL.eye);
+      R(g, cx + 2 + fx, cy - 2, 3, 2, PAL.eye);
+      R(g, cx - 4 + fx, cy - 2, 1, 1, PAL.eyeGlint);
+      R(g, cx + 3 + fx, cy - 2, 1, 1, PAL.eyeGlint);
+      R(g, cx - 5 + fx, cy - 4, 3, 1, PAL.hairD);
+      R(g, cx + 2 + fx, cy - 4, 3, 1, PAL.hairD);
+      R(g, cx - 1 + fx, cy + 1, 2, 2, skinD);
+      R(g, cx - 2 + fx, cy + 5, 4, 1, skinD);
+    }
   }
 }
 
-function drawPlayer124(g, dir, mode, phase) {
-  // mode: "idle" | "walk" | "run" | "tired"
+// Cabello corte honguito proporcionado a cráneo humano real
+function drawHumanBowlCut(g, cx, cy, isSide, isUp, isUpDiag, isDownDiag) {
+  if (isSide) {
+    R(g, cx - 8, cy - 12, 16, 3, PAL.outline);
+    R(g, cx - 10, cy - 10, 19, 6, PAL.outline);
+    R(g, cx - 11, cy - 5, 19, 4, PAL.outline);
+    R(g, cx - 7, cy - 11, 14, 2, PAL.hairRim);
+    R(g, cx - 9, cy - 9, 17, 6, PAL.hairM);
+    R(g, cx - 10, cy - 4, 10, 5, PAL.hairD);
+    R(g, cx + 1, cy - 4, 6, 2, PAL.hairD);
+    R(g, cx - 6, cy - 9, 9, 2, PAL.hairH);
+    return;
+  }
+
+  R(g, cx - 8, cy - 12, 16, 3, PAL.outline);
+  R(g, cx - 10, cy - 10, 20, 6, PAL.outline);
+  R(g, cx - 11, cy - 5, 22, 4, PAL.outline);
+  if (isUp || isUpDiag) {
+    R(g, cx - 7, cy - 11, 14, 2, PAL.hairRim);
+    R(g, cx - 9, cy - 9, 18, 9, PAL.hairM);
+    R(g, cx - 10, cy - 3, 20, 5, PAL.hairM);
+    R(g, cx - 10, cy + 1, 20, 2, PAL.hairD);
+    R(g, cx - 6, cy - 9, 12, 2, PAL.hairH);
+  } else {
+    const sh = isDownDiag ? 2 : 0;
+    R(g, cx - 7, cy - 11, 14, 2, PAL.hairRim);
+    R(g, cx - 9, cy - 9, 18, 5, PAL.hairM);
+    R(g, cx - 10 + sh, cy - 5, 20 - sh, 3, PAL.hairD);
+    R(g, cx - 4 + sh, cy - 7, 1, 3, PAL.hairD);
+    R(g, cx + 3 + sh, cy - 7, 1, 3, PAL.hairD);
+    R(g, cx - 10, cy - 5, 2, 5, PAL.hairD);
+    R(g, cx + 8, cy - 5, 2, 5, PAL.hairD);
+    R(g, cx - 6, cy - 9, 10, 2, PAL.hairH);
+  }
+}
+
+// ---- JUGADOR HUMANO 124x124 ----
+function drawPlayerHuman124(g, dir, mode, phase) {
   const mirror = dir === "left" || dir === "down_left" || dir === "up_left";
   const baseDir = mirror ? dir.replace("left", "right") : dir;
   const isSide = baseDir === "right";
@@ -204,195 +349,159 @@ function drawPlayer124(g, dir, mode, phase) {
   g.save();
   if (mirror) { g.translate(SPRITE_SIZE, 0); g.scale(-1, 1); }
 
-  let bob = 0, legL = 0, legR = 0, armL = 0, armR = 0, scarf = 0, lean = 0;
+  let bob = 0, lean = 0, strideL = 0, strideR = 0, armSwL = 0, armSwR = 0, scarfTail = 0;
   if (mode === "idle") {
-    bob = phase % 2 === 0 ? 0 : 2;
-    scarf = phase % 2 === 0 ? 0 : 2;
+    bob = phase % 2 === 0 ? 0 : 1;
+    scarfTail = phase % 2 === 0 ? 0 : 2;
   } else if (mode === "tired") {
-    bob = phase % 2 === 0 ? 3 : 6;
+    bob = phase % 2 === 0 ? 3 : 5;
     lean = 0.08;
-    scarf = phase % 2 === 0 ? -1 : 2;
   } else if (mode === "walk") {
-    if (phase === 0) { bob = -2; legL = -9; legR = 9; armL = 6; armR = -6; scarf = -2; }
-    else if (phase === 1) { bob = 1; legL = -2; legR = 2; }
-    else if (phase === 2) { bob = -2; legL = 9; legR = -9; armL = -6; armR = 6; scarf = 3; }
-    else { bob = 1; legL = 2; legR = -2; scarf = 1; }
+    const seq = [-1, 0, 1, 0][phase % 4];
+    bob = phase % 2 === 0 ? -1 : 1;
+    strideL = seq * 12; strideR = -strideL;
+    armSwL = -seq * 8; armSwR = seq * 8;
+    scarfTail = seq * 4;
   } else if (mode === "run") {
-    lean = isSide ? 0.14 : 0.05;
-    if (phase === 0) { bob = -5; legL = -16; legR = 16; armL = 13; armR = -13; scarf = -8; }
-    else if (phase === 1) { bob = 2; legL = -5; legR = 6; armL = 4; armR = -4; scarf = -6; }
-    else if (phase === 2) { bob = -5; legL = 16; legR = -16; armL = -13; armR = 13; scarf = -10; }
-    else { bob = 2; legL = 6; legR = -5; armL = -4; armR = 4; scarf = -5; }
+    const seq = [-1, -0.3, 1, 0.3][phase % 4];
+    bob = phase % 2 === 0 ? -4 : 2;
+    lean = isSide ? 0.17 : 0.05;
+    strideL = seq * 21; strideR = -strideL;
+    armSwL = -seq * 14; armSwR = seq * 14;
+    scarfTail = -12 - Math.abs(seq) * 6;
   }
 
-  const cx = 62;
-  const footY = 116;
-  const by = bob;
+  const cx = 62, footY = 117, by = bob;
+  g.translate(cx, footY); g.rotate(lean); g.translate(-cx, -footY);
 
-  g.translate(cx, footY);
-  g.rotate(lean);
-  g.translate(-cx, -footY);
+  const hipY = 69 + by;
+  const shoulderY = 39 + by;
+  const headY = 21 + by;
 
-  const hipY = 81 + by;
-
-  if (!isSide) {
-    // Piernas detalladas con rodillas y botas
-    const lx = cx - 17, rx = cx + 3;
-    const llLen = 22 + Math.round(legL * 0.55);
-    const rlLen = 22 + Math.round(legR * 0.55);
-
-    R(g, lx - 2, hipY - 2, 18, llLen + 14, PAL.outline);
-    R(g, lx, hipY, 14, llLen, PAL.pantsM);
-    R(g, lx, hipY, 4, llLen, PAL.pantsH);
-    R(g, lx + 10, hipY, 4, llLen, PAL.pantsD);
-    R(g, lx + 2, hipY + Math.floor(llLen * 0.52), 8, 3, PAL.pantsD);
-    const blY = Math.min(footY - 10, hipY + llLen);
-    R(g, lx - 2, blY, 16, 10, PAL.bootM);
-    R(g, lx - 2, blY + 6, 16, 4, PAL.bootD);
-    R(g, lx, blY, 10, 2, PAL.bootH);
-
-    R(g, rx - 2, hipY - 2, 18, rlLen + 14, PAL.outline);
-    R(g, rx, hipY, 14, rlLen, PAL.pantsM);
-    R(g, rx, hipY, 4, rlLen, PAL.pantsH);
-    R(g, rx + 10, hipY, 4, rlLen, PAL.pantsD);
-    R(g, rx + 2, hipY + Math.floor(rlLen * 0.52), 8, 3, PAL.pantsD);
-    const brY = Math.min(footY - 10, hipY + rlLen);
-    R(g, rx, brY, 16, 10, PAL.bootM);
-    R(g, rx, brY + 6, 16, 4, PAL.bootD);
-    R(g, rx + 3, brY, 10, 2, PAL.bootH);
-
-    // Brazos
-    const ay = 49 + by;
-    R(g, cx - 30, ay + Math.round(armL * 0.55) - 2, 14, 30, PAL.outline);
-    R(g, cx - 28, ay + Math.round(armL * 0.55), 10, 21, PAL.jacketM);
-    R(g, cx - 28, ay + Math.round(armL * 0.55), 4, 19, PAL.jacketH);
-    R(g, cx - 28, ay + Math.round(armL * 0.55) + 21, 10, 6, PAL.skinM);
-
-    R(g, cx + 16, ay + Math.round(armR * 0.55) - 2, 14, 30, PAL.outline);
-    R(g, cx + 18, ay + Math.round(armR * 0.55), 10, 21, PAL.jacketM);
-    R(g, cx + 24, ay + Math.round(armR * 0.55), 4, 19, PAL.jacketD);
-    R(g, cx + 18, ay + Math.round(armR * 0.55) + 21, 10, 6, PAL.skinM);
-
-    // Torso (cortavientos teal con cierre, bolsillos y costuras)
-    R(g, cx - 21, 46 + by, 42, 37, PAL.outline);
-    R(g, cx - 19, 48 + by, 38, 33, PAL.jacketM);
-    R(g, cx - 19, 48 + by, 10, 30, PAL.jacketH);
-    R(g, cx + 11, 48 + by, 8, 31, PAL.jacketD);
-    R(g, cx - 19, 77 + by, 38, 4, PAL.jacketD);
-
-    if (!isUp && !isUpDiag) {
-      R(g, cx - 4, 49 + by, 8, 28, PAL.jacketD);
-      R(g, cx - 2, 49 + by, 4, 28, PAL.shirt);
-      R(g, cx - 15, 67 + by, 8, 4, PAL.jacketD);
-      R(g, cx + 7, 67 + by, 8, 4, PAL.jacketD);
-    } else {
-      R(g, cx - 18, 49 + by, 36, 30, PAL.outline);
-      R(g, cx - 16, 51 + by, 32, 26, PAL.packM);
-      R(g, cx - 16, 51 + by, 32, 6, PAL.packH);
-      R(g, cx - 16, 70 + by, 32, 7, PAL.packD);
-      R(g, cx - 9, 60 + by, 18, 4, PAL.packH);
-    }
-
-    // Bufanda gris-celeste ondeando
-    R(g, cx - 19, 42 + by, 38, 9, PAL.outline);
-    R(g, cx - 17, 44 + by, 34, 5, PAL.scarfM);
-    R(g, cx - 15, 44 + by, 20, 2, PAL.scarfL);
-    if (!isUp && !isUpDiag) {
-      R(g, cx + 4 + scarf, 49 + by, 9, 14, PAL.outline);
-      R(g, cx + 6 + scarf, 49 + by, 5, 12, PAL.scarfM);
-      R(g, cx + 6 + scarf, 49 + by, 2, 10, PAL.scarfL);
-    }
-
-    // Cabeza 124x124
-    const hy = 22 + by;
-    R(g, cx - 20, hy - 8, 40, 31, PAL.outline);
-    R(g, cx - 22, hy - 4, 44, 23, PAL.outline);
-    if (isUp) {
-      R(g, cx - 19, hy - 6, 38, 27, PAL.hairM);
-    } else {
-      const fx = isDownDiag ? 4 : (isUpDiag ? 6 : 0);
-      R(g, cx - 17, hy + 2, 34, 19, PAL.skinM);
-      R(g, cx - 17, hy + 2, 25, 11, PAL.skinL);
-      R(g, cx - 15, hy + 17, 30, 4, PAL.skinD);
-      if (!isUpDiag) {
-        R(g, cx - 11 + fx, hy + 8, 5, 7, PAL.eye);
-        R(g, cx + 5 + fx, hy + 8, 5, 7, PAL.eye);
-        R(g, cx - 10 + fx, hy + 8, 2, 3, PAL.eyeGlint);
-        R(g, cx + 6 + fx, hy + 8, 2, 3, PAL.eyeGlint);
-        if (mode === "tired") {
-          // Boca jadeando
-          R(g, cx - 4 + fx, hy + 16, 8, 4, PAL.outline);
-          R(g, cx - 2 + fx, hy + 17, 4, 2, "#7f3644");
-        } else {
-          R(g, cx - 4 + fx, hy + 17, 8, 2, PAL.skinD);
-        }
-      }
-    }
-    drawBowlCut124(g, cx, hy, baseDir);
-  } else {
-    // --- VISTA LATERAL (right; left espejeada) ---
-    // Brazo trasero
-    R(g, cx - 8 - armR, 49 + by, 14, 27, PAL.outline);
-    R(g, cx - 6 - armR, 51 + by, 10, 19, PAL.jacketD);
-    R(g, cx - 6 - armR, 70 + by, 10, 5, PAL.skinD);
-
+  // Piernas humanas largas (~48px!) con rodilla articulada y botas
+  if (isSide) {
     // Pierna trasera
-    R(g, cx - 10 - Math.round(legR * 0.9), hipY - 2, 16, 33, PAL.outline);
-    R(g, cx - 8 - Math.round(legR * 0.9), hipY, 12, 21, PAL.pantsD);
-    R(g, cx - 8 - Math.round(legR * 0.9), hipY + 21, 16, 10, PAL.bootD);
+    const kxR = cx + strideR * 0.45 + (mode === "run" ? 4 : 1);
+    const fxR = cx + strideR;
+    limb(g, cx - 2, hipY, kxR, hipY + 23, 9, PAL.pantsD);
+    limb(g, kxR, hipY + 23, fxR, footY - 6, 8, PAL.pantsD);
+    R(g, fxR - 5, footY - 8, 13, 7, PAL.outline);
+    R(g, fxR - 4, footY - 7, 11, 5, PAL.bootD);
+
+    // Brazo trasero
+    limb(g, cx - 1, shoulderY + 2, cx - 3 + armSwR, shoulderY + 26, 7, PAL.jacketD);
 
     // Pierna delantera
-    R(g, cx - 6 + Math.round(legL * 0.9), hipY - 2, 16, 34, PAL.outline);
-    R(g, cx - 4 + Math.round(legL * 0.9), hipY, 12, 23, PAL.pantsM);
-    R(g, cx - 4 + Math.round(legL * 0.9), hipY, 4, 21, PAL.pantsH);
-    R(g, cx - 4 + Math.round(legL * 0.9), hipY + 22, 18, 10, PAL.bootM);
-    R(g, cx - 4 + Math.round(legL * 0.9), hipY + 28, 18, 4, PAL.bootD);
-    R(g, cx, hipY + 22, 12, 2, PAL.bootH);
+    const kxL = cx + strideL * 0.48 + (mode === "run" ? 6 : 2);
+    const fxL = cx + strideL;
+    limb(g, cx + 1, hipY, kxL, hipY + 23, 10, PAL.pantsM, PAL.pantsH, PAL.pantsD);
+    limb(g, kxL, hipY + 23, fxL, footY - 6, 8, PAL.pantsM, PAL.pantsH, PAL.pantsD);
+    R(g, fxL - 5, footY - 8, 15, 8, PAL.outline);
+    R(g, fxL - 4, footY - 7, 13, 6, PAL.bootM);
+    R(g, fxL - 4, footY - 3, 13, 2, PAL.bootD);
+    R(g, fxL - 2, footY - 7, 8, 1, PAL.bootH);
 
-    // Mochila lateral
-    R(g, cx - 27, 48 + by, 16, 30, PAL.outline);
-    R(g, cx - 25, 50 + by, 12, 26, PAL.packM);
-    R(g, cx - 25, 50 + by, 12, 6, PAL.packH);
-    R(g, cx - 25, 69 + by, 12, 7, PAL.packD);
+    // Mochila compacta atrás
+    R(g, cx - 19, shoulderY + 2, 13, 27, PAL.outline);
+    R(g, cx - 17, shoulderY + 4, 9, 23, PAL.packM);
+    R(g, cx - 17, shoulderY + 4, 9, 5, PAL.packH);
+    R(g, cx - 17, shoulderY + 21, 9, 6, PAL.packD);
 
-    // Torso lateral
-    R(g, cx - 15, 46 + by, 30, 37, PAL.outline);
-    R(g, cx - 13, 48 + by, 26, 33, PAL.jacketM);
-    R(g, cx + 4, 48 + by, 9, 30, PAL.jacketH);
-    R(g, cx - 13, 48 + by, 7, 31, PAL.jacketD);
+    // Torso humano estilizado de perfil (cintura entallada!)
+    R(g, cx - 9, shoulderY - 2, 18, 34, PAL.outline);
+    R(g, cx - 7, shoulderY, 14, 30, PAL.jacketM);
+    R(g, cx + 2, shoulderY + 1, 5, 28, PAL.jacketH);
+    R(g, cx - 7, shoulderY + 1, 5, 28, PAL.jacketD);
+    // Cinturón
+    R(g, cx - 7, hipY - 3, 14, 3, PAL.outline);
 
-    // Bufanda ondeando atrás al correr!
-    R(g, cx - 15, 42 + by, 30, 9, PAL.outline);
-    R(g, cx - 13, 44 + by, 26, 5, PAL.scarfM);
-    R(g, cx - 11, 44 + by, 16, 2, PAL.scarfL);
-    const sw = mode === "run" ? 18 : Math.abs(scarf) + 7;
-    R(g, cx - 16 - sw, 47 + by, sw + 4, 9, PAL.outline);
-    R(g, cx - 14 - sw, 49 + by, sw, 5, PAL.scarfM);
-    R(g, cx - 14 - sw, 49 + by, sw, 2, PAL.scarfL);
+    // Cuello y bufanda ondeando
+    R(g, cx - 3, headY + 9, 6, 7, PAL.skinD);
+    R(g, cx - 9, shoulderY - 4, 18, 6, PAL.outline);
+    R(g, cx - 7, shoulderY - 3, 14, 4, PAL.scarfM);
+    R(g, cx - 5, shoulderY - 3, 8, 2, PAL.scarfL);
+    const sw = Math.max(8, Math.abs(scarfTail) + 8);
+    limb(g, cx - 6, shoulderY, cx - 8 - sw, shoulderY + 8 + (mode === "run" ? -3 : 4), 5, PAL.scarfM, PAL.scarfL, PAL.scarfD);
 
     // Brazo delantero
-    R(g, cx - 6 + armL, 49 + by, 14, 29, PAL.outline);
-    R(g, cx - 4 + armL, 51 + by, 10, 20, PAL.jacketM);
-    R(g, cx + 2 + armL, 51 + by, 4, 18, PAL.jacketH);
-    R(g, cx - 4 + armL, 71 + by, 10, 5, PAL.skinM);
+    limb(g, cx + 1, shoulderY + 3, cx + 3 + armSwL, shoulderY + 19, 8, PAL.jacketM, PAL.jacketH, PAL.jacketD);
+    limb(g, cx + 3 + armSwL, shoulderY + 19, cx + 8 + armSwL * 0.7, shoulderY + 28, 7, PAL.jacketM, PAL.jacketRim, PAL.jacketD);
+    R(g, cx + 6 + armSwL * 0.7, shoulderY + 26, 6, 6, PAL.outline);
+    R(g, cx + 7 + armSwL * 0.7, shoulderY + 27, 4, 4, PAL.skinM);
 
-    // Cabeza de perfil
-    const hy = 22 + by;
-    R(g, cx - 19, hy - 8, 38, 31, PAL.outline);
-    R(g, cx - 8, hy + 2, 25, 19, PAL.skinM);
-    R(g, cx + 2, hy + 2, 15, 11, PAL.skinL);
-    R(g, cx - 8, hy + 17, 23, 4, PAL.skinD);
-    R(g, cx + 17, hy + 9, 2, 4, PAL.skinL);
-    R(g, cx + 7, hy + 8, 5, 7, PAL.eye);
-    R(g, cx + 10, hy + 8, 2, 3, PAL.eyeGlint);
-    drawBowlCut124(g, cx, hy, "right");
+    // Cabeza humana + corte honguito
+    drawHumanHead(g, cx + 1, headY, true, false, false, false, false);
+    drawHumanBowlCut(g, cx + 1, headY, true, false, false, false);
+  } else {
+    // --- FRENTE, ESPALDA O DIAGONAL ---
+    const lx = cx - 7, rx = cx + 7;
+    const lyOff = Math.round(strideL * 0.35);
+    const ryOff = Math.round(strideR * 0.35);
+    limb(g, lx, hipY, lx - 1, footY - 6 + lyOff, 10, PAL.pantsM, PAL.pantsH, PAL.pantsD);
+    R(g, lx - 6, footY - 8 + lyOff, 11, 8, PAL.outline);
+    R(g, lx - 5, footY - 7 + lyOff, 9, 6, PAL.bootM);
+    R(g, lx - 5, footY - 3 + lyOff, 9, 2, PAL.bootD);
+
+    limb(g, rx, hipY, rx + 1, footY - 6 + ryOff, 10, PAL.pantsM, PAL.pantsH, PAL.pantsD);
+    R(g, rx - 5, footY - 8 + ryOff, 11, 8, PAL.outline);
+    R(g, rx - 4, footY - 7 + ryOff, 9, 6, PAL.bootM);
+    R(g, rx - 4, footY - 3 + ryOff, 9, 2, PAL.bootD);
+
+    // Brazos proporcionados
+    limb(g, cx - 15, shoulderY + 2, cx - 18, shoulderY + 20 + Math.round(armSwL * 0.5), 8, PAL.jacketM, PAL.jacketH, PAL.jacketD);
+    limb(g, cx - 18, shoulderY + 20 + Math.round(armSwL * 0.5), cx - 16, shoulderY + 32 + Math.round(armSwL * 0.5), 7, PAL.jacketM, PAL.jacketRim, PAL.jacketD);
+    R(g, cx - 19, shoulderY + 31 + Math.round(armSwL * 0.5), 6, 6, PAL.outline);
+    R(g, cx - 18, shoulderY + 32 + Math.round(armSwL * 0.5), 4, 4, PAL.skinM);
+
+    limb(g, cx + 15, shoulderY + 2, cx + 18, shoulderY + 20 + Math.round(armSwR * 0.5), 8, PAL.jacketM, PAL.jacketH, PAL.jacketD);
+    limb(g, cx + 18, shoulderY + 20 + Math.round(armSwR * 0.5), cx + 16, shoulderY + 32 + Math.round(armSwR * 0.5), 7, PAL.jacketM, PAL.jacketH, PAL.jacketD);
+    R(g, cx + 13, shoulderY + 31 + Math.round(armSwR * 0.5), 6, 6, PAL.outline);
+    R(g, cx + 14, shoulderY + 32 + Math.round(armSwR * 0.5), 4, 4, PAL.skinM);
+
+    // Torso cónico humano (hombros anchos → cintura entallada)
+    R(g, cx - 16, shoulderY - 2, 32, 14, PAL.outline);
+    R(g, cx - 13, shoulderY + 11, 26, 12, PAL.outline);
+    R(g, cx - 12, shoulderY + 22, 24, 10, PAL.outline);
+    R(g, cx - 14, shoulderY, 28, 12, PAL.jacketM);
+    R(g, cx - 11, shoulderY + 11, 22, 12, PAL.jacketM);
+    R(g, cx - 10, shoulderY + 22, 20, 8, PAL.jacketM);
+    R(g, cx - 14, shoulderY, 8, 12, PAL.jacketH);
+    R(g, cx - 11, shoulderY + 12, 6, 16, PAL.jacketH);
+    R(g, cx + 8, shoulderY, 6, 12, PAL.jacketD);
+    R(g, cx + 6, shoulderY + 12, 5, 17, PAL.jacketD);
+    R(g, cx - 10, hipY - 3, 20, 3, PAL.outline);
+
+    if (!isUp && !isUpDiag) {
+      R(g, cx - 3, shoulderY + 2, 6, 26, PAL.jacketD);
+      R(g, cx - 1, shoulderY + 2, 2, 25, PAL.shirt);
+    } else {
+      // Mochila en espalda
+      R(g, cx - 12, shoulderY + 2, 24, 24, PAL.outline);
+      R(g, cx - 10, shoulderY + 4, 20, 20, PAL.packM);
+      R(g, cx - 10, shoulderY + 4, 20, 5, PAL.packH);
+      R(g, cx - 10, shoulderY + 19, 20, 5, PAL.packD);
+    }
+
+    // Cuello y bufanda
+    R(g, cx - 4, headY + 8, 8, 7, PAL.skinD);
+    R(g, cx - 11, shoulderY - 4, 22, 6, PAL.outline);
+    R(g, cx - 9, shoulderY - 3, 18, 4, PAL.scarfM);
+    R(g, cx - 8, shoulderY - 3, 11, 2, PAL.scarfL);
+    if (!isUp && !isUpDiag) {
+      R(g, cx + 2 + Math.round(scarfTail * 0.4), shoulderY + 1, 7, 13, PAL.outline);
+      R(g, cx + 3 + Math.round(scarfTail * 0.4), shoulderY + 2, 5, 11, PAL.scarfM);
+      R(g, cx + 3 + Math.round(scarfTail * 0.4), shoulderY + 2, 2, 9, PAL.scarfL);
+    }
+
+    drawHumanHead(g, cx, headY, false, isUp, isDownDiag, isUpDiag, false);
+    drawHumanBowlCut(g, cx, headY, false, isUp, isUpDiag, isDownDiag);
   }
-
   g.restore();
 }
 
-// ---- ZOMBIE TRADICIONAL 124x124 (BRAZOS EXTENDIDOS, TAMBALEO Y DORMIDO) ----
-function drawClassicZombie124(g, dir, phase, sleeping = false) {
+// ---- ZOMBIE TRADICIONAL HUMANO 124x124 (BRAZOS EXTENDIDOS + TAMBALEO + MORDIDA!) ----
+function drawZombieHuman124(g, dir, phase, mode = "walk") {
+  // mode: "walk" | "attack" | "sleep"
   const mirror = dir === "left" || dir === "down_left" || dir === "up_left";
   const baseDir = mirror ? dir.replace("left", "right") : dir;
   const isSide = baseDir === "right";
@@ -403,293 +512,268 @@ function drawClassicZombie124(g, dir, phase, sleeping = false) {
   g.save();
   if (mirror) { g.translate(SPRITE_SIZE, 0); g.scale(-1, 1); }
 
-  if (sleeping) {
-    // Zombie quieto / dormido encorvado en el suelo
-    R(g, 28, 86, 68, 26, PAL.outline);
-    R(g, 32, 90, 60, 18, PAL.zClothD);
-    R(g, 36, 92, 44, 14, PAL.zCloth);
-    R(g, 48, 94, 10, 6, PAL.zStain);
-    // Brazos flácidos hacia un lado
-    R(g, 76, 96, 22, 10, PAL.outline);
-    R(g, 78, 98, 18, 6, PAL.zSkinD);
-    // Cabeza agachada
-    R(g, 22, 82, 24, 24, PAL.outline);
-    R(g, 24, 84, 20, 20, PAL.zSkinD);
-    R(g, 26, 86, 12, 8, PAL.zSkinM);
+  if (mode === "sleep") {
+    // Cuerpo humano tendido / dormido en el asfalto
+    limb(g, 24, 102, 54, 104, 10, PAL.zJeans);
+    limb(g, 52, 96, 82, 98, 12, PAL.zCloth, PAL.zClothH, PAL.zClothD);
+    R(g, 58, 92, 9, 6, PAL.zStain);
+    limb(g, 76, 98, 100, 104, 7, PAL.zSkinD);
+    R(g, 80, 82, 16, 17, PAL.outline);
+    R(g, 82, 84, 12, 13, PAL.zSkinM);
+    R(g, 86, 89, 4, 4, PAL.zStain);
     g.restore();
     return;
   }
 
-  // Tambaleo visible (inclinación alternada + zancada desigual!)
-  const tilt = phase === 0 ? -0.09 : (phase === 2 ? 0.09 : (phase === 1 ? -0.03 : 0.03));
-  const bob = phase % 2 === 0 ? -3 : 3;
-  const legL = phase === 0 ? -8 : (phase === 2 ? 8 : 0);
-  const legR = -legL;
-  const armReach = phase === 1 ? 5 : (phase === 3 ? -3 : 0);
-  const cx = 62, footY = 116, by = bob, hipY = 82 + by;
+  const isAtk = mode === "attack";
+  const isRun = mode === "run";
+  const tilt = isAtk
+    ? (phase % 2 === 0 ? 0.28 : 0.14)
+    : isRun
+      ? (isSide ? 0.26 + (phase % 2 === 0 ? 0.04 : -0.02) : (phase % 2 === 0 ? -0.09 : 0.09))
+      : (phase === 0 ? -0.07 : (phase === 2 ? 0.08 : 0));
+  const bob = isRun ? (phase % 2 === 0 ? -4 : 3) : (phase % 2 === 0 ? -2 : 2);
+  const st = isAtk ? 6 : isRun ? [-18, -4, 18, 4][phase % 4] : (phase === 0 ? -10 : (phase === 2 ? 10 : 0));
+  const cx = 60, footY = 117, by = bob;
+  g.translate(cx, footY); g.rotate(tilt); g.translate(-cx, -footY);
 
-  g.translate(cx, footY);
-  g.rotate(tilt);
-  g.translate(-cx, -footY);
-
-  // Piernas arrastrándose
-  R(g, cx - 17, hipY - 2, 16, 33 + Math.round(legL * 0.5), PAL.outline);
-  R(g, cx - 15, hipY, 12, 29 + Math.round(legL * 0.5), PAL.zClothD);
-  R(g, cx + 3, hipY - 2, 16, 33 + Math.round(legR * 0.5), PAL.outline);
-  R(g, cx + 5, hipY, 12, 29 + Math.round(legR * 0.5), PAL.zCloth);
+  const hipY = 69 + by;
+  const shoulderY = 40 + by + (isRun ? 3 : 0);
+  const headY = 23 + by + (isAtk ? 4 : (isRun ? 5 : 0));
 
   if (isSide) {
-    // Brazo trasero largo extendido al frente
-    R(g, cx + 4, 46 + by, 40 + armReach, 13, PAL.outline);
-    R(g, cx + 6, 48 + by, 24 + armReach, 9, PAL.zClothD);
-    R(g, cx + 30 + armReach, 48 + by, 12, 9, PAL.zSkinD);
-    R(g, cx + 42 + armReach, 48 + by, 4, 3, PAL.zSkinD);
-    R(g, cx + 42 + armReach, 54 + by, 4, 3, PAL.zSkinD);
+    // Piernas largas arrastradas o zancada agresiva si corre
+    limb(g, cx - 2, hipY, cx - 4 - st * 0.55, hipY + 23, 9, PAL.zClothD);
+    limb(g, cx - 4 - st * 0.55, hipY + 23, cx - 6 - st * 0.9, footY - 6, 8, PAL.zClothD);
+    limb(g, cx + 1, hipY, cx + 2 + st * 0.55, hipY + 23, 9, PAL.zJeans, PAL.zClothH, PAL.zClothD);
+    limb(g, cx + 2 + st * 0.55, hipY + 23, cx + 3 + st * 0.9, footY - 6, 8, PAL.zJeans);
 
-    // Torso encorvado y desgarrado
-    R(g, cx - 16, 48 + by, 33, 36, PAL.outline);
-    R(g, cx - 14, 50 + by, 29, 32, PAL.zCloth);
-    R(g, cx + 3, 58 + by, 10, 9, PAL.zStain);
-    R(g, cx - 10, 68 + by, 8, 10, PAL.zClothD);
+    // Brazo trasero extendido recto / golpeando / braceando
+    const reachB = isAtk ? (phase % 2 === 0 ? 36 : 22) : (isRun ? 24 + (phase % 2 === 0 ? 10 : -8) : 28);
+    limb(g, cx + 3, shoulderY + 2, cx + reachB, shoulderY + (isAtk ? -2 : (isRun ? (phase % 2 === 0 ? -6 : 12) : 1)), 7, PAL.zClothD);
+    R(g, cx + reachB - 2, shoulderY + (isRun ? (phase % 2 === 0 ? -9 : 8) : -3), 7, 6, PAL.zSkinD);
 
-    // Cabeza echada hacia adelante
-    R(g, cx - 10, 16 + by, 36, 33, PAL.outline);
-    R(g, cx - 8, 19 + by, 32, 27, PAL.zSkinM);
-    R(g, cx + 4, 19 + by, 16, 15, PAL.zSkinL);
-    R(g, cx + 11, 29 + by, 6, 6, PAL.outline);
-    R(g, cx + 13, 31 + by, 2, 2, PAL.zEye);
-    R(g, cx + 11, 37 + by, 10, 5, PAL.zStain);
-    R(g, cx - 10, 16 + by, 26, 9, PAL.zClothD);
+    // Torso encorvado, joroba y desgarraduras con costillas
+    R(g, cx - 10, shoulderY - 3, 19, 34, PAL.outline);
+    R(g, cx - 8, shoulderY - 1, 15, 30, PAL.zCloth);
+    R(g, cx - 6, shoulderY + 1, 11, 2, PAL.zClothH);
+    R(g, cx + 1, shoulderY + 7, 6, 9, PAL.zStain);
+    R(g, cx + 2, shoulderY + 9, 4, 1, "#d8cfc2");
+    R(g, cx + 2, shoulderY + 12, 4, 1, "#d8cfc2");
+    R(g, cx - 6, shoulderY + 18, 6, 8, PAL.zClothD);
 
-    // Brazo delantero largo extendido RECTO hacia adelante!
-    R(g, cx + 4, 54 + by, 44 + armReach, 13, PAL.outline);
-    R(g, cx + 6, 56 + by, 26 + armReach, 9, PAL.zCloth);
-    R(g, cx + 32 + armReach, 56 + by, 14, 9, PAL.zSkinM);
-    R(g, cx + 38 + armReach, 56 + by, 8, 3, PAL.zSkinL);
-    R(g, cx + 46 + armReach, 56 + by, 4, 3, PAL.zSkinM);
-    R(g, cx + 46 + armReach, 62 + by, 4, 3, PAL.zSkinM);
-  } else {
-    if (isUp || isUpDiag) {
-      const oxL = isUpDiag ? -18 : -26;
-      const oxR = 14;
-      R(g, cx + oxL, 28 + by, 13, 28, PAL.outline);
-      R(g, cx + oxL + 2, 30 + by, 9, 13, PAL.zSkinM);
-      R(g, cx + oxL + 2, 42 + by, 9, 12, PAL.zCloth);
-      R(g, cx + oxR, 26 + by, 13, 30, PAL.outline);
-      R(g, cx + oxR + 2, 28 + by, 9, 13, PAL.zSkinL);
-      R(g, cx + oxR + 2, 40 + by, 9, 14, PAL.zCloth);
+    // Cabeza echada hacia adelante (¡en mordida o carrera se adelanta!)
+    drawHumanHead(g, cx + (isAtk ? 9 : (isRun ? 7 : 4)), headY, true, false, false, false, true);
+    if (isAtk || isRun) {
+      const mx = cx + (isAtk ? 13 : 11);
+      R(g, mx, headY + 2, 6, 6, PAL.outline);
+      R(g, mx + 1, headY + 3, 4, 4, PAL.zStain);
+      R(g, mx + 3, headY + 3, 2, 1, "#f1f5f9");
     }
 
-    R(g, cx - 19, 46 + by, 38, 38, PAL.outline);
-    R(g, cx - 17, 48 + by, 34, 34, PAL.zCloth);
-    R(g, cx - 10, 56 + by, 10, 8, PAL.zStain);
-    R(g, cx + 6, 66 + by, 8, 9, PAL.zClothD);
+    // Brazo delantero LARGO extendido al frente con garras
+    const reachF = isAtk ? (phase % 2 === 0 ? 40 : 24) : (isRun ? 32 + (phase % 2 === 0 ? -8 : 8) : 31);
+    const fyArm = isAtk ? 10 : (isRun ? (phase % 2 === 0 ? 12 : -2) : 5);
+    limb(g, cx + 3, shoulderY + 6, cx + reachF, shoulderY + fyArm, 8, PAL.zCloth, PAL.zClothH, PAL.zClothD);
+    R(g, cx + reachF - 2, shoulderY + fyArm - 4, 8, 7, PAL.outline);
+    R(g, cx + reachF - 1, shoulderY + fyArm - 3, 6, 5, PAL.zSkinM);
+    R(g, cx + reachF + 4, shoulderY + fyArm - 2, 3, 2, PAL.zStain);
+  } else {
+    if (isUp || isUpDiag) {
+      const armLift = isRun ? (phase % 2 === 0 ? -18 : -10) : -16;
+      limb(g, cx - 12, shoulderY + 2, cx - 14, shoulderY + armLift, 7, PAL.zCloth, PAL.zClothH, PAL.zClothD);
+      limb(g, cx + 12, shoulderY + 2, cx + 15, shoulderY + armLift - 2, 7, PAL.zCloth, PAL.zClothH, PAL.zClothD);
+    }
+    const lyOff = Math.round(st * (isRun ? 0.55 : 0.3));
+    limb(g, cx - 7, hipY, cx - 8 - (isRun ? 2 : 0), footY - 6 + lyOff, 9, PAL.zJeans, PAL.zClothH, PAL.zClothD);
+    limb(g, cx + 7, hipY, cx + 8 + (isRun ? 2 : 0), footY - 6 - lyOff, 9, PAL.zJeans, PAL.zClothH, PAL.zClothD);
 
-    R(g, cx - 19, 14 + by, 38, 33, PAL.outline);
-    if (isUp) {
-      R(g, cx - 17, 16 + by, 34, 29, PAL.zSkinD);
-      R(g, cx - 17, 16 + by, 34, 11, PAL.zClothD);
-    } else {
-      const fx = isDownDiag ? 5 : 0;
-      R(g, cx - 17, 18 + by, 34, 27, PAL.zSkinM);
-      R(g, cx - 15, 18 + by, 22, 13, PAL.zSkinL);
-      R(g, cx - 11 + fx, 27 + by, 6, 6, PAL.outline);
-      R(g, cx + 4 + fx, 27 + by, 6, 6, PAL.outline);
-      R(g, cx - 9 + fx, 29 + by, 2, 2, PAL.zEye);
-      R(g, cx + 6 + fx, 29 + by, 2, 2, PAL.zEye);
-      R(g, cx - 7 + fx, 35 + by, 13, 6, PAL.zStain);
-      R(g, cx - 17, 14 + by, 34, 8, PAL.zClothD);
+    R(g, cx - 14, shoulderY - 2, 28, 32, PAL.outline);
+    R(g, cx - 12, shoulderY, 24, 28, PAL.zCloth);
+    R(g, cx - 6, shoulderY + 8, 12, 8, PAL.zStain);
+    R(g, cx - 4, shoulderY + 10, 8, 1, "#d8cfc2");
+    R(g, cx - 3, shoulderY + 13, 6, 1, "#d8cfc2");
+    R(g, cx + 3, shoulderY + 18, 6, 7, PAL.zClothD);
+
+    drawHumanHead(g, cx, headY, false, isUp, isDownDiag, isUpDiag, true);
+    if ((isAtk || isRun) && !isUp) {
+      R(g, cx - 4, headY + 2, 8, 6, PAL.outline);
+      R(g, cx - 3, headY + 3, 6, 4, PAL.zStain);
+      R(g, cx - 2, headY + 3, 4, 1, "#f1f5f9");
     }
 
     if (!isUp && !isUpDiag) {
-      const lx = isDownDiag ? cx - 12 : cx - 25;
-      const rx = isDownDiag ? cx + 14 : cx + 11;
-      R(g, lx, 54 + by + armReach, 15, 28, PAL.outline);
-      R(g, lx + 2, 56 + by + armReach, 11, 15, PAL.zCloth);
-      R(g, lx + 2, 70 + by + armReach, 11, 10, PAL.zSkinM);
-      R(g, lx + 2, 76 + by + armReach, 11, 4, PAL.zSkinL);
-
-      R(g, rx, 54 + by - armReach, 15, 28, PAL.outline);
-      R(g, rx + 2, 56 + by - armReach, 11, 15, PAL.zCloth);
-      R(g, rx + 2, 70 + by - armReach, 11, 10, PAL.zSkinL);
-      R(g, rx + 2, 76 + by - armReach, 11, 4, PAL.zStain);
+      const reachY = isAtk ? (phase % 2 === 0 ? 28 : 16) : (isRun ? (phase % 2 === 0 ? 24 : 12) : 20);
+      limb(g, cx - 14, shoulderY + 3, cx - 12, shoulderY + reachY, 8, PAL.zCloth, PAL.zClothH, PAL.zClothD);
+      R(g, cx - 15, shoulderY + reachY - 2, 7, 7, PAL.zSkinM);
+      limb(g, cx + 14, shoulderY + 3, cx + 12, shoulderY + (isRun ? 34 - reachY : reachY - 2), 8, PAL.zCloth, PAL.zClothH, PAL.zClothD);
+      R(g, cx + 9, shoulderY + (isRun ? 32 - reachY : reachY - 4), 7, 7, PAL.zSkinL);
     }
   }
   g.restore();
 }
 
-// ---- ESPECIALES 124x124 CON TAMBALEO PESADO ----
-function drawHulk124(g, facingLeft, phase) {
+// ---- ESPECIAL 1: TANK / BRUTO MUSGOSO (MASA ENORME, EMPUJA LEJOS, TEMBLOR AL CAMINAR!) ----
+function drawTank124(g, left, phase, isAtk) {
   g.save();
-  if (facingLeft) { g.translate(124, 0); g.scale(-1, 1); }
-  const tilt = phase === 0 ? -0.06 : (phase === 2 ? 0.06 : 0);
+  if (left) { g.translate(124, 0); g.scale(-1, 1); }
+  const tilt = isAtk ? (phase % 2 === 0 ? 0.16 : -0.1) : (phase === 0 ? -0.06 : (phase === 2 ? 0.06 : 0));
   const bob = phase % 2 === 0 ? 0 : 4;
-  const st = phase === 0 ? -5 : (phase === 2 ? 5 : 0);
-  g.translate(62, 116); g.rotate(tilt); g.translate(-62, -116);
-
-  R(g, 28 - st, 82 + bob, 22, 32, PAL.outline);
-  R(g, 31 - st, 85 + bob, 16, 26, PAL.zClothD);
-
-  R(g, 14, 24 + bob, 78, 68, PAL.outline);
-  R(g, 28, 15 + bob, 56, 22, PAL.outline);
-  R(g, 18, 28 + bob, 70, 60, PAL.hulkM);
-  R(g, 28, 19 + bob, 52, 24, PAL.hulkL);
-  R(g, 18, 52 + bob, 24, 34, PAL.hulkD);
-  for (let i = 0; i < 24; i++) {
-    const mx = 24 + Math.floor(hash(i, 11) * 54);
-    const my = 28 + Math.floor(hash(i, 23) * 46);
-    R(g, mx, my + bob, 6, 5, i % 2 === 0 ? PAL.hulkMoss : PAL.hulkD);
-  }
-  // Brazo trasero arrastrando sangre
-  R(g, 20 + st, 46 + bob, 26, 66, PAL.outline);
-  R(g, 23 + st, 49 + bob, 20, 46, PAL.hulkM);
-  R(g, 23 + st, 90 + bob, 20, 19, PAL.hulkBlood);
-  R(g, 26 + st, 98 + bob, 14, 11, PAL.hulkBloodD);
-  // Brazo delantero gigantesco
-  R(g, 64 - st, 42 + bob, 32, 70, PAL.outline);
-  R(g, 68 - st, 46 + bob, 24, 46, PAL.hulkL);
-  R(g, 68 - st, 64 + bob, 15, 24, PAL.hulkMoss);
-  R(g, 68 - st, 90 + bob, 24, 18, PAL.hulkBlood);
-  R(g, 72 - st, 100 + bob, 18, 8, PAL.hulkBloodD);
-  // Cabeza hundida entre hombros
-  R(g, 72, 30 + bob, 34, 34, PAL.outline);
-  R(g, 76, 34 + bob, 26, 26, PAL.hulkL);
-  R(g, 84, 40 + bob, 6, 6, PAL.outline);
-  R(g, 95, 40 + bob, 6, 6, PAL.outline);
-  R(g, 86, 42 + bob, 3, 3, PAL.hulkEye);
-  R(g, 97, 42 + bob, 3, 3, PAL.hulkEye);
-  R(g, 82, 50 + bob, 19, 10, PAL.hulkBloodD);
-  R(g, 84, 52 + bob, 15, 3, PAL.hulkBlood);
-
-  R(g, 52 + st, 84 + bob, 22, 31, PAL.outline);
-  R(g, 55 + st, 87 + bob, 16, 25, PAL.zCloth);
-  g.restore();
-}
-
-function drawFlayed124(g, facingLeft, phase) {
-  g.save();
-  if (facingLeft) { g.translate(124, 0); g.scale(-1, 1); }
-  const tilt = phase === 0 ? -0.05 : (phase === 2 ? 0.05 : 0);
-  const bob = phase % 2 === 0 ? 0 : 2;
-  const st = phase === 0 ? -5 : (phase === 2 ? 5 : 0);
-  g.translate(62, 116); g.rotate(tilt); g.translate(-62, -116);
-
-  R(g, 34 - st, 76 + bob, 22, 38, PAL.outline);
-  R(g, 37 - st, 79 + bob, 16, 32, PAL.flayD);
-  R(g, 42 - st, 85 + bob, 6, 16, PAL.flayBoneD);
-
-  R(g, 66 + st, 76 + bob, 22, 38, PAL.outline);
-  R(g, 69 + st, 79 + bob, 16, 32, PAL.flayM);
-  R(g, 74 + st, 85 + bob, 6, 16, PAL.flayBone);
-
-  R(g, 24, 24 + bob, 74, 57, PAL.outline);
-  R(g, 28, 28 + bob, 66, 49, PAL.flayM);
-  R(g, 31, 28 + bob, 32, 24, PAL.flayL);
-  R(g, 31, 28 + bob, 19, 6, PAL.flayBone);
-  R(g, 72, 28 + bob, 19, 6, PAL.flayBone);
-  R(g, 42, 42 + bob, 38, 28, PAL.flayInner);
-  for (let r = 0; r < 4; r++) {
-    R(g, 39, 44 + r * 7 + bob, 16, 3, PAL.flayBone);
-    R(g, 67, 44 + r * 7 + bob, 16, 3, PAL.flayBone);
-  }
-  // Cráneo expuesto
-  R(g, 47, 7 + bob, 28, 25, PAL.outline);
-  R(g, 50, 10 + bob, 22, 19, PAL.flayBone);
-  R(g, 53, 17 + bob, 6, 6, PAL.outline);
-  R(g, 63, 17 + bob, 6, 6, PAL.outline);
-  R(g, 56, 25 + bob, 10, 3, PAL.flayInner);
-  // Brazos pesados con hueso y garra
-  R(g, 11 + st, 31 + bob, 19, 60, PAL.outline);
-  R(g, 14 + st, 34 + bob, 13, 44, PAL.flayL);
-  R(g, 17 + st, 38 + bob, 5, 28, PAL.flayBone);
-  R(g, 10 + st, 78 + bob, 19, 13, PAL.flayBone);
-
-  R(g, 92 - st, 31 + bob, 19, 60, PAL.outline);
-  R(g, 95 - st, 34 + bob, 13, 44, PAL.flayD);
-  R(g, 98 - st, 38 + bob, 5, 28, PAL.flayBoneD);
-  R(g, 93 - st, 78 + bob, 19, 13, PAL.flayBoneD);
-  g.restore();
-}
-
-function drawCrawler124(g, facingLeft, phase) {
-  g.save();
-  if (facingLeft) { g.translate(124, 0); g.scale(-1, 1); }
-  const leap = phase % 2 === 0 ? 0 : -6;
-  const s = phase % 2 === 0 ? 7 : -7;
-
-  R(g, 20 - s, 60 + leap, 19, 46, PAL.outline);
-  R(g, 24 - s, 64 + leap, 11, 38, PAL.crawlD);
-  R(g, 12 - s, 98 + leap, 16, 8, PAL.crawlD);
-
-  R(g, 24, 38 + leap, 64, 42, PAL.outline);
-  R(g, 28, 42 + leap, 56, 34, PAL.crawlM);
-  R(g, 34, 42 + leap, 42, 12, PAL.crawlL);
-  R(g, 42, 33 + leap, 8, 9, PAL.crawlL);
-  R(g, 56, 31 + leap, 8, 11, PAL.crawlL);
-  R(g, 68, 35 + leap, 7, 8, PAL.crawlM);
-
-  R(g, 64, 42 + leap, 42, 38, PAL.outline);
-  R(g, 68, 46 + leap, 34, 30, PAL.crawlL);
-  R(g, 80, 52 + leap, 9, 8, PAL.outline);
-  R(g, 93, 52 + leap, 8, 8, PAL.outline);
-  R(g, 76, 62 + leap, 28, 15, "#260818");
-  for (let t = 0; t < 4; t++) R(g, 79 + t * 6, 62 + leap, 3, 4, PAL.crawlTeeth);
-  for (let t = 0; t < 3; t++) R(g, 82 + t * 7, 73 + leap, 3, 4, PAL.crawlTeeth);
-
-  R(g, 54 + s, 68 + leap, 15, 38, PAL.outline);
-  R(g, 58 + s, 70 + leap, 7, 32, PAL.crawlL);
-  R(g, 58 + s, 100 + leap, 19, 8, PAL.crawlL);
-
-  R(g, 76 - s, 72 + leap, 13, 34, PAL.outline);
-  R(g, 80 - s, 74 + leap, 7, 28, PAL.crawlM);
-  R(g, 80 - s, 100 + leap, 18, 8, PAL.crawlL);
-  g.restore();
-}
-
-function drawHorned124(g, facingLeft, phase) {
-  g.save();
-  if (facingLeft) { g.translate(124, 0); g.scale(-1, 1); }
-  const tilt = phase === 0 ? -0.07 : (phase === 2 ? 0.07 : 0);
-  const bob = phase % 2 === 0 ? 0 : 3;
-  const st = phase === 0 ? -5 : (phase === 2 ? 5 : 0);
+  const st = phase === 0 ? -7 : (phase === 2 ? 7 : 0);
   g.translate(62, 118); g.rotate(tilt); g.translate(-62, -118);
 
-  // Cuernos largos retorcidos
-  R(g, 52, 4 + bob, 8, 24, PAL.hornD);
-  R(g, 45, 0 + bob, 8, 12, PAL.hornBlood);
-  R(g, 64, 6 + bob, 8, 22, PAL.hornBlood);
-  R(g, 70, 2 + bob, 8, 10, PAL.hornD);
+  // Piernas gruesas cortas humanas (centro de gravedad bajo de coloso)
+  limb(g, 42, 78 + bob, 36 - st, 112, 16, PAL.zClothD);
+  limb(g, 66, 78 + bob, 72 + st, 112, 16, PAL.zJeans, PAL.zClothH, PAL.zClothD);
 
-  // Cabeza con dos clavos metálicos
-  R(g, 52, 24 + bob, 28, 28, PAL.outline);
-  R(g, 56, 28 + bob, 20, 20, PAL.hornL);
-  R(g, 64, 37 + bob, 12, 10, PAL.hornBlood);
-  R(g, 74, 28 + bob, 16, 3, PAL.hornNail);
-  R(g, 88, 26 + bob, 3, 7, PAL.hornNail);
-  R(g, 74, 35 + bob, 13, 3, PAL.hornNail);
-  R(g, 85, 33 + bob, 3, 7, PAL.hornNail);
+  // Espalda masiva y hombros descomunales (proporción Tank!)
+  R(g, 16, 18 + bob, 78, 66, PAL.outline);
+  R(g, 28, 10 + bob, 56, 20, PAL.outline);
+  R(g, 20, 22 + bob, 70, 58, PAL.hulkM);
+  R(g, 30, 14 + bob, 52, 22, PAL.hulkL);
+  R(g, 20, 48 + bob, 24, 32, PAL.hulkD);
+  for (let i = 0; i < 24; i++) {
+    R(g, 24 + Math.floor(hash(i, 9) * 56), 24 + Math.floor(hash(i, 21) * 44) + bob, 6, 4, i % 2 === 0 ? PAL.hulkMoss : PAL.hulkD);
+  }
+
+  // Brazo trasero enorme
+  if (isAtk && phase % 2 === 0) {
+    limb(g, 34, 38 + bob, 98, 48 + bob, 20, PAL.hulkM, PAL.hulkL, PAL.hulkD);
+    R(g, 92, 38 + bob, 20, 20, PAL.hulkBlood);
+  } else {
+    limb(g, 26, 40 + bob, 20 + st, 98 + bob, 18, PAL.hulkM, PAL.hulkL, PAL.hulkD);
+    R(g, 11 + st, 92 + bob, 18, 18, PAL.hulkBlood);
+  }
+
+  // Cabeza PEQUEÑA hundida entre trapecios gigantes
+  R(g, 74, 24 + bob, 24, 24, PAL.outline);
+  R(g, 77, 27 + bob, 18, 18, PAL.hulkL);
+  R(g, 83, 32 + bob, 5, 4, PAL.outline);
+  R(g, 85, 33 + bob, 2, 2, PAL.hulkEye);
+  R(g, 81, 39 + bob, 12, 5, PAL.hulkBloodD);
+
+  // Brazo delantero gigantesco que barre/lanza lejos
+  if (isAtk) {
+    const ax = phase % 2 === 0 ? 108 : 88;
+    const ay = phase % 2 === 0 ? 60 : 28;
+    limb(g, 68, 38 + bob, ax, ay + bob, 22, PAL.hulkL, PAL.hulkMoss, PAL.hulkD);
+    R(g, ax - 10, ay - 10 + bob, 22, 22, PAL.hulkBlood);
+    R(g, ax - 6, ay - 4 + bob, 14, 10, PAL.hulkBloodD);
+  } else {
+    limb(g, 70, 38 + bob, 78 - st, 98 + bob, 22, PAL.hulkL, PAL.hulkMoss, PAL.hulkD);
+    R(g, 66 - st, 90 + bob, 24, 22, PAL.outline);
+    R(g, 68 - st, 92 + bob, 20, 18, PAL.hulkBlood);
+    R(g, 70 - st, 102 + bob, 16, 8, PAL.hulkBloodD);
+  }
+  g.restore();
+}
+
+// ---- ESPECIAL 2: COLOSO DESOLLADO (ANATOMÍA ÓSEA + MUSCULAR + ATAQUE) ----
+function drawFlayed124(g, left, phase, isAtk) {
+  g.save();
+  if (left) { g.translate(124, 0); g.scale(-1, 1); }
+  const tilt = isAtk ? 0.14 : (phase === 0 ? -0.05 : (phase === 2 ? 0.05 : 0));
+  const bob = phase % 2 === 0 ? 0 : 2;
+  const st = phase === 0 ? -6 : (phase === 2 ? 6 : 0);
+  g.translate(62, 118); g.rotate(tilt); g.translate(-62, -118);
+
+  limb(g, 48, 72 + bob, 44 - st, 112, 13, PAL.flayD, PAL.flayBoneD);
+  limb(g, 72, 72 + bob, 78 + st, 112, 13, PAL.flayM, PAL.flayBone);
+
+  // Torso anatómico muscular con costillas
+  R(g, 34, 28 + bob, 54, 46, PAL.outline);
+  R(g, 37, 31 + bob, 48, 40, PAL.flayM);
+  R(g, 39, 31 + bob, 22, 18, PAL.flayL);
+  R(g, 46, 41 + bob, 30, 22, PAL.flayInner);
+  for (let r = 0; r < 4; r++) {
+    R(g, 43, 42 + r * 6 + bob, 13, 2, PAL.flayBone);
+    R(g, 66, 42 + r * 6 + bob, 13, 2, PAL.flayBone);
+  }
+  // Clavículas y cráneo humano
+  R(g, 38, 30 + bob, 16, 4, PAL.flayBone);
+  R(g, 68, 30 + bob, 16, 4, PAL.flayBone);
+  R(g, 52, 10 + bob, 18, 19, PAL.outline);
+  R(g, 54, 12 + bob, 14, 15, PAL.flayBone);
+  R(g, 56, 17 + bob, 4, 4, PAL.outline);
+  R(g, 63, 17 + bob, 4, 4, PAL.outline);
+
+  if (isAtk) {
+    limb(g, 40, 34 + bob, 98, 46 + bob, 13, PAL.flayL, PAL.flayBone, PAL.flayD);
+    R(g, 92, 40 + bob, 15, 11, PAL.flayBone);
+    limb(g, 82, 34 + bob, 106, 62 + bob, 12, PAL.flayD, PAL.flayBoneD);
+  } else {
+    limb(g, 35, 34 + bob, 28 + st, 82 + bob, 12, PAL.flayL, PAL.flayBone, PAL.flayD);
+    R(g, 22 + st, 78 + bob, 13, 12, PAL.flayBone);
+    limb(g, 87, 34 + bob, 94 - st, 82 + bob, 12, PAL.flayD, PAL.flayBoneD);
+    R(g, 88 - st, 78 + bob, 13, 12, PAL.flayBoneD);
+  }
+  g.restore();
+}
+
+// ---- ESPECIAL 3: ACECHADOR CARMESÍ (CUADRÚPEDO ÁGIL + SALTO/MORDIDA) ----
+function drawCrawler124(g, left, phase, isAtk) {
+  g.save();
+  if (left) { g.translate(124, 0); g.scale(-1, 1); }
+  const leap = isAtk ? -14 : (phase % 2 === 0 ? 0 : -5);
+  const s = phase % 2 === 0 ? 9 : -9;
+
+  limb(g, 30, 62 + leap, 22 - s, 104 + leap, 9, PAL.crawlD);
+  limb(g, 40, 56 + leap, 68, 52 + leap, 22, PAL.crawlM, PAL.crawlL, PAL.crawlD);
+  // Espina dorsal marcada
+  for (let i = 0; i < 4; i++) R(g, 40 + i * 8, 42 + leap, 5, 6, PAL.crawlL);
+
+  // Cabeza y mandíbula de mordida
+  R(g, 68, 44 + leap, 30, 26, PAL.outline);
+  R(g, 71, 47 + leap, 24, 20, PAL.crawlL);
+  R(g, 80, 52 + leap, 6, 5, PAL.outline);
+  R(g, 78, 59 + leap, 19, isAtk ? 13 : 8, "#260818");
+  for (let t = 0; t < 4; t++) R(g, 80 + t * 4, 59 + leap, 2, 3, PAL.crawlTeeth);
+
+  limb(g, 62, 62 + leap, isAtk ? 104 : 74 + s, isAtk ? 76 + leap : 106 + leap, 8, PAL.crawlL, PAL.crawlTeeth, PAL.crawlD);
+  limb(g, 74, 62 + leap, isAtk ? 108 : 88 - s, isAtk ? 86 + leap : 106 + leap, 7, PAL.crawlM);
+  g.restore();
+}
+
+// ---- ESPECIAL 4: INFECTADO ASTADO (ALTO, ENRAIZADO, DOS CLAVOS + ZARPAZO) ----
+function drawHorned124(g, left, phase, isAtk) {
+  g.save();
+  if (left) { g.translate(124, 0); g.scale(-1, 1); }
+  const tilt = isAtk ? 0.14 : (phase === 0 ? -0.06 : (phase === 2 ? 0.06 : 0));
+  const bob = phase % 2 === 0 ? 0 : 2;
+  const st = phase === 0 ? -6 : (phase === 2 ? 6 : 0);
+  g.translate(62, 118); g.rotate(tilt); g.translate(-62, -118);
+
+  // Cuernos largos oscuros
+  limb(g, 56, 22 + bob, 42, 4 + bob, 5, PAL.hornD, PAL.hornBlood);
+  limb(g, 64, 22 + bob, 74, 5 + bob, 5, PAL.hornBlood, PAL.hornD);
 
   // Piernas largas enraizadas
-  R(g, 41 - st, 72 + bob, 15, 42, PAL.outline);
-  R(g, 44 - st, 75 + bob, 9, 36, PAL.hornD);
-  R(g, 32 - st, 110 + bob, 28, 7, PAL.hornBlood);
+  limb(g, 52, 68 + bob, 46 - st, 112, 9, PAL.hornD, PAL.hornM);
+  R(g, 34 - st, 110 + bob, 26, 6, PAL.hornBlood);
+  limb(g, 68, 68 + bob, 74 + st, 112, 9, PAL.hornM, PAL.hornL, PAL.hornD);
+  R(g, 62 + st, 110 + bob, 26, 6, PAL.hornD);
 
-  R(g, 65 + st, 72 + bob, 15, 42, PAL.outline);
-  R(g, 68 + st, 75 + bob, 9, 36, PAL.hornM);
-  R(g, 59 + st, 110 + bob, 28, 7, PAL.hornD);
+  // Torso enjuto + taparrabos
+  R(g, 46, 38 + bob, 28, 34, PAL.outline);
+  R(g, 48, 40 + bob, 24, 28, PAL.hornM);
+  R(g, 50, 40 + bob, 10, 24, PAL.hornL);
+  R(g, 46, 60 + bob, 28, 13, PAL.hornCloth);
 
-  R(g, 38, 42 + bob, 40, 36, PAL.outline);
-  R(g, 42, 46 + bob, 32, 26, PAL.hornM);
-  R(g, 44, 46 + bob, 15, 22, PAL.hornL);
-  R(g, 38, 66 + bob, 40, 16, PAL.hornCloth);
+  // Cabeza con dos clavos de hierro
+  R(g, 52, 20 + bob, 20, 21, PAL.outline);
+  R(g, 54, 22 + bob, 16, 17, PAL.hornL);
+  R(g, 60, 29 + bob, 8, 7, PAL.hornBlood);
+  R(g, 68, 24 + bob, 14, 2, PAL.hornNail);
+  R(g, 68, 30 + bob, 12, 2, PAL.hornNail);
 
-  R(g, 25 + st, 46 + bob, 14, 52, PAL.outline);
-  R(g, 28 + st, 49 + bob, 8, 43, PAL.hornBlood);
-  R(g, 19 + st, 86 + bob, 16, 7, PAL.hornD);
-
-  R(g, 75 - st, 46 + bob, 14, 54, PAL.outline);
-  R(g, 78 - st, 49 + bob, 8, 45, PAL.hornL);
-  R(g, 78 - st, 92 + bob, 16, 8, PAL.hornD);
+  // Brazos largos tipo rama/garra
+  if (isAtk) {
+    limb(g, 64, 42 + bob, 106, 56 + bob, 8, PAL.hornL, PAL.hornBlood);
+    limb(g, 54, 42 + bob, 98, 68 + bob, 8, PAL.hornBlood);
+  } else {
+    limb(g, 44, 42 + bob, 32 + st, 92 + bob, 8, PAL.hornBlood);
+    limb(g, 74, 42 + bob, 86 - st, 94 + bob, 8, PAL.hornL, PAL.hornM, PAL.hornD);
+  }
   g.restore();
 }
 
@@ -698,29 +782,33 @@ export function buildAllSprites() {
   for (const dir of DIRS_8) {
     player[dir] = { idle: [], walk: [], run: [], tired: [] };
     for (let p = 0; p < 2; p++) {
-      const [ci, gi] = makeCanvas(); drawPlayer124(gi, dir, "idle", p); player[dir].idle.push(ci);
-      const [ct, gt] = makeCanvas(); drawPlayer124(gt, dir, "tired", p); player[dir].tired.push(ct);
+      const [ci, gi] = makeCanvas(); drawPlayerHuman124(gi, dir, "idle", p); player[dir].idle.push(ci);
+      const [ct, gt] = makeCanvas(); drawPlayerHuman124(gt, dir, "tired", p); player[dir].tired.push(ct);
     }
     for (let p = 0; p < 4; p++) {
-      const [cw, gw] = makeCanvas(); drawPlayer124(gw, dir, "walk", p); player[dir].walk.push(cw);
-      const [cr, gr] = makeCanvas(); drawPlayer124(gr, dir, "run", p); player[dir].run.push(cr);
+      const [cw, gw] = makeCanvas(); drawPlayerHuman124(gw, dir, "walk", p); player[dir].walk.push(cw);
+      const [cr, gr] = makeCanvas(); drawPlayerHuman124(gr, dir, "run", p); player[dir].run.push(cr);
     }
   }
 
   const classic = { sleep: null };
-  const [cs, gs] = makeCanvas(); drawClassicZombie124(gs, "right", 0, true); classic.sleep = cs;
+  const [cs, gs] = makeCanvas(); drawZombieHuman124(gs, "right", 0, "sleep"); classic.sleep = cs;
   for (const dir of DIRS_8) {
-    classic[dir] = [];
+    classic[dir] = { walk: [], run: [], attack: [] };
     for (let p = 0; p < 4; p++) {
-      const [c, g] = makeCanvas(); drawClassicZombie124(g, dir, p, false); classic[dir].push(c);
+      const [cw, gw] = makeCanvas(); drawZombieHuman124(gw, dir, p, "walk"); classic[dir].walk.push(cw);
+      const [cr, gr] = makeCanvas(); drawZombieHuman124(gr, dir, p, "run"); classic[dir].run.push(cr);
+      const [ca, ga] = makeCanvas(); drawZombieHuman124(ga, dir, p, "attack"); classic[dir].attack.push(ca);
     }
   }
 
   const buildSpec = (fn) => {
-    const b = { left: [], right: [] };
+    const b = { left: { walk: [], attack: [] }, right: { walk: [], attack: [] } };
     for (let p = 0; p < 4; p++) {
-      const [cl, gl] = makeCanvas(); fn(gl, true, p); b.left.push(cl);
-      const [cr, gr] = makeCanvas(); fn(gr, false, p); b.right.push(cr);
+      const [clw, glw] = makeCanvas(); fn(glw, true, p, false); b.left.walk.push(clw);
+      const [crw, grw] = makeCanvas(); fn(grw, false, p, false); b.right.walk.push(crw);
+      const [cla, gla] = makeCanvas(); fn(gla, true, p, true); b.left.attack.push(cla);
+      const [cra, gra] = makeCanvas(); fn(gra, false, p, true); b.right.attack.push(cra);
     }
     return b;
   };
@@ -728,7 +816,7 @@ export function buildAllSprites() {
   return {
     player,
     classic,
-    hulk: buildSpec(drawHulk124),
+    hulk: buildSpec(drawTank124),
     flayed: buildSpec(drawFlayed124),
     crawler: buildSpec(drawCrawler124),
     horned: buildSpec(drawHorned124)
