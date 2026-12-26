@@ -3,45 +3,131 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>A-Z · Universo Ziwhats</title>
+  <title>A-Z · Miraflores · Universo Ziwhats</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23121427' stroke='%23438594' stroke-width='4'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='28' font-weight='700' text-anchor='middle' fill='%23bfe8eb'%3EAZ%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="az.css?v=20261225d" />
+  <link rel="stylesheet" href="az.css?v=20261226a" />
 </head>
 <body>
   <main class="az-stage" aria-label="A-Z">
-    <canvas id="az-canvas" width="800" height="450"></canvas>
+    <canvas id="az-canvas" width="840" height="472"></canvas>
 
-    <a href="../index.html" class="az-back" id="az-back-btn">← Portal</a>
-
-    <!-- Minimal top-right status -->
-    <div class="az-status hidden" id="az-status" aria-live="polite">
-      <div class="az-hp-wrap" title="Salud">
-        <span class="az-hp-label">HP</span>
-        <div class="az-hp-track"><div class="az-hp-fill" id="az-hp-fill"></div></div>
+    <!-- TOP-LEFT: BODY HOLOGRAM HUD -->
+    <div class="az-holo-panel hidden" id="az-holo-panel" aria-live="polite">
+      <div class="az-holo-body-wrap">
+        <svg class="az-holo-svg" viewBox="0 0 64 112" width="54" height="94" aria-label="Holograma corporal">
+          <defs>
+            <linearGradient id="holoScan" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#67e8f9" stop-opacity="0.22"/>
+              <stop offset="50%" stop-color="#22d3ee" stop-opacity="0.06"/>
+              <stop offset="100%" stop-color="#67e8f9" stop-opacity="0.22"/>
+            </linearGradient>
+          </defs>
+          <rect x="0" y="0" width="64" height="112" fill="url(#holoScan)" opacity="0.28"/>
+          <!-- Head -->
+          <circle id="holo-head" class="holo-zone" cx="32" cy="16" r="10"/>
+          <!-- Torso -->
+          <path id="holo-torso" class="holo-zone" d="M21 30 L43 30 L45 64 L19 64 Z"/>
+          <!-- Arms -->
+          <g id="holo-arms" class="holo-zone">
+            <path d="M11 32 L19 32 L17 64 L9 64 Z"/>
+            <path d="M45 32 L53 32 L55 64 L47 64 Z"/>
+          </g>
+          <!-- Legs -->
+          <g id="holo-legs" class="holo-zone">
+            <path d="M20 67 L30 67 L29 104 L19 104 Z"/>
+            <path d="M34 67 L44 67 L45 104 L35 104 Z"/>
+          </g>
+        </svg>
+        <div class="az-holo-scanline" aria-hidden="true"></div>
       </div>
-      <div class="az-kills" id="az-kills" title="Eliminados">☠ 0</div>
+      <div class="az-holo-meta">
+        <div class="az-holo-hp">
+          <span>HP</span>
+          <strong id="az-hp-val">100</strong>
+        </div>
+        <div class="az-hp-track"><div class="az-hp-fill" id="az-hp-fill"></div></div>
+        <div class="az-holo-status ok" id="az-holo-status">ESTADO: ÓPTIMO</div>
+        <ul class="az-injuries-list" id="az-injuries-list"></ul>
+      </div>
     </div>
 
-    <!-- Minimal bottom-left ammo -->
+    <!-- TOP-RIGHT: COMPACT COUNTERS + BAG / PAUSE BUTTONS -->
+    <div class="az-topright hidden" id="az-topright">
+      <div class="az-zone-pill" id="az-zone-pill">Parque Kennedy</div>
+      <div class="az-kills" id="az-kills" title="Eliminados">☠ 0</div>
+      <button type="button" class="az-icon-btn" id="az-bag-btn" title="Mochila [I / Tab]">🎒 <span id="az-bag-count">3</span></button>
+      <button type="button" class="az-icon-btn" id="az-pause-btn" title="Pausa [ESC]">⏸</button>
+    </div>
+
+    <!-- TOP-CENTER: SPECIAL ZOMBIE ALERT -->
+    <div class="az-special-alert hidden" id="az-special-alert" aria-live="polite"></div>
+
+    <!-- BOTTOM-LEFT: AMMO (8 / ∞) + STAMINA -->
     <div class="az-ammo hidden" id="az-ammo" aria-live="polite">
       <div class="az-shells" id="az-shells"></div>
       <div class="az-ammo-txt">
         <strong id="az-ammo-count">8</strong><span> / ∞</span>
         <em class="az-reload-tag hidden" id="az-reload-tag">RECARGANDO...</em>
       </div>
+      <div class="az-stam-wrap" title="Energía (Shift correr)">
+        <span class="az-stam-lbl" id="az-stam-lbl">ESTAMINA</span>
+        <div class="az-stam-track"><div class="az-stam-fill" id="az-stam-fill"></div></div>
+      </div>
     </div>
 
-    <!-- Subtle top-center alert when a special zombie enters your vision -->
-    <div class="az-special-alert hidden" id="az-special-alert" aria-live="polite"></div>
-
+    <!-- BOTTOM-CENTER: MINIMAL HINT -->
     <div class="az-hud-hint hidden" id="az-hud-hint" aria-hidden="true">
       <span>WASD mover</span>
       <span class="dot">·</span>
-      <span>Mouse apuntar</span>
+      <span>SHIFT correr</span>
       <span class="dot">·</span>
-      <span>Click disparar</span>
+      <span>E puerta</span>
       <span class="dot">·</span>
       <span>R recargar</span>
+      <span class="dot">·</span>
+      <span>I mochila</span>
+      <span class="dot">·</span>
+      <span>ESC pausa</span>
+    </div>
+
+    <!-- BACKPACK MODAL (MOCHILA) -->
+    <div class="az-overlay hidden" id="az-bag-modal" role="dialog" aria-modal="true" aria-labelledby="az-bag-title">
+      <div class="az-card az-bag-card">
+        <div class="az-card-head">
+          <div>
+            <span class="az-kicker cyan">Inventario</span>
+            <h2 id="az-bag-title">Mochila</h2>
+          </div>
+          <button type="button" class="az-mini-close" id="az-bag-close" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="az-bag-weapon">
+          <div>
+            <strong>Pistola 9mm</strong>
+            <span class="az-muted">8 balas / cartuchos infinitos · R recargar</span>
+          </div>
+          <span class="az-wep-ammo" id="az-bag-ammo">8 / ∞</span>
+        </div>
+        <div class="az-bag-grid" id="az-bag-grid"></div>
+        <p class="az-card-desc az-bag-note" id="az-bag-note">Explora las casas alrededor del Parque Kennedy para encontrar vendas, botiquines y energizantes.</p>
+        <div class="az-actions">
+          <button type="button" class="az-btn primary" id="az-bag-resume">Cerrar [I]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAUSE MENU (ESC) -->
+    <div class="az-overlay hidden" id="az-pause-modal" role="dialog" aria-modal="true" aria-labelledby="az-pause-title">
+      <div class="az-card az-pause-card">
+        <span class="az-kicker cyan">Miraflores · Lima</span>
+        <h2 id="az-pause-title">En pausa</h2>
+        <p class="az-card-desc" id="az-pause-stats">Eliminados: 0 · Estado: Óptimo</p>
+        <div class="az-pause-actions">
+          <button type="button" class="az-btn primary" id="az-resume-btn">Continuar [ESC]</button>
+          <button type="button" class="az-btn" id="az-pause-bag-btn">🎒 Abrir Mochila [I]</button>
+          <button type="button" class="az-btn" id="az-pause-restart-btn">↻ Reiniciar partida</button>
+          <a href="../index.html" class="az-btn danger" id="az-pause-portal-btn">← Volver al Portal</a>
+        </div>
+      </div>
     </div>
 
     <!-- Direct-access password gate (protects opening az.html directly) -->
@@ -49,7 +135,7 @@
       <form class="az-card" id="az-gate-form" autocomplete="off">
         <span class="az-kicker">Solo personal autorizado</span>
         <h1 id="az-gate-title">A-Z · Acceso</h1>
-        <p class="az-card-desc">Ingresa la clave para iniciar la prueba.</p>
+        <p class="az-card-desc">Ingresa la clave para iniciar la prueba en Miraflores.</p>
         <input type="password" class="az-input" id="az-gate-input" maxlength="24" placeholder="Clave de acceso..." required />
         <p class="az-err" id="az-gate-err"></p>
         <div class="az-actions">
@@ -62,7 +148,7 @@
     <!-- Death overlay -->
     <div class="az-overlay hidden" id="az-gameover" role="dialog" aria-modal="true" aria-labelledby="az-go-title">
       <div class="az-card">
-        <span class="az-kicker">Infección en Lima</span>
+        <span class="az-kicker">Infección en Miraflores</span>
         <h2 id="az-go-title">Has caído</h2>
         <p class="az-card-desc" id="az-go-stats">Zombies eliminados: 0</p>
         <div class="az-actions">
@@ -73,6 +159,6 @@
     </div>
   </main>
 
-  <script type="module" src="az.js?v=20261225d"></script>
+  <script type="module" src="az.js?v=20261226a"></script>
 </body>
 </html>
