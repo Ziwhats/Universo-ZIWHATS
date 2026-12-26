@@ -148,12 +148,6 @@ const elBtnStartMp = document.getElementById("btn-start-mp");
 const elBtnStartCtrl = document.getElementById("btn-start-ctrl");
 const elStartCtrlVal = document.getElementById("start-ctrl-val");
 
-const elSurvModal = document.getElementById("az-surv-name-modal");
-const elSurvForm = document.getElementById("az-surv-name-form");
-const elSurvInput = document.getElementById("az-surv-name-input");
-const elSurvRoomInput = document.getElementById("az-surv-room-input");
-const elBtnSurvCancel = document.getElementById("btn-surv-cancel");
-
 const elLobbyScreen = document.getElementById("az-lobby-screen");
 const elLobbyRoomLbl = document.getElementById("az-lobby-room-lbl");
 const elLobbyCanvas = document.getElementById("az-lobby-canvas");
@@ -163,19 +157,32 @@ const elLobbyPlayers = document.getElementById("az-lobby-players");
 const elLobbyChat = document.getElementById("az-lobby-chat");
 const elLobbyChatForm = document.getElementById("az-lobby-chat-form");
 const elLobbyChatInput = document.getElementById("az-lobby-chat-input");
+const elBtnLobbyCreate = document.getElementById("btn-lobby-create");
+const elRoomCodeBox = document.getElementById("az-room-code-box");
+const elRoomCodeVal = document.getElementById("az-room-code-val");
+const elBtnCopyCode = document.getElementById("btn-copy-code");
 const elRoomSwitchForm = document.getElementById("az-room-switch-form");
 const elRoomSwitchInput = document.getElementById("az-room-switch-input");
+const elBtnLobbyReady = document.getElementById("btn-lobby-ready");
 const elBtnLobbyLeave = document.getElementById("btn-lobby-leave");
 const elBtnLobbyStart = document.getElementById("btn-lobby-start");
-const elBtnLobbyP2P = document.getElementById("btn-lobby-p2p");
+const elLobbyNameInput = document.getElementById("az-lobby-name-input");
 
-const elP2PModal = document.getElementById("az-p2p-modal");
-const elBtnP2PClose = document.getElementById("btn-p2p-close");
-const elBtnP2POffer = document.getElementById("btn-p2p-offer");
-const elBtnP2PAnswer = document.getElementById("btn-p2p-answer");
-const elBtnP2PConfirm = document.getElementById("btn-p2p-confirm");
-const elP2PText = document.getElementById("az-p2p-text");
-const elP2PStatus = document.getElementById("az-p2p-status");
+const elLoadingScreen = document.getElementById("az-loading-screen");
+const elLoadingCanvas = document.getElementById("az-loading-canvas");
+const elLoadTipText = document.getElementById("az-load-tip-text");
+const elLoadStatus = document.getElementById("az-load-status");
+const elLoadPct = document.getElementById("az-load-pct");
+const elLoadFill = document.getElementById("az-load-fill");
+
+const LOADING_TIPS = [
+  "si matas a un zombie no eres malo, solo un sobreviviente...",
+  "Apuntar a la cabeza siempre será la mejor decisión",
+  "Nunca vayas solo...",
+  "Cuidado con hacer ruido, podrías atraer una oleada",
+  "Los compañeros se cuidan"
+];
+let currentTipIdx = 0;
 
 const elBagModal = document.getElementById("az-bag-modal");
 const elBagGrid = document.getElementById("az-bag-grid");
@@ -457,19 +464,39 @@ const sunMotes = Array.from({ length: 28 }, () => ({
 
 // ---- LOBBY Y SINCRONIZACIÓN REAL DE RED ----
 const lobby = elLobbyCanvas ? new GreenLabLobby(elLobbyCanvas, {
-  onUpdate: ({ roomCode, players, chatLog }) => {
-    currentRoomCode = roomCode;
+  onUpdate: ({ inRoom, roomCode, players, chatLog }) => {
+    currentRoomCode = roomCode || "";
     lobbyRoster = players.slice();
-    if (elLobbyRoomLbl) elLobbyRoomLbl.textContent = roomCode;
-    if (elLobbyCount) elLobbyCount.textContent = `${players.length} / 4 CÁPSULAS ACTIVAS`;
-    if (elLobbyStateTxt) elLobbyStateTxt.textContent = players.length > 1 ? `${players.length} conectados` : "Esperando jugadores";
+    const me = players.find((p) => p.isLocal);
+    if (elLobbyRoomLbl) elLobbyRoomLbl.textContent = inRoom ? roomCode : "Sin sala";
+    if (elLobbyCount) elLobbyCount.textContent = `${players.length} / 4 CÁPSULAS`;
+    if (elRoomCodeBox) elRoomCodeBox.classList.toggle("hidden", !inRoom);
+    if (elRoomCodeVal && inRoom) elRoomCodeVal.textContent = roomCode;
+    if (elBtnLobbyReady) {
+      elBtnLobbyReady.disabled = !inRoom;
+      elBtnLobbyReady.classList.toggle("active", !!me?.ready);
+      elBtnLobbyReady.textContent = me?.ready ? "✓ Listo" : "Confirmar listo";
+    }
+    if (elBtnLobbyStart) {
+      elBtnLobbyStart.disabled = !inRoom || !me?.ready;
+    }
+    if (elLobbyStateTxt) {
+      if (!inRoom) elLobbyStateTxt.textContent = "Crea o únete a una sala";
+      else if (players.filter((p) => p.ready).length === players.length) elLobbyStateTxt.textContent = "Todos listos";
+      else elLobbyStateTxt.textContent = `${players.filter((p) => p.ready).length}/${players.length} listos`;
+    }
     if (elLobbyPlayers) {
       elLobbyPlayers.innerHTML = "";
       for (let i = 0; i < 4; i++) {
         const p = players[i];
         const li = document.createElement("li");
-        if (p) li.innerHTML = `<span>${p.name}${p.isLocal ? " (tú)" : ""}</span><span class="led"></span>`;
-        else { li.className = "empty"; li.innerHTML = `<span>EXP 0${i + 1} · Esperando...</span><span>○</span>`; }
+        if (p) {
+          const rTag = p.ready ? `<span class="az-ready-tag ok">LISTO</span>` : `<span class="az-ready-tag wait">ESPERA</span>`;
+          li.innerHTML = `<span>${p.name}${p.isLocal ? " (tú)" : ""}</span>${rTag}`;
+        } else {
+          li.className = "empty";
+          li.innerHTML = `<span>EXP 0${i + 1} · Vacía</span><span>○</span>`;
+        }
         elLobbyPlayers.appendChild(li);
       }
     }
@@ -482,6 +509,11 @@ const lobby = elLobbyCanvas ? new GreenLabLobby(elLobbyCanvas, {
       });
       elLobbyChat.scrollTop = elLobbyChat.scrollHeight;
     }
+  },
+  onLightStep: (step) => {
+    // Clic/golpe eléctrico al apagar cada cápsula y campanada al final!
+    if (step >= 1 && step <= 4) playTone("triangle", 180 - step * 18, 55, 0.16, 0.12);
+    if (step === 4) playSuspenseBell();
   },
   onRemoteStart: (players) => {
     if (gameMode === "lobby" && !launchingMatch) {
@@ -923,7 +955,8 @@ function showGameHUD(show) {
   document.body.classList.toggle("mode-rounds", show && gameMode === "rounds");
 }
 function hideAllScreens() {
-  [elGate, elStartScreen, elSurvModal, elLobbyScreen, elP2PModal, elBagModal, elPauseModal, elGameOver, elMpGameOver, elDownedOverlay, elRoundBanner, elSpecialAlert].forEach((el) => el && el.classList.add("hidden"));
+  [elGate, elStartScreen, elLobbyScreen, elLoadingScreen, elBagModal, elPauseModal, elGameOver, elMpGameOver, elDownedOverlay, elRoundBanner, elSpecialAlert].forEach((el) => el && el.classList.add("hidden"));
+  if (elLobbyScreen) elLobbyScreen.classList.remove("cinematic");
 }
 function goToStartScreen() {
   if (lobby) lobby.leave();
@@ -1041,26 +1074,156 @@ function startRoundsGame(withWakeBlink = false) {
   }
 }
 
+let loadRafId = null;
+function startDimStreetLoadingVisual() {
+  if (!elLoadingCanvas) return;
+  const g = elLoadingCanvas.getContext("2d");
+  const w = elLoadingCanvas.width, h = elLoadingCanvas.height;
+  const drops = Array.from({ length: 70 }, () => ({ x: Math.random() * w, y: Math.random() * h, spd: 120 + Math.random() * 80 }));
+  const drawFrame = (now) => {
+    if (!elLoadingScreen || elLoadingScreen.classList.contains("hidden")) { loadRafId = null; return; }
+    const t = now * 0.001;
+    // Cielo nocturno tenue sin iluminación
+    const sky = g.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, "#05070f");
+    sky.addColorStop(0.58, "#0a0e1a");
+    sky.addColorStop(1, "#04060c");
+    g.fillStyle = sky; g.fillRect(0, 0, w, h);
+
+    // Siluetas de edificios apagados a ambos lados de la calle
+    g.fillStyle = "#080b14";
+    for (let bx = 0; bx < w; bx += 96) {
+      const distMid = Math.abs(bx + 48 - w / 2) / (w / 2);
+      if (distMid < 0.25) continue;
+      const bh = 120 + ((bx * 37) % 140);
+      g.fillRect(bx, h - 180 - bh, 86, bh + 40);
+      // Ventanas casi oscuras apagadas
+      g.fillStyle = "#0e1524";
+      for (let wy = h - 170 - bh; wy < h - 190; wy += 24) {
+        g.fillRect(bx + 12, wy, 12, 10);
+        g.fillRect(bx + 40, wy, 12, 10);
+      }
+      g.fillStyle = "#080b14";
+    }
+
+    // Pista de la calle oscura en perspectiva
+    g.fillStyle = "#0d1220";
+    g.beginPath();
+    g.moveTo(w * 0.34, h * 0.56);
+    g.lineTo(w * 0.66, h * 0.56);
+    g.lineTo(w, h);
+    g.lineTo(0, h);
+    g.closePath();
+    g.fill();
+    // Líneas de carril desvanecidas
+    g.fillStyle = "rgba(82, 104, 124, 0.22)";
+    for (let i = 0; i < 6; i++) {
+      const p = i / 6;
+      const ly = h * 0.58 + p * (h * 0.42);
+      g.fillRect(w / 2 - 2 - p * 3, ly, 4 + p * 6, 12 + p * 18);
+    }
+
+    // Postes de luz apagados (sin halo brillante!)
+    g.fillStyle = "#141926";
+    [0.24, 0.76].forEach((rx) => {
+      const px = w * rx;
+      g.fillRect(px - 3, h * 0.38, 6, h * 0.42);
+      g.fillRect(rx < 0.5 ? px : px - 22, h * 0.38, 22, 4);
+      // Foco completamente apagado/tenue
+      g.fillStyle = "#1d2738";
+      g.fillRect(rx < 0.5 ? px + 14 : px - 22, h * 0.39, 8, 4);
+      g.fillStyle = "#141926";
+    });
+
+    // Niebla fría suave cruzando la calle
+    const fogX = ((t * 14) % (w + 300)) - 150;
+    const fg = g.createRadialGradient(fogX, h * 0.68, 20, fogX, h * 0.68, 240);
+    fg.addColorStop(0, "rgba(71, 85, 105, 0.16)");
+    fg.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = fg; g.fillRect(0, h * 0.45, w, h * 0.55);
+
+    // Llovizna tenue
+    g.fillStyle = "rgba(148, 163, 184, 0.18)";
+    drops.forEach((d) => {
+      d.y += d.spd * 0.016; d.x -= d.spd * 0.002;
+      if (d.y > h) { d.y = -10; d.x = Math.random() * w; }
+      g.fillRect(Math.round(d.x), Math.round(d.y), 1, 7);
+    });
+
+    loadRafId = requestAnimationFrame(drawFrame);
+  };
+  if (loadRafId) cancelAnimationFrame(loadRafId);
+  loadRafId = requestAnimationFrame(drawFrame);
+}
+
+function showRandomLoadingScreen(onComplete) {
+  currentTipIdx = Math.floor(Math.random() * LOADING_TIPS.length);
+  if (elLoadTipText) elLoadTipText.textContent = LOADING_TIPS[currentTipIdx];
+  if (elLoadFill) elLoadFill.style.width = "0%";
+  if (elLoadPct) elLoadPct.textContent = "0%";
+  if (elLoadStatus) elLoadStatus.textContent = "Sincronizando la mansión...";
+  if (elLoadingScreen) elLoadingScreen.classList.remove("hidden");
+  startDimStreetLoadingVisual();
+
+  const stages = [
+    { at: 18, txt: "Cargando mapa: La mansión..." },
+    { at: 44, txt: "Preparando hologramas y puertas..." },
+    { at: 68, txt: "Sincronizando supervivientes..." },
+    { at: 88, txt: "Atenuando iluminación exterior..." },
+    { at: 100, txt: "¡Listo!" }
+  ];
+  let pct = 0;
+  let stageIdx = 0;
+  // Tareas reales mientras progresa la barra
+  const doHeavyPrep = () => {
+    roundsHouse = createRoundsHouse();
+    roundsCanvas = buildRoundsHouseCanvas(roundsHouse);
+  };
+  let prepped = false;
+
+  const step = () => {
+    if (stageIdx === 1 && !prepped) { prepped = true; doHeavyPrep(); }
+    const jump = 4 + Math.floor(Math.random() * 14);
+    pct = Math.min(100, pct + jump);
+    if (elLoadFill) elLoadFill.style.width = `${pct}%`;
+    if (elLoadPct) elLoadPct.textContent = `${pct}%`;
+    while (stageIdx < stages.length && pct >= stages[stageIdx].at) {
+      if (elLoadStatus) elLoadStatus.textContent = stages[stageIdx].txt;
+      stageIdx++;
+    }
+    if (pct >= 100) {
+      setTimeout(() => {
+        if (elLoadingScreen) elLoadingScreen.classList.add("hidden");
+        onComplete();
+      }, 360);
+      return;
+    }
+    // Pausas aleatorias realistas (simula carga y procesamiento!)
+    const pauseMs = Math.random() < 0.38 ? (380 + Math.random() * 520) : (110 + Math.random() * 180);
+    setTimeout(step, pauseMs);
+  };
+  setTimeout(step, 260);
+}
+
 function launchRoundsSequence(broadcast = true) {
-  if (launchingMatch) return;
+  if (launchingMatch || !lobby) return;
   launchingMatch = true;
   if (elBtnLobbyStart) elBtnLobbyStart.disabled = true;
-  if (elLobbyStateTxt) elLobbyStateTxt.textContent = "Despertando sujetos...";
-  playSuspenseBell();
-  if (broadcast && lobby) lobby.triggerEyesOpen();
-  setTimeout(() => {
-    if (elFadeBlack) { elFadeBlack.classList.remove("hidden"); void elFadeBlack.offsetWidth; elFadeBlack.classList.add("active"); }
-  }, 520);
-  setTimeout(() => {
-    if (lobby) lobby.leaveLobbyVisual(); // Mantiene BroadcastChannel/WebRTC vivo para el partido real!
-    startRoundsGame(true);
-    if (elFadeBlack) elFadeBlack.classList.remove("active");
-    setTimeout(() => {
-      if (elFadeBlack) elFadeBlack.classList.add("hidden");
+  // ¡Ocultar toda la interfaz y dejar solo las cápsulas!
+  if (elLobbyScreen) elLobbyScreen.classList.add("cinematic");
+  lobby.callbacks.onShutdownDone = () => {
+    lobby.leaveLobbyVisual();
+    if (elLobbyScreen) {
+      elLobbyScreen.classList.add("hidden");
+      elLobbyScreen.classList.remove("cinematic");
+    }
+    showRandomLoadingScreen(() => {
+      startRoundsGame(true);
       if (elBtnLobbyStart) elBtnLobbyStart.disabled = false;
       launchingMatch = false;
-    }, 760);
-  }, 1350);
+    });
+  };
+  lobby.beginShutdown(broadcast);
 }
 
 // ---- INTERACCIÓN: PUERTAS, ARMAS HOLOGRÁFICAS Y REANIMACIÓN ----
@@ -1405,28 +1568,52 @@ if (elBtnStartSolo) elBtnStartSolo.addEventListener("click", () => { ensureAudio
 if (elBtnStartCtrl) elBtnStartCtrl.addEventListener("click", () => applyControlMode(controlMode === "joystick" ? "keyboard" : "joystick"));
 if (elBtnStartMp) elBtnStartMp.addEventListener("click", () => {
   ensureAudio();
+  survivorName = (getSavedPlayerName() || "Superviviente").slice(0, 16);
+  if (elLobbyNameInput) elLobbyNameInput.value = survivorName;
   if (elStartScreen) elStartScreen.classList.add("hidden");
-  if (elSurvModal) elSurvModal.classList.remove("hidden");
-  if (elSurvInput) { elSurvInput.value = getSavedPlayerName(); setTimeout(() => elSurvInput.focus(), 40); }
-});
-if (elBtnSurvCancel) elBtnSurvCancel.addEventListener("click", () => {
-  if (elSurvModal) elSurvModal.classList.add("hidden");
-  if (elStartScreen) elStartScreen.classList.remove("hidden");
-});
-if (elSurvForm) elSurvForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  survivorName = (elSurvInput ? elSurvInput.value : "").trim().slice(0, 16) || "Superviviente";
-  currentRoomCode = ((elSurvRoomInput ? elSurvRoomInput.value : "") || "LIMA").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8) || "LIMA";
-  try { localStorage.setItem(STORAGE_SURV, survivorName); } catch {}
-  if (elSurvModal) elSurvModal.classList.add("hidden");
   gameMode = "lobby";
-  if (elLobbyScreen) elLobbyScreen.classList.remove("hidden");
-  if (lobby) lobby.enter(survivorName, currentRoomCode);
+  if (elLobbyScreen) {
+    elLobbyScreen.classList.remove("hidden", "cinematic");
+  }
+  if (lobby) lobby.openPreview(survivorName);
+});
+if (elBtnLobbyCreate) elBtnLobbyCreate.addEventListener("click", () => {
+  ensureAudio();
+  const nm = (elLobbyNameInput ? elLobbyNameInput.value : "").trim() || survivorName;
+  survivorName = nm.slice(0, 16);
+  try { localStorage.setItem(STORAGE_SURV, survivorName); } catch {}
+  if (lobby) lobby.createRoom(survivorName);
+});
+if (elBtnCopyCode) elBtnCopyCode.addEventListener("click", () => {
+  const code = elRoomCodeVal ? elRoomCodeVal.textContent : "";
+  if (!code) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(code).catch(() => {});
+  }
+  elBtnCopyCode.textContent = "¡Copiado!";
+  setTimeout(() => { if (elBtnCopyCode) elBtnCopyCode.textContent = "Copiar"; }, 1400);
 });
 if (elRoomSwitchForm) elRoomSwitchForm.addEventListener("submit", (e) => {
   e.preventDefault();
-  const code = (elRoomSwitchInput ? elRoomSwitchInput.value : "").trim().toUpperCase();
-  if (code && lobby) { lobby.switchRoom(code); elRoomSwitchInput.value = ""; }
+  ensureAudio();
+  const code = (elRoomSwitchInput ? elRoomSwitchInput.value : "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 7);
+  if (code.length !== 7) {
+    if (elLobbyStateTxt) elLobbyStateTxt.textContent = "Usa 7 letras exactas";
+    return;
+  }
+  const nm = (elLobbyNameInput ? elLobbyNameInput.value : "").trim() || survivorName;
+  survivorName = nm.slice(0, 16);
+  try { localStorage.setItem(STORAGE_SURV, survivorName); } catch {}
+  if (lobby) { lobby.joinRoom(survivorName, code, false); elRoomSwitchInput.value = ""; }
+});
+if (elBtnLobbyReady) elBtnLobbyReady.addEventListener("click", () => {
+  ensureAudio();
+  if (lobby) lobby.toggleReady();
+});
+if (elLobbyNameInput) elLobbyNameInput.addEventListener("input", () => {
+  survivorName = elLobbyNameInput.value.trim().slice(0, 16) || "Superviviente";
+  try { localStorage.setItem(STORAGE_SURV, survivorName); } catch {}
+  if (lobby) lobby.setLocalName(survivorName);
 });
 if (elBtnLobbyLeave) elBtnLobbyLeave.addEventListener("click", () => goToStartScreen());
 if (elBtnLobbyStart) elBtnLobbyStart.addEventListener("click", () => { ensureAudio(); launchRoundsSequence(true); });
@@ -1434,40 +1621,9 @@ if (elLobbyChatForm) elLobbyChatForm.addEventListener("submit", (e) => {
   e.preventDefault();
   if (lobby && elLobbyChatInput) { lobby.sendChat(elLobbyChatInput.value); elLobbyChatInput.value = ""; }
 });
-
-// Modal WebRTC P2P directo
-if (elBtnLobbyP2P) elBtnLobbyP2P.addEventListener("click", () => elP2PModal && elP2PModal.classList.remove("hidden"));
-if (elBtnP2PClose) elBtnP2PClose.addEventListener("click", () => elP2PModal && elP2PModal.classList.add("hidden"));
-if (elBtnP2POffer) elBtnP2POffer.addEventListener("click", async () => {
-  if (!lobby) return;
-  try {
-    if (elP2PStatus) elP2PStatus.textContent = "Generando oferta...";
-    const code = await lobby.createOfferCode();
-    if (elP2PText) { elP2PText.value = code; elP2PText.select(); }
-    if (elP2PStatus) elP2PStatus.textContent = "Copia esta oferta y envíasela a tu compañero.";
-  } catch (err) {
-    if (elP2PStatus) elP2PStatus.textContent = `Error: ${err.message}`;
-  }
-});
-if (elBtnP2PAnswer) elBtnP2PAnswer.addEventListener("click", async () => {
-  if (!lobby || !elP2PText) return;
-  try {
-    if (elP2PStatus) elP2PStatus.textContent = "Generando respuesta...";
-    const ans = await lobby.acceptOfferAndCreateAnswer(elP2PText.value);
-    elP2PText.value = ans; elP2PText.select();
-    if (elP2PStatus) elP2PStatus.textContent = "Envía esta respuesta de vuelta al creador.";
-  } catch (err) {
-    if (elP2PStatus) elP2PStatus.textContent = `Error: ${err.message}`;
-  }
-});
-if (elBtnP2PConfirm) elBtnP2PConfirm.addEventListener("click", async () => {
-  if (!lobby || !elP2PText) return;
-  try {
-    await lobby.acceptAnswerCode(elP2PText.value);
-    if (elP2PStatus) elP2PStatus.textContent = "¡Conectando directamente con tu compañero!";
-  } catch (err) {
-    if (elP2PStatus) elP2PStatus.textContent = `Error: ${err.message}`;
-  }
+if (elLoadingScreen) elLoadingScreen.addEventListener("click", () => {
+  currentTipIdx = (currentTipIdx + 1) % LOADING_TIPS.length;
+  if (elLoadTipText) elLoadTipText.textContent = LOADING_TIPS[currentTipIdx];
 });
 
 // Botones Modales / Game Over / Aceptar el fin

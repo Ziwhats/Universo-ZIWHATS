@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>A-Z · Miraflores · Universo Ziwhats</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23121427' stroke='%23438594' stroke-width='4'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='28' font-weight='700' text-anchor='middle' fill='%23bfe8eb'%3EAZ%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="az.css?v=20261226d" />
+  <link rel="stylesheet" href="az.css?v=20261226e" />
 </head>
 <body>
   <main class="az-stage" aria-label="A-Z">
@@ -158,50 +158,41 @@
       </div>
     </div>
 
-    <!-- SURVIVOR NAME MODAL (ON CLICKING MULTIJUGADOR) -->
-    <div class="az-overlay hidden" id="az-surv-name-modal" role="dialog" aria-modal="true" aria-labelledby="az-surv-title">
-      <form class="az-card az-lab-card" id="az-surv-name-form" autocomplete="off">
-        <span class="az-kicker green">Laboratorio de Contención</span>
-        <h2 id="az-surv-title">Ingresa tu nombre de superviviente</h2>
-        <p class="az-card-desc">Usa el mismo código de sala que tus compañeros para jugar juntos (sin bots).</p>
-        <input type="text" class="az-input green" id="az-surv-name-input" maxlength="16" placeholder="Ej: Zimmer28" required />
-        <label class="az-muted" for="az-surv-room-input">Código de sala (compártelo con tu equipo)</label>
-        <input type="text" class="az-input green" id="az-surv-room-input" maxlength="8" value="LIMA" placeholder="Ej: LIMA" />
-        <div class="az-actions">
-          <button type="submit" class="az-btn lab-primary">Entrar a la sala</button>
-          <button type="button" class="az-btn" id="btn-surv-cancel">Cancelar</button>
-        </div>
-      </form>
-    </div>
-
-    <!-- MULTIPLAYER GREEN LAB LOBBY (MAX 4 REAL PLAYERS, NO BOTS) -->
+    <!-- MULTIPLAYER GREEN LAB LOBBY (ABRE DIRECTO A LAS CÁPSULAS) -->
     <div class="az-overlay az-lobby-screen hidden" id="az-lobby-screen" role="dialog" aria-modal="true" aria-labelledby="az-lobby-title">
       <div class="az-lobby-shell">
         <header class="az-lobby-head">
           <div>
             <span class="az-kicker green">Sector Subterráneo · Bio-Lab 04</span>
-            <h2 id="az-lobby-title">Sala de Contención · <span id="az-lobby-room-lbl">LIMA</span></h2>
+            <h2 id="az-lobby-title">La mansión · <span id="az-lobby-room-lbl">Sin sala</span></h2>
           </div>
-          <div class="az-lobby-count" id="az-lobby-count">1 / 4 CÁPSULAS ACTIVAS</div>
+          <div class="az-lobby-count" id="az-lobby-count">1 / 4 CÁPSULAS</div>
         </header>
 
         <div class="az-lobby-grid">
           <aside class="az-lobby-panel left">
-            <h3>Protocolo</h3>
-            <ul class="az-lobby-specs">
-              <li>Solo jugadores reales (sin bots)</li>
-              <li>Sin botiquín: un compañero debe reanimarte</li>
-              <li>Armas holográficas (recarga a mitad de precio)</li>
-              <li>Patio soleado entre Laboratorio y Cocina</li>
-              <li>Desde ronda V todos los zombies corren</li>
-            </ul>
+            <div class="az-info-list">
+              <div class="az-info-row"><span>Mapa</span><strong>La mansión</strong></div>
+              <div class="az-info-row"><span>Modo</span><strong>Zombies rondas infinitas</strong></div>
+              <div class="az-info-row"><span>Dificultad</span><strong>Normal</strong></div>
+              <div class="az-info-row"><span>Mods</span><strong>Ninguno</strong></div>
+            </div>
+
+            <button type="button" class="az-btn lab-primary" id="btn-lobby-create">Crear sala</button>
+
+            <div class="az-room-code-box hidden" id="az-room-code-box">
+              <strong id="az-room-code-val">AAAAAAA</strong>
+              <button type="button" id="btn-copy-code">Copiar</button>
+            </div>
+
             <form class="az-room-form" id="az-room-switch-form" autocomplete="off">
-              <input type="text" id="az-room-switch-input" maxlength="8" placeholder="Sala..." />
+              <input type="text" id="az-room-switch-input" maxlength="7" placeholder="Código (7 letras)" />
               <button type="submit">Unirse</button>
             </form>
+
             <div class="az-lobby-status-chip">
               <span class="az-pulse-led"></span>
-              <span id="az-lobby-state-txt">Esperando jugadores</span>
+              <span id="az-lobby-state-txt">Crea o únete a una sala</span>
             </div>
           </aside>
 
@@ -210,8 +201,9 @@
           </div>
 
           <aside class="az-lobby-panel right">
-            <h3>Supervivientes (máx. 4)</h3>
+            <h3>Supervivientes</h3>
             <ul class="az-lobby-players" id="az-lobby-players"></ul>
+            <button type="button" class="az-btn ready-btn" id="btn-lobby-ready" disabled>Confirmar listo</button>
             <h3>Comunicación</h3>
             <div class="az-lobby-chat" id="az-lobby-chat"></div>
             <form class="az-lobby-chat-form" id="az-lobby-chat-form" autocomplete="off">
@@ -222,31 +214,30 @@
         </div>
 
         <footer class="az-lobby-foot">
-          <button type="button" class="az-btn danger" id="btn-lobby-leave">Abandonar sala</button>
-          <button type="button" class="az-btn lab-primary az-launch-btn" id="btn-lobby-start">Salir al exterior</button>
-          <button type="button" class="az-btn" id="btn-lobby-p2p">🔗 Conectar P2P</button>
+          <button type="button" class="az-btn danger" id="btn-lobby-leave">Abandonar</button>
+          <button type="button" class="az-btn lab-primary az-launch-btn" id="btn-lobby-start" disabled>Salir al exterior</button>
+          <input type="text" class="az-input green" id="az-lobby-name-input" maxlength="16" placeholder="Tu nombre..." title="Tu nombre de superviviente" />
         </footer>
       </div>
     </div>
 
-    <!-- WEBRTC DIRECT P2P MODAL (CONEXIÓN ENTRE DISTINTAS PCs SIN SERVIDOR) -->
-    <div class="az-overlay hidden" id="az-p2p-modal" role="dialog" aria-modal="true" aria-labelledby="az-p2p-title">
-      <div class="az-card az-lab-card az-p2p-card">
-        <div class="az-card-head">
-          <div>
-            <span class="az-kicker green">Conexión directa entre equipos</span>
-            <h2 id="az-p2p-title">Conectar P2P</h2>
+    <!-- DIM UNLIT STREET LOADING SCREEN WITH CLICKABLE TIPS -->
+    <div class="az-loading-screen hidden" id="az-loading-screen" role="status" aria-live="polite" title="Haz clic para cambiar de consejo">
+      <canvas id="az-loading-canvas" width="840" height="472"></canvas>
+      <div class="az-loading-ui">
+        <div class="az-load-tip-box" id="az-load-tip-box">
+          <span class="az-load-tip-lbl">Consejo · clic para cambiar</span>
+          <p class="az-load-tip-text" id="az-load-tip-text">si matas a un zombie no eres malo, solo un sobreviviente...</p>
+        </div>
+        <div class="az-load-bar-wrap">
+          <div class="az-load-meta">
+            <span id="az-load-status">Sincronizando la mansión...</span>
+            <strong id="az-load-pct">0%</strong>
           </div>
-          <button type="button" class="az-mini-close" id="btn-p2p-close" aria-label="Cerrar">✕</button>
+          <div class="az-load-track">
+            <div class="az-load-fill" id="az-load-fill"></div>
+          </div>
         </div>
-        <p class="az-card-desc">En la misma PC basta usar el mismo código de sala en otra pestaña. Para otro equipo: 1) Crea una oferta y pásasela a tu amigo; 2) Él pega la oferta y te devuelve la respuesta; 3) Pégala aquí.</p>
-        <div class="az-actions">
-          <button type="button" class="az-btn lab-primary" id="btn-p2p-offer">1. Crear oferta</button>
-          <button type="button" class="az-btn" id="btn-p2p-answer">2. Responder oferta</button>
-          <button type="button" class="az-btn" id="btn-p2p-confirm">3. Confirmar respuesta</button>
-        </div>
-        <textarea class="az-input green az-p2p-box" id="az-p2p-text" rows="4" placeholder="Pega o copia el código de conexión aquí..."></textarea>
-        <p class="az-muted" id="az-p2p-status">Estado: listo.</p>
       </div>
     </div>
 
@@ -351,6 +342,6 @@
     </div>
   </main>
 
-  <script type="module" src="az.js?v=20261226d"></script>
+  <script type="module" src="az.js?v=20261226e"></script>
 </body>
 </html>

@@ -1338,3 +1338,194 @@ body.mode-joystick.mode-rounds .az-ammo {
   color: #fef08a;
   font-weight: 800;
 }
+
+/* ---- LOBBY CLEAN MATCH INFO, 7-LETTER CODE & READY ---- */
+.az-info-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.az-info-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(74, 222, 128, 0.16);
+  background: rgba(8, 24, 14, 0.65);
+}
+.az-info-row span {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #6ee7b7;
+  opacity: 0.8;
+}
+.az-info-row strong {
+  font-size: 11px;
+  color: #ecfdf5;
+}
+.az-room-code-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(74, 222, 128, 0.55);
+  background: rgba(12, 42, 24, 0.82);
+}
+.az-room-code-box strong {
+  font-size: 14px;
+  letter-spacing: 0.16em;
+  color: #bbf7d0;
+}
+.az-room-code-box button {
+  padding: 4px 8px;
+  border-radius: 5px;
+  border: 1px solid rgba(74, 222, 128, 0.5);
+  background: #14532d;
+  color: #dcfce7;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.az-btn.ready-btn.active {
+  border-color: #4ade80;
+  background: linear-gradient(180deg, #16a34a, #15803d);
+  color: #f0fdf4;
+  box-shadow: 0 0 14px rgba(74, 222, 128, 0.45);
+}
+.az-ready-tag {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 5px;
+  border-radius: 4px;
+  letter-spacing: 0.05em;
+}
+.az-ready-tag.ok { background: rgba(22, 163, 74, 0.35); color: #bbf7d0; }
+.az-ready-tag.wait { background: rgba(107, 114, 128, 0.25); color: #9ca3af; }
+
+/* ---- CINEMATIC LOBBY SHUTDOWN (SOLO QUEDAN LAS CÁPSULAS!) ---- */
+.az-lobby-screen.cinematic {
+  padding: 0;
+  background: #000;
+}
+.az-lobby-screen.cinematic .az-lobby-shell {
+  width: 100vw;
+  height: 100vh;
+  max-height: 100vh;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: #000;
+  box-shadow: none;
+  justify-content: center;
+  align-items: center;
+}
+.az-lobby-screen.cinematic .az-lobby-head,
+.az-lobby-screen.cinematic .az-lobby-panel,
+.az-lobby-screen.cinematic .az-lobby-foot {
+  display: none !important;
+}
+.az-lobby-screen.cinematic .az-lobby-grid {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+.az-lobby-screen.cinematic .az-lobby-center {
+  width: min(100vw, calc(100vh * 600 / 360));
+  border: none;
+  border-radius: 0;
+}
+
+/* ---- DIM STREET LOADING SCREEN WITH CLICKABLE TIPS ---- */
+.az-loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 62;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #04060d;
+  cursor: pointer;
+  user-select: none;
+}
+#az-loading-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.72;
+  image-rendering: pixelated;
+}
+.az-loading-ui {
+  position: relative;
+  z-index: 2;
+  width: min(92vw, 560px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+  padding: 24px;
+}
+.az-load-tip-box {
+  width: 100%;
+  padding: 16px 20px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(6, 10, 20, 0.78);
+  backdrop-filter: blur(4px);
+  transition: border-color 150ms ease;
+}
+.az-load-tip-box:hover {
+  border-color: rgba(134, 239, 172, 0.55);
+}
+.az-load-tip-lbl {
+  display: block;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #6ee7b7;
+  margin-bottom: 6px;
+}
+.az-load-tip-text {
+  font-size: 15px;
+  line-height: 1.45;
+  color: #e2e8f0;
+  font-style: italic;
+}
+.az-load-bar-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.az-load-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  text-transform: uppercase;
+}
+.az-load-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(8, 12, 22, 0.92);
+  overflow: hidden;
+}
+.az-load-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #14532d, #22c55e, #86efac);
+  transition: width 120ms ease-out;
+}
