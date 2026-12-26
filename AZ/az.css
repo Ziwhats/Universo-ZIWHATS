@@ -233,6 +233,44 @@ body {
   border-color: rgba(251, 191, 36, 0.32);
 }
 
+.az-time-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(250, 204, 21, 0.38);
+  background: rgba(9, 13, 26, 0.8);
+  color: #fef08a;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  backdrop-filter: blur(6px);
+  white-space: nowrap;
+  transition: color 350ms ease, border-color 350ms ease, background 350ms ease;
+}
+.az-time-pill.day {
+  color: #fef08a;
+  border-color: rgba(250, 204, 21, 0.42);
+  background: rgba(24, 34, 52, 0.78);
+}
+.az-time-pill.dusk {
+  color: #fdba74;
+  border-color: rgba(251, 146, 60, 0.48);
+  background: rgba(34, 18, 22, 0.82);
+}
+.az-time-pill.night {
+  color: #c4b5fd;
+  border-color: rgba(139, 92, 246, 0.52);
+  background: rgba(11, 10, 28, 0.86);
+}
+.az-time-pill.dawn {
+  color: #fbcfe8;
+  border-color: rgba(244, 114, 182, 0.42);
+  background: rgba(24, 18, 36, 0.82);
+}
+
 .az-icon-btn {
   cursor: pointer;
   transition: border-color 140ms ease, background 140ms ease;
@@ -1517,4 +1555,10 @@ body.mode-joystick.mode-rounds .az-ammo {
   height: 100%;
   background: linear-gradient(90deg, #14532d, #22c55e, #86efac);
   transition: width 120ms ease-out;
+}
+.az-fs-corner {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 42;
 }

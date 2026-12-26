@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>A-Z · Miraflores · Universo Ziwhats</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23121427' stroke='%23438594' stroke-width='4'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='28' font-weight='700' text-anchor='middle' fill='%23bfe8eb'%3EAZ%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="az.css?v=20261226e" />
+  <link rel="stylesheet" href="az.css?v=20261226j" />
 </head>
 <body>
   <main class="az-stage" aria-label="A-Z">
-    <canvas id="az-canvas" width="840" height="472"></canvas>
+    <canvas id="az-canvas" width="1280" height="720"></canvas>
 
     <!-- TOP-LEFT: BODY HOLOGRAM HUD -->
     <div class="az-holo-panel hidden" id="az-holo-panel" aria-live="polite">
@@ -55,10 +55,12 @@
     <!-- TOP-RIGHT: ZONE / POINTS, KILLS, QUICK CONTROLS, BAG & PAUSE -->
     <div class="az-topright hidden" id="az-topright">
       <div class="az-points-pill hidden" id="az-points-pill">◈ 0 pts</div>
+      <div class="az-time-pill day" id="az-time-pill" title="Ciclo día/noche (5 min)">☀ 08:48 · DÍA</div>
       <div class="az-zone-pill" id="az-zone-pill">Parque Kennedy</div>
       <div class="az-kills" id="az-kills" title="Eliminados">☠ 0</div>
       <button type="button" class="az-icon-btn" id="az-ctrl-quick" title="Cambiar controles (Teclado / Joystick)">⌨</button>
       <button type="button" class="az-icon-btn" id="az-bag-btn" title="Mochila [I / Tab]">🎒 <span id="az-bag-count">4</span></button>
+      <button type="button" class="az-icon-btn" id="az-fs-btn" title="Pantalla completa [F]" aria-label="Pantalla completa">⛶</button>
       <button type="button" class="az-icon-btn" id="az-pause-btn" title="Pausa [ESC]">⏸</button>
     </div>
 
@@ -147,6 +149,7 @@
 
     <!-- START SCREEN (AFTER AZ LIMA AUTH) -->
     <div class="az-overlay az-start-screen hidden" id="az-start-screen" role="dialog" aria-modal="true" aria-labelledby="az-start-title">
+      <button type="button" class="az-icon-btn az-fs-corner" id="az-start-fs-btn" title="Pantalla completa [F]" aria-label="Pantalla completa">⛶</button>
       <div class="az-start-wrap">
         <span class="az-kicker green">Universo Ziwhats · Lima, Perú</span>
         <h1 class="az-start-title" id="az-start-title">A-Z</h1>
@@ -285,6 +288,7 @@
 
         <div class="az-pause-actions">
           <button type="button" class="az-btn primary" id="az-resume-btn">Continuar [ESC]</button>
+          <button type="button" class="az-btn" id="az-pause-fs-btn">⛶ Pantalla completa [F]</button>
           <button type="button" class="az-btn" id="az-pause-bag-btn">🎒 Abrir Mochila [I]</button>
           <button type="button" class="az-btn" id="az-pause-restart-btn">↻ Reiniciar partida</button>
           <button type="button" class="az-btn" id="az-pause-menu-btn">☰ Menú principal</button>
@@ -344,6 +348,6 @@
     </div>
   </main>
 
-  <script type="module" src="az.js?v=20261226g"></script>
+  <script type="module" src="az.js?v=20261226j"></script>
 </body>
 </html>
