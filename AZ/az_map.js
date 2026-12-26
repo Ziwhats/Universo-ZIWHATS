@@ -310,21 +310,22 @@ export function createMirafloresBuildings() {
   ];
   const rectOverlap = (a, b, pad = 0) =>
     a.x - pad < b.x + b.w && a.x + a.w + pad > b.x && a.y - pad < b.y + b.h && a.y + a.h + pad > b.y;
-  const isBlockedForBuilding = (cand) => {
+  const isBlockedForBuilding = (cand, neighborPad = 60) => {
     if (cand.x < 100 || cand.y < 100 || cand.x + cand.w > WORLD_W - 100 || cand.y + cand.h > WORLD_H - 100) return true;
-    if (rectOverlap(cand, AV_AREQUIPA, 40)) return true;
+    // AV_AREQUIPA no tiene .y/.h; usar rectángulo de alto completo para evitar casas sobre la pista!
+    if (rectOverlap(cand, { x: AV_AREQUIPA.x, y: 0, w: AV_AREQUIPA.w, h: WORLD_H }, 44)) return true;
     if (rectOverlap(cand, PARQUE_KENNEDY, 56)) return true;
     if (rectOverlap(cand, CALLE_PIZZAS, 42)) return true;
     for (let i = 0; i < H_ROADS.length; i++) {
       const hr = H_ROADS[i];
-      if (rectOverlap(cand, { x: 0, y: hr.y, w: WORLD_W, h: hr.h }, 36)) return true;
+      if (rectOverlap(cand, { x: 0, y: hr.y, w: WORLD_W, h: hr.h }, 42)) return true;
     }
     for (let i = 0; i < V_ROADS.length; i++) {
       const vr = V_ROADS[i];
-      if (rectOverlap(cand, { x: vr.x, y: 0, w: vr.w, h: WORLD_H }, 36)) return true;
+      if (rectOverlap(cand, { x: vr.x, y: 0, w: vr.w, h: WORLD_H }, 42)) return true;
     }
     for (let i = 0; i < baseList.length; i++) {
-      if (rectOverlap(cand, baseList[i], 68)) return true;
+      if (rectOverlap(cand, baseList[i], neighborPad)) return true;
     }
     return false;
   };
@@ -349,17 +350,29 @@ export function createMirafloresBuildings() {
 
   let procPoliceCount = 0;
   let procCount = 0;
-  for (let tries = 0; tries < 900 && procCount < 28; tries++) {
+  for (let tries = 0; tries < 1400 && procCount < 30; tries++) {
     const wantPolice = procPoliceCount < 2 && procCount >= 5 && (tries % 17 === 0);
-    const w = wantPolice ? randInt(480, 560) : randInt(340, 460);
-    const h = wantPolice ? randInt(360, 420) : randInt(300, 390);
-    const x = randInt(110, WORLD_W - w - 110);
-    const y = randInt(110, WORLD_H - h - 110);
-    const cand = { x, y, w, h };
-    if (isBlockedForBuilding(cand)) continue;
+    const w = wantPolice ? randInt(480, 560) : randInt(340, 440);
+    const h = wantPolice ? randInt(360, 420) : randInt(300, 380);
+    let x, y, blockedSide = null;
+    const makeNeighbor = !wantPolice && procCount >= 2 && Math.random() < 0.52;
+    if (makeNeighbor) {
+      const procOnly = baseList.filter((b) => b.id.startsWith("proc_b_"));
+      const anchor = procOnly[randInt(0, procOnly.length - 1)];
+      const side = randInt(0, 1); // 0 = derecha, 1 = izquierda (casas juntas en cuadra!)
+      const gap = randInt(12, 20);
+      x = side === 0 ? (anchor.x + anchor.w + gap) : (anchor.x - w - gap);
+      y = anchor.y;
+      blockedSide = side === 0 ? "west" : "east";
+      if (isBlockedForBuilding({ x, y, w, h }, 8)) continue;
+    } else {
+      x = randInt(110, WORLD_W - w - 110);
+      y = randInt(110, WORLD_H - h - 110);
+      if (isBlockedForBuilding({ x, y, w, h }, 60)) continue;
+    }
 
-    const sides = ["north", "south", "west", "east"];
-    const dSide = sides[randInt(0, 3)];
+    const sides = ["north", "south", "west", "east"].filter((s) => s !== blockedSide);
+    const dSide = sides[randInt(0, sides.length - 1)];
     const dLen = 64;
     const dPos = (dSide === "north" || dSide === "south")
       ? Math.round(x + w / 2 - dLen / 2)
@@ -457,6 +470,58 @@ export function createPoliceBodies(buildings = []) {
     });
   }
   return bodies;
+}
+
+// ---- ARMAS REPARTIDAS POR EL MAPA DE MIRAFLORES ----
+export function createWorldWeapons(buildings = []) {
+  const pickups = [];
+  const hitRect = (r, x, y, pad = 20) =>
+    x + pad > r.x && x - pad < r.x + r.w && y + pad > r.y && y - pad < r.y + r.h;
+
+  // Armas garantizadas en puntos icónicos (fáciles de descubrir!)
+  const fixed = [
+    { weaponId: "bat",      x: 2680, y: 2150, indoor: false }, // Bate de béisbol en Parque Kennedy cerca del spawn!
+    { weaponId: "shotgun",  x: 3720, y: 310,  indoor: true  }, // Escopeta dentro de Comisaría Miraflores
+    { weaponId: "revolver", x: 3720, y: 3720, indoor: true  }, // Revólver dentro de Comisaría Shell
+    { weaponId: "smg",      x: 4700, y: 1860, indoor: false }, // Subfusil en Calle de las Pizzas
+    { weaponId: "rifle",    x: 2870, y: 340,  indoor: true  }, // Rifle táctico en Municipalidad
+    { weaponId: "shotgun",  x: 310,  y: 1220, indoor: true  }, // Escopeta en Bodega Arequipa
+    { weaponId: "bat",      x: 2940, y: 3690, indoor: true  }, // Bate en Edificio Berlín
+    { weaponId: "smg",      x: 760,  y: 2350, indoor: false }  // Subfusil en Av. Arequipa
+  ];
+  fixed.forEach((f, i) => pickups.push({ id: `wep_fix_${i}`, ...f, taken: false }));
+
+  // Armas extra procedurales en el mapa ampliado y comisarías
+  const pool = ["bat", "shotgun", "smg", "revolver", "rifle"];
+  const procStations = buildings.filter((b) => b.id.startsWith("proc_pol_"));
+  procStations.forEach((b, i) => {
+    pickups.push({
+      id: `wep_pol_${i}`,
+      weaponId: i % 2 === 0 ? "shotgun" : "rifle",
+      x: Math.round(b.x + b.w / 2),
+      y: Math.round(b.y + b.h / 2 + 30),
+      indoor: true,
+      taken: false
+    });
+  });
+
+  let tries = 0;
+  while (pickups.length < 18 && tries < 500) {
+    tries++;
+    const x = 220 + Math.random() * (WORLD_W - 440);
+    const y = 220 + Math.random() * (WORLD_H - 440);
+    if (Math.hypot(x - 2780, y - 2220) < 280) continue;
+    if (buildings.some((b) => hitRect(b, x, y, 24))) continue;
+    if (pickups.some((p) => Math.hypot(p.x - x, p.y - y) < 420)) continue;
+    pickups.push({
+      id: `wep_rand_${pickups.length}`,
+      weaponId: pool[Math.floor(Math.random() * pool.length)],
+      x: Math.round(x), y: Math.round(y),
+      indoor: false,
+      taken: false
+    });
+  }
+  return pickups;
 }
 
 // ---- ÁRBOLES DEL PARQUE KENNEDY + BERMA CENTRAL DE AV. AREQUIPA ----

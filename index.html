@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sala de Juegos</title>
+  <title>Universo Ziwhats · Sala de Juegos</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%239a3412' stroke='%23f6c445' stroke-width='4'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fff0a8'%3E%E2%9A%94%3C/text%3E%3C/svg%3E" />
   <meta name="description" content="Portal web de juegos y minijuegos de Universo Ziwhats. Elige un juego para entrar con carga independiente." />
-  <link rel="stylesheet" href="PalitosWar/styles.css?v=20261226f" />
+  <link rel="stylesheet" href="PalitosWar/styles.css?v=20261226h" />
 </head>
 <body>
   <header>
@@ -63,13 +63,9 @@
             </div>
           </div>
 
-          <div class="settings-row-col">
-            <span class="settings-label">Dificultad IA</span>
-            <select class="pill-select settings-select" id="difficulty-select" aria-label="Dificultad de la IA">
-              <option value="easy">Fácil</option>
-              <option value="normal" selected>Normal</option>
-              <option value="god">Dios</option>
-            </select>
+          <div class="settings-row">
+            <span class="settings-label">Pantalla completa</span>
+            <button type="button" class="pill-btn settings-toggle" id="btn-portal-fs" aria-pressed="false">OFF</button>
           </div>
 
           <div class="settings-row">
@@ -98,8 +94,8 @@
         <div class="hub-tile-body">
           <span class="tag">Destacado · Combate</span>
           <h2>Palitos War: Dioses &amp; Titanes</h2>
-          <p>¿Podrás demostrar que puedes ser un Dios?</p>
-          <span class="tile-cta">Ingresar a la arena →</span>
+          <p>9 deidades elementales, modo historia, multijugador online y 5 arenas destructibles.</p>
+          <span class="tile-cta">Jugar ahora →</span>
         </div>
       </button>
 
@@ -280,6 +276,6 @@
 
   <div class="net-toast hidden" id="net-toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="PalitosWar/render_js/portal.js?v=20261226f"></script>
+  <script type="module" src="PalitosWar/render_js/portal.js?v=20261226g"></script>
 </body>
 </html>

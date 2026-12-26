@@ -11,7 +11,6 @@ const STORAGE_SFX = "ziwhats_sfx_on_v1";
 const STORAGE_MUSIC_ON = "ziwhats_music_on_v1";
 const STORAGE_MUSIC_VOL = "ziwhats_music_vol_v1";
 const STORAGE_GFX = "ziwhats_gfx_v1";
-const STORAGE_DIFF = "ziwhats_diff_v1";
 const STORAGE_COINS = "ziwhats_coins_v1";
 const STORAGE_EXP = "ziwhats_exp_v1";
 
@@ -34,7 +33,6 @@ let sfxOn = readStore(STORAGE_SFX, "1") !== "0";
 let musicOn = readStore(STORAGE_MUSIC_ON, "1") !== "0";
 let musicVol = Math.max(0, Math.min(1, Number(readStore(STORAGE_MUSIC_VOL, "0.25"))));
 let gfxQuality = readStore(STORAGE_GFX, "medium");
-let difficulty = readStore(STORAGE_DIFF, "normal");
 let crtTransitioning = false;
 let toastTimer = null;
 let reflexTimer = null;
@@ -59,7 +57,7 @@ const ui = {
   musicVolume: $("music-volume"),
   musicVolVal: $("music-vol-val"),
   gfxLabel: $("gfx-label-accent"),
-  diffSelect: $("difficulty-select"),
+  btnPortalFs: $("btn-portal-fs"),
   btnChangeName: $("btn-change-name"),
   nameModal: $("player-name-modal"),
   nameForm: $("player-name-form"),
@@ -143,7 +141,12 @@ function syncSettingsUI() {
   document.querySelectorAll("[data-gfx]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.gfx === gfxQuality);
   });
-  if (ui.diffSelect) ui.diffSelect.value = difficulty;
+  const fs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  if (ui.btnPortalFs) {
+    ui.btnPortalFs.textContent = fs ? "ON" : "OFF";
+    ui.btnPortalFs.classList.toggle("active", fs);
+    ui.btnPortalFs.setAttribute("aria-pressed", String(fs));
+  }
 }
 
 function toggleSettings(force) {
@@ -904,12 +907,22 @@ document.querySelectorAll("[data-gfx]").forEach((btn) => {
     syncSettingsUI();
   });
 });
-if (ui.diffSelect) {
-  ui.diffSelect.addEventListener("change", (e) => {
-    difficulty = e.target.value;
-    writeStore(STORAGE_DIFF, difficulty);
+if (ui.btnPortalFs) {
+  ui.btnPortalFs.addEventListener("click", () => {
+    sfxUiClick();
+    const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    if (isFs) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) { try { Promise.resolve(exit.call(document)).catch(() => {}); } catch {} }
+    } else {
+      const root = document.documentElement;
+      const req = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (req) { try { Promise.resolve(req.call(root)).catch(() => {}); } catch {} }
+    }
   });
 }
+document.addEventListener("fullscreenchange", syncSettingsUI);
+document.addEventListener("webkitfullscreenchange", syncSettingsUI);
 
 const STORAGE_WELCOME_SHOWN = "ziwhats_welcome_shown";
 function wasReturnedFromSubpage() {

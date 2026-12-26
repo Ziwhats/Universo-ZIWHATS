@@ -4410,9 +4410,14 @@ header {
     gap: 12px;
   }
   .story-taunt-portrait-wrap {
-    width: 220px;
+    width: min(260px, 76vw);
+    max-height: 46dvh;
     border-radius: 14px;
     border-bottom: 2px solid rgba(246, 196, 69, 0.65);
+  }
+  .story-taunt-portrait {
+    max-height: 45dvh;
+    object-fit: contain;
   }
   .story-taunt-bubble-wrap {
     padding-bottom: 18px;
@@ -4421,5 +4426,111 @@ header {
   }
   .story-taunt-bubble {
     padding: 14px 16px;
+  }
+}
+
+/* ---- STORY MODE: FULL-IMAGE MOBILE FIX (NO CROPPED FOOTER) ---- */
+@media (max-width: 768px) {
+  .story-comic-overlay {
+    padding: 10px;
+    align-items: center;
+    overflow-y: auto;
+  }
+  .story-comic-frame {
+    aspect-ratio: auto;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-height: calc(100dvh - 20px);
+    overflow-y: auto;
+  }
+  .story-comic-img {
+    width: 100%;
+    height: auto;
+    max-height: 52dvh;
+    object-fit: contain;
+    background: #0d0806;
+    animation: none;
+  }
+  .story-comic-vignette {
+    display: none;
+  }
+  .story-comic-skip {
+    top: 8px;
+    right: 8px;
+    padding: 5px 11px;
+    font-size: 0.72rem;
+  }
+  .story-comic-hud {
+    position: static;
+    padding: 12px 14px 16px;
+    background: linear-gradient(180deg, #160e09, #0c0705);
+    border-top: 1px solid rgba(217, 149, 62, 0.35);
+    gap: 6px;
+  }
+  .story-comic-title {
+    font-size: 1.05rem;
+  }
+  .story-comic-caption {
+    font-size: 0.82rem;
+    line-height: 1.38;
+  }
+  .story-comic-continue {
+    font-size: 0.78rem;
+    letter-spacing: 1.6px;
+    width: 100%;
+    text-align: center;
+    padding: 8px 6px;
+  }
+  .story-map-screen {
+    padding-bottom: 24px;
+  }
+  .story-map-topbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .story-map-top-actions {
+    flex-wrap: wrap;
+  }
+}
+
+/* ---- PORTAL SCALING FOR SMALL RESOLUTIONS ---- */
+@media (max-width: 600px) {
+  .topbar {
+    padding: 8px 10px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .brand-title {
+    font-size: 1rem;
+  }
+  .brand-sub {
+    font-size: 0.68rem;
+  }
+  .settings-dropdown {
+    position: fixed;
+    top: 118px;
+    right: 10px;
+    left: 10px;
+    width: auto;
+    max-width: calc(100vw - 20px);
+    max-height: calc(100dvh - 130px);
+    overflow-y: auto;
+  }
+  .hub-screen {
+    padding: 12px;
+  }
+  .hub-grid,
+  .games-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px;
+  }
+  .game-card {
+    padding: 12px;
+  }
+  .profile-chip,
+  .coin-chip {
+    font-size: 0.74rem;
+    padding: 4px 8px;
   }
 }

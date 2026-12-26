@@ -16,27 +16,27 @@ export const WEAPON_CATALOG = {
   pistol: {
     id: "pistol", name: "Pistola 9mm", price: 0,
     magSize: 8, maxMags: 6, fireCd: 0.2, reloadTime: 1.05,
-    dmg: 1, headMult: 2.3, pellets: 1, spread: 0.02, color: "#67e8f9"
+    dmg: 1, headMult: 2.3, pellets: 1, spread: 0.02, kb: 9, color: "#67e8f9"
   },
   smg: {
     id: "smg", name: "Subfusil MP", price: 40,
     magSize: 18, maxMags: 6, fireCd: 0.1, reloadTime: 1.25,
-    dmg: 1, headMult: 2.1, pellets: 1, spread: 0.06, color: "#5eead4"
+    dmg: 1, headMult: 2.1, pellets: 1, spread: 0.06, kb: 7, color: "#5eead4"
   },
   shotgun: {
     id: "shotgun", name: "Escopeta Táctica", price: 75,
     magSize: 6, maxMags: 5, fireCd: 0.48, reloadTime: 1.45,
-    dmg: 1.25, headMult: 2.0, pellets: 5, spread: 0.24, color: "#fbbf24"
+    dmg: 1.25, headMult: 2.0, pellets: 5, spread: 0.24, kb: 48, color: "#fbbf24"
   },
   revolver: {
     id: "revolver", name: "Revólver Pesado", price: 95,
     magSize: 6, maxMags: 8, fireCd: 0.36, reloadTime: 1.35,
-    dmg: 2.1, headMult: 2.8, pellets: 1, spread: 0.015, color: "#fda4af"
+    dmg: 2.1, headMult: 2.8, pellets: 1, spread: 0.015, kb: 36, color: "#fda4af"
   },
   rifle: {
     id: "rifle", name: "Rifle de Asalto", price: 120,
     magSize: 24, maxMags: 7, fireCd: 0.12, reloadTime: 1.5,
-    dmg: 1.45, headMult: 2.3, pellets: 1, spread: 0.03, color: "#a5b4fc"
+    dmg: 1.45, headMult: 2.3, pellets: 1, spread: 0.03, kb: 26, color: "#a5b4fc"
   }
 };
 
@@ -75,14 +75,14 @@ export function createRoundsHouse() {
     { x: 1948, y: 500, w: 312, h: wt }    // x: 1948..2260
   ];
 
-  // Puertas comprables por puntos (todas de 116px y lejos de las esquinas)
+  // Puertas comprables por puntos: cada puerta cuesta más que la anterior hasta llegar a 350 pts!
   const doors = [
-    { id: "d_biblio",  name: "Biblioteca",  x: 760,  y: 952,  w: wt,  h: 116, cost: 40, open: false, locked: true },
-    { id: "d_garaje",  name: "Garaje",      x: 1500, y: 952,  w: wt,  h: 116, cost: 60, open: false, locked: true },
-    { id: "d_lab",     name: "Laboratorio", x: 332,  y: 500,  w: 116, h: wt,  cost: 75, open: false, locked: true },
-    { id: "d_cocina",  name: "Cocina",      x: 1832, y: 500,  w: 116, h: wt,  cost: 80, open: false, locked: true },
-    { id: "d_pat_lab", name: "Patio",       x: 760,  y: 202,  w: wt,  h: 116, cost: 50, open: false, locked: true },
-    { id: "d_pat_coc", name: "Patio",       x: 1500, y: 202,  w: wt,  h: 116, cost: 50, open: false, locked: true }
+    { id: "d_biblio",  name: "Biblioteca",  x: 760,  y: 952,  w: wt,  h: 116, cost: 75,  open: false, locked: true },
+    { id: "d_garaje",  name: "Garaje",      x: 1500, y: 952,  w: wt,  h: 116, cost: 75,  open: false, locked: true },
+    { id: "d_lab",     name: "Laboratorio", x: 332,  y: 500,  w: 116, h: wt,  cost: 75,  open: false, locked: true },
+    { id: "d_cocina",  name: "Cocina",      x: 1832, y: 500,  w: 116, h: wt,  cost: 75,  open: false, locked: true },
+    { id: "d_pat_lab", name: "Patio",       x: 760,  y: 202,  w: wt,  h: 116, cost: 75,  open: false, locked: true },
+    { id: "d_pat_coc", name: "Patio",       x: 1500, y: 202,  w: wt,  h: 116, cost: 75,  open: false, locked: true }
   ];
 
   // Armas como hologramas flotantes mirando hacia la pantalla
