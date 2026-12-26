@@ -4015,3 +4015,274 @@ header {
     display: none;
   }
 }
+
+/* ---- INTUITIVE HEADER SEPARATION: MENU (LEFT) VS PORTAL (FAR RIGHT) ---- */
+.header-menu-btn {
+  margin-left: 10px;
+  border-color: rgba(246, 196, 69, 0.55);
+  color: #fde68a;
+  background: rgba(120, 53, 15, 0.35);
+  font-weight: 800;
+}
+.header-portal-far {
+  margin-left: 14px;
+  opacity: 0.78;
+  font-size: 0.72rem;
+}
+.header-portal-far:hover {
+  opacity: 1;
+}
+.gold-badge {
+  color: #fde047;
+  border-color: rgba(250, 204, 21, 0.55);
+  background: rgba(120, 53, 15, 0.35);
+}
+
+/* ---- MAP BADGES: COIN GATE & COMING SOON ---- */
+.map-node-cost {
+  position: absolute;
+  bottom: 108%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 0.65rem;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(24, 16, 8, 0.94);
+  border: 1px solid #f59e0b;
+  color: #fde047;
+  pointer-events: none;
+}
+.map-node-tier {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 19px;
+  height: 19px;
+  border-radius: 999px;
+  background: #9a3412;
+  border: 1px solid #fde047;
+  color: #fff8d6;
+  font-size: 0.62rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.map-node-soon {
+  position: absolute;
+  left: 50%;
+  bottom: 112%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(127, 29, 29, 0.92);
+  border: 1px solid #fca5a5;
+  color: #fee2e2;
+  pointer-events: none;
+}
+
+/* ---- CINEMATIC LETTERBOXING BARS ---- */
+.cinema-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 11vh;
+  background: #000000;
+  z-index: 620;
+  pointer-events: none;
+  transition: transform 0.45s ease;
+}
+.cinema-top { top: 0; }
+.cinema-bottom { bottom: 0; }
+
+/* ---- REACTIVE MULTI-ENEMY DEFENSE BAR ---- */
+.multi-defense-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: 700;
+  width: min(520px, 92vw);
+  background: linear-gradient(180deg, rgba(28, 18, 12, 0.96), rgba(10, 8, 8, 0.98));
+  border: 2px solid #f59e0b;
+  border-radius: 14px;
+  padding: 12px 16px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.9), 0 0 26px rgba(245, 158, 11, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.multi-def-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #fff8d6;
+}
+.multi-def-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.multi-def-actions .pill-btn {
+  flex: 1;
+  min-width: 115px;
+  justify-content: center;
+  text-align: center;
+}
+.multi-def-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.multi-def-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #ef4444, #f59e0b, #fde047);
+  transition: width 0.05s linear;
+}
+
+/* ---- DIALOGUE-ONLY REPLAY INTRO (TIER II / III) ---- */
+.story-replay-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 940;
+  background: rgba(4, 3, 6, 0.96);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.story-replay-card {
+  max-width: 620px;
+  width: 100%;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 34px 28px;
+  border-radius: 16px;
+  border: 1px solid rgba(246, 196, 69, 0.45);
+  background: radial-gradient(circle at 50% 25%, rgba(68, 36, 16, 0.65), rgba(10, 7, 8, 0.98));
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.95);
+}
+.story-replay-speaker {
+  font-size: 1.4rem;
+  color: #fde047;
+  letter-spacing: 1px;
+}
+.story-replay-line {
+  margin: 0;
+  font-size: clamp(1.05rem, 2vw, 1.4rem);
+  font-weight: 700;
+  color: #fff8d6;
+  line-height: 1.45;
+}
+
+/* ---- CLASH-STYLE GIANT ENEMY TAUNT OVERLAY ---- */
+.story-taunt-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 960;
+  background: rgba(5, 4, 8, 0.72);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 24px 24px 0;
+  overflow: hidden;
+}
+.story-taunt-stage {
+  width: min(1100px, 100%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+.story-taunt-bubble-wrap {
+  flex: 1;
+  padding-bottom: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+.story-taunt-bubble {
+  position: relative;
+  width: 100%;
+  max-width: 580px;
+  background: linear-gradient(160deg, rgba(44, 26, 16, 0.97), rgba(18, 12, 12, 0.98));
+  border: 2px solid #f59e0b;
+  border-radius: 18px;
+  padding: 22px 26px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.92), 0 0 34px rgba(245, 158, 11, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.story-taunt-speaker {
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 2.2px;
+  text-transform: uppercase;
+  color: #fbbf24;
+}
+.story-taunt-text {
+  margin: 0;
+  font-size: clamp(1.05rem, 2vw, 1.35rem);
+  font-weight: 800;
+  line-height: 1.42;
+  color: #fff8d6;
+}
+.story-taunt-portrait-wrap {
+  width: min(390px, 44vw);
+  max-height: 82vh;
+  border-radius: 18px 18px 0 0;
+  overflow: hidden;
+  border: 2px solid rgba(246, 196, 69, 0.65);
+  border-bottom: none;
+  box-shadow: 0 -8px 48px rgba(0, 0, 0, 0.92), 0 0 40px rgba(245, 158, 11, 0.25);
+  background: #0d090a;
+  animation: tauntRise 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.story-taunt-portrait {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+}
+@keyframes tauntRise {
+  from { transform: translateY(90px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@media (max-width: 720px) {
+  .story-taunt-stage {
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 12px;
+  }
+  .story-taunt-portrait-wrap {
+    width: 220px;
+    border-radius: 14px;
+    border-bottom: 2px solid rgba(246, 196, 69, 0.65);
+  }
+  .story-taunt-bubble-wrap {
+    padding-bottom: 18px;
+    align-items: center;
+    width: 100%;
+  }
+  .story-taunt-bubble {
+    padding: 14px 16px;
+  }
+}

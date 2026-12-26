@@ -38,6 +38,7 @@ import {
 import { OnlineManager } from "./network.js";
 import {
   STORY_ARMORS, STORY_SKILLS, STORY_ENEMIES, STORY_COMICS, STORY_MAP_NODES,
+  REPLAY_DIALOGUES, LEVEL_TAUNTS, TAUNT_PORTRAITS,
   createInitialStorySave, loadStorySave, persistStorySave, clearStorySave
 } from "./storyData.js";
 const STORAGE_FORGE_KEY = "palitos_war_forge_best_v1";
@@ -95,6 +96,28 @@ const ui = {
   btnStoryEnterNode: $("btn-story-enter-node"),
   btnStoryMapMenu: $("btn-story-map-menu"),
   btnStoryWatchIntro: $("btn-story-watch-intro"),
+  storyMapCoins: $("story-map-coins"),
+  btnHeaderMenu: $("btn-header-menu"),
+  cinemaBarTop: $("cinema-bar-top"),
+  cinemaBarBottom: $("cinema-bar-bottom"),
+  multiDefenseBar: $("multi-defense-bar"),
+  multiDefLabel: $("multi-def-label"),
+  multiDefCount: $("multi-def-count"),
+  multiDefFill: $("multi-def-fill"),
+  btnMdefGuard: $("btn-mdef-guard"),
+  btnMdefParry: $("btn-mdef-parry"),
+  btnMdefSkip: $("btn-mdef-skip"),
+  storyReplayOverlay: $("story-replay-overlay"),
+  storyReplayTier: $("story-replay-tier"),
+  storyReplaySpeaker: $("story-replay-speaker"),
+  storyReplayLine: $("story-replay-line"),
+  btnStoryReplayNext: $("btn-story-replay-next"),
+  storyTauntOverlay: $("story-taunt-overlay"),
+  storyTauntSpeaker: $("story-taunt-speaker"),
+  storyTauntText: $("story-taunt-text"),
+  storyTauntDots: $("story-taunt-dots"),
+  storyTauntPortrait: $("story-taunt-portrait"),
+  btnStoryTauntNext: $("btn-story-taunt-next"),
   netToast: $("net-toast"),
   btnMusic: $("btn-music"),
   musicVolume: $("music-volume"),
@@ -277,6 +300,14 @@ let selectedStoryNodeId = "n0_aldea";
 let activeStoryNode = null;
 let storyEnemyTurnQueue = [];
 let storyComicState = null; // { slides, idx, ready, onDone }
+let storyTauntState = null; // { speaker, portrait, messages, idx }
+let storyReplayState = null; // { tier, lines, idx, onDone }
+let multiDefState = null; // { active, resolve, timer, startMs, durMs }
+let storyCamZoomOverride = null; // e.g. 0.72 during giant 2x Golem Phase 2
+let storyRockProjectile = null; // { x, y, vx, vy, r, rot, active }
+let golemRisingRocks = []; // debris cubes rising during Golem reassembly cinematic
+let pendingTauntLevelId = null;
+let iceAmbushTriggered = false;
 let stageId = STAGES[0].id;
 let hostStageVote = STAGES[0].id;
 let guestStageVote = STAGES[0].id;
@@ -902,7 +933,8 @@ function showScreen(name) {
   if (name === "storyMap" && ui.storyMapScreen) ui.storyMapScreen.classList.remove("hidden");
   if (name === "fight" && ui.fightScreen) ui.fightScreen.classList.remove("hidden");
   const inPW = name === "select" || name === "fight" || name === "storyMap";
-  ui.btnGameMenu.classList.toggle("hidden", !inPW);
+  if (ui.btnGameMenu) ui.btnGameMenu.classList.toggle("hidden", !inPW);
+  if (ui.btnHeaderMenu) ui.btnHeaderMenu.classList.toggle("hidden", !inPW);
   ui.headerFps.classList.toggle("hidden", name !== "fight");
   if (ui.moveModal) ui.moveModal.classList.add("hidden");
   applyMusicStateForScreen(name);
@@ -1494,8 +1526,123 @@ function drawStoryMapCanvas() {
     });
   });
 }
+function getEffectiveDiff() {
+  if (gameMode === "story" && activeStoryNode && activeStoryNode.forceNormal) return "normal";
+  return difficulty;
+}
+function getStoryProvokeMax() {
+  return PROVOKE_MAX_PER_TURN + (gameMode === "story" && storySave && storySave.golemBonusUnlocked ? 2 : 0);
+}
+function showCinemaBars(on) {
+  if (ui.cinemaBarTop) ui.cinemaBarTop.classList.toggle("hidden", !on);
+  if (ui.cinemaBarBottom) ui.cinemaBarBottom.classList.toggle("hidden", !on);
+}
+function getNodeClearCount(nodeId) {
+  if (!storySave || !storySave.nodeClears) return 0;
+  return Number(storySave.nodeClears[nodeId] || 0);
+}
+function isNodePaid(node) {
+  if (!node || !node.coinCost || node.coinCost <= 0) return true;
+  return !!(storySave && Array.isArray(storySave.paidNodes) && storySave.paidNodes.includes(node.id));
+}
+function openStoryTaunt(levelId) {
+  const t = LEVEL_TAUNTS[levelId];
+  if (!t || !ui.storyTauntOverlay) return;
+  storyTauntState = { ...t, idx: 0 };
+  ui.storyTauntOverlay.classList.remove("hidden");
+  renderStoryTaunt();
+}
+function renderStoryTaunt() {
+  if (!storyTauntState) return;
+  const { speaker, portrait, messages, idx } = storyTauntState;
+  if (ui.storyTauntSpeaker) ui.storyTauntSpeaker.textContent = speaker;
+  if (ui.storyTauntText) ui.storyTauntText.textContent = messages[idx] || "";
+  if (ui.storyTauntPortrait) ui.storyTauntPortrait.src = portrait;
+  if (ui.storyTauntDots) {
+    ui.storyTauntDots.innerHTML = "";
+    messages.forEach((_, i) => {
+      const d = document.createElement("span");
+      d.className = "story-comic-dot" + (i === idx ? " active" : "");
+      ui.storyTauntDots.appendChild(d);
+    });
+  }
+}
+function advanceStoryTaunt() {
+  if (!storyTauntState) return;
+  sfxUiClick();
+  if (storyTauntState.idx < storyTauntState.messages.length - 1) {
+    storyTauntState.idx++;
+    renderStoryTaunt();
+    return;
+  }
+  storyTauntState = null;
+  if (ui.storyTauntOverlay) ui.storyTauntOverlay.classList.add("hidden");
+}
+function playStoryReplayIntro(tier, node, onDone) {
+  const lines = REPLAY_DIALOGUES[tier] || REPLAY_DIALOGUES[2];
+  if (!ui.storyReplayOverlay || !lines || lines.length === 0) {
+    onDone();
+    return;
+  }
+  storyReplayState = { tier, lines, idx: 0, onDone };
+  ui.storyReplayOverlay.classList.remove("hidden");
+  renderStoryReplayLine();
+}
+function renderStoryReplayLine() {
+  if (!storyReplayState) return;
+  const { tier, lines, idx } = storyReplayState;
+  const [spk, txt] = lines[idx] || ["Rival", "..."];
+  if (ui.storyReplayTier) ui.storyReplayTier.textContent = `Revancha · Dificultad ${tier === 3 ? "III (Extrema)" : "II (Difícil)"}`;
+  if (ui.storyReplaySpeaker) ui.storyReplaySpeaker.textContent = spk;
+  if (ui.storyReplayLine) ui.storyReplayLine.textContent = `"${txt}"`;
+}
+function advanceStoryReplayIntro() {
+  if (!storyReplayState) return;
+  sfxUiClick();
+  if (storyReplayState.idx < storyReplayState.lines.length - 1) {
+    storyReplayState.idx++;
+    renderStoryReplayLine();
+    return;
+  }
+  const done = storyReplayState.onDone;
+  storyReplayState = null;
+  if (ui.storyReplayOverlay) ui.storyReplayOverlay.classList.add("hidden");
+  if (done) done();
+}
+function openMultiDefenseWindow(enemyName, guardsLeft, onChoose) {
+  if (!ui.multiDefenseBar) { onChoose("skip"); return; }
+  const durMs = 2300;
+  const startMs = performance.now();
+  multiDefState = { active: true, onChoose, startMs, durMs };
+  if (ui.multiDefLabel) ui.multiDefLabel.textContent = `¡${enemyName} se lanza a golpear!`;
+  if (ui.multiDefCount) ui.multiDefCount.textContent = `Defensas: ${guardsLeft}`;
+  if (ui.btnMdefGuard) ui.btnMdefGuard.disabled = guardsLeft <= 0;
+  if (ui.btnMdefParry) ui.btnMdefParry.disabled = guardsLeft <= 0;
+  if (ui.multiDefFill) ui.multiDefFill.style.width = "100%";
+  ui.multiDefenseBar.classList.remove("hidden");
+  const tickBar = (now) => {
+    if (!multiDefState || !multiDefState.active) return;
+    const rem = Math.max(0, 1 - (now - startMs) / durMs);
+    if (ui.multiDefFill) ui.multiDefFill.style.width = `${Math.round(rem * 100)}%`;
+    if (rem <= 0) {
+      resolveMultiDefense("skip");
+      return;
+    }
+    requestAnimationFrame(tickBar);
+  };
+  requestAnimationFrame(tickBar);
+}
+function resolveMultiDefense(choice) {
+  if (!multiDefState || !multiDefState.active) return;
+  const cb = multiDefState.onChoose;
+  multiDefState.active = false;
+  multiDefState = null;
+  if (ui.multiDefenseBar) ui.multiDefenseBar.classList.add("hidden");
+  if (cb) cb(choice);
+}
 function renderStoryMap() {
   if (!storySave) storySave = createInitialStorySave();
+  if (ui.storyMapCoins) ui.storyMapCoins.textContent = `🪙 ${playerCoins}`;
   if (ui.storyMapProgress) ui.storyMapProgress.textContent = `${storySave.completedNodes.length} / ${STORY_MAP_NODES.length} niveles`;
   // Armor equip buttons
   if (ui.storyArmorRow) {
@@ -1519,15 +1666,23 @@ function renderStoryMap() {
       ui.storyArmorRow.appendChild(b);
     });
   }
-  // Skill badges
+  // Skill badges + Golem permanent bonus indicator
   if (ui.storySkillsRow) {
     ui.storySkillsRow.innerHTML = "";
-    if (storySave.unlockedSkills.length === 0) {
+    const anySkill = storySave.unlockedSkills.length > 0 || storySave.golemBonusUnlocked;
+    if (!anySkill) {
       const sp = document.createElement("span");
       sp.className = "story-skill-pill empty";
       sp.textContent = "Aún sin habilidades";
       ui.storySkillsRow.appendChild(sp);
     } else {
+      if (storySave.golemBonusUnlocked) {
+        const gb = document.createElement("span");
+        gb.className = "story-skill-pill";
+        gb.title = "Bono permanente por vencer al Golem (solo Modo Historia)";
+        gb.textContent = "🗿 +2 Provocar · +1 Cubrir";
+        ui.storySkillsRow.appendChild(gb);
+      }
       storySave.unlockedSkills.forEach((sid) => {
         const sk = STORY_SKILLS[sid];
         if (!sk) return;
@@ -1540,7 +1695,6 @@ function renderStoryMap() {
     }
   }
   drawStoryMapCanvas();
-  // Select first available uncompleted node if current selection is locked
   if (!storySave.unlockedNodes.includes(selectedStoryNodeId)) {
     selectedStoryNodeId = storySave.unlockedNodes.find((id) => !storySave.completedNodes.includes(id)) || storySave.unlockedNodes[0] || "n0_aldea";
   }
@@ -1549,6 +1703,8 @@ function renderStoryMap() {
     STORY_MAP_NODES.forEach((node) => {
       const isDone = storySave.completedNodes.includes(node.id);
       const isOpen = storySave.unlockedNodes.includes(node.id);
+      const clears = getNodeClearCount(node.id);
+      const needsPay = isOpen && !isNodePaid(node);
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "map-node-btn"
@@ -1559,7 +1715,10 @@ function renderStoryMap() {
       btn.style.top = `${node.y}%`;
       btn.disabled = !isOpen;
       btn.title = node.title;
-      btn.innerHTML = `<span>${isDone ? "✓" : node.icon}</span><span class="map-node-label">${node.title}</span>`;
+      const costHtml = needsPay ? `<span class="map-node-cost">🪙 ${node.coinCost}</span>` : "";
+      const soonHtml = node.comingSoonLabel ? `<span class="map-node-soon">Próximamente</span>` : "";
+      const tierHtml = clears > 0 ? `<span class="map-node-tier">${Math.min(3, clears + 1)}</span>` : "";
+      btn.innerHTML = `${soonHtml}${costHtml}${tierHtml}<span>${isDone ? "✓" : node.icon}</span><span class="map-node-label">${node.title}</span>`;
       btn.onclick = () => {
         if (!isOpen) return;
         sfxUiClick();
@@ -1569,14 +1728,23 @@ function renderStoryMap() {
       ui.storyMapNodes.appendChild(btn);
     });
   }
-  // Selected node preview card
   const cur = STORY_MAP_NODES.find((n) => n.id === selectedStoryNodeId) || STORY_MAP_NODES[0];
   const isDone = storySave.completedNodes.includes(cur.id);
+  const clears = getNodeClearCount(cur.id);
+  const nextTier = Math.min(3, clears + 1);
+  const needsPay = !isNodePaid(cur);
   if (ui.storyNodeTag) {
-    ui.storyNodeTag.textContent = cur.type === "boss" ? "Combate Final · Jefe" : (cur.type === "elite" ? "Encuentro Élite" : "Combate del Mapa");
+    const label = cur.type === "boss" ? "Combate Final · Próximamente" : (cur.type === "elite" ? "Encuentro Élite" : "Nivel");
+    ui.storyNodeTag.textContent = clears > 0 ? `${label} · Repetición ${nextTier}/3` : label;
   }
-  if (ui.storyNodeTitle) ui.storyNodeTitle.textContent = `${cur.title}${isDone ? " (Completado)" : ""}`;
-  if (ui.storyNodeSub) ui.storyNodeSub.textContent = cur.subtitle;
+  if (ui.storyNodeTitle) ui.storyNodeTitle.textContent = `${cur.title}${cur.comingSoonLabel ? " · Próximamente" : (isDone ? " (Completado)" : "")}`;
+  if (ui.storyNodeSub) {
+    ui.storyNodeSub.textContent = needsPay
+      ? `${cur.subtitle} · Requiere ${cur.coinCost} monedas para desbloquear el paso.`
+      : (clears >= 1
+        ? `${cur.subtitle} · Revancha nivel ${nextTier}: el rival será más fuerte${nextTier === 2 ? " o traerá refuerzo" : " y podrá levantarse una vez"}.`
+        : cur.subtitle);
+  }
   if (ui.storyNodeRewards) {
     ui.storyNodeRewards.innerHTML = "";
     const addChip = (txt) => {
@@ -1585,45 +1753,92 @@ function renderStoryMap() {
       el.textContent = txt;
       ui.storyNodeRewards.appendChild(el);
     };
-    addChip(`🪙 +${cur.rewardCoins}`);
+    const coinReward = Math.round((cur.rewardCoins || 30) * (1 + Math.min(2, clears) * 0.25));
+    addChip(`🪙 +${coinReward}`);
     addChip(`⭐ +${cur.rewardExp} EXP`);
-    if (cur.rewardArmor) {
+    if (cur.id === "n2_cripta" && !storySave.golemBonusUnlocked) addChip("🗿 +2 Provocar · +1 Cubrir");
+    if (cur.rewardArmor && !storySave.unlockedArmors.includes(cur.rewardArmor)) {
       const a = STORY_ARMORS.find((x) => x.id === cur.rewardArmor);
-      if (a) addChip(`🛡 Armadura: ${a.name}`);
+      if (a) addChip(`🛡 ${a.name}`);
     }
-    if (cur.rewardSkill && STORY_SKILLS[cur.rewardSkill]) {
+    if (cur.rewardSkill && STORY_SKILLS[cur.rewardSkill] && !storySave.unlockedSkills.includes(cur.rewardSkill)) {
       addChip(`${STORY_SKILLS[cur.rewardSkill].icon} ${STORY_SKILLS[cur.rewardSkill].name}`);
     }
   }
   if (ui.btnStoryEnterNode) {
-    ui.btnStoryEnterNode.textContent = cur.type === "boss" ? "¡Desafiar a Solarius!" : (isDone ? "Repetir nivel" : "Siguiente nivel →");
+    if (needsPay) {
+      ui.btnStoryEnterNode.textContent = `Desbloquear (🪙 ${cur.coinCost})`;
+      ui.btnStoryEnterNode.disabled = playerCoins < cur.coinCost;
+    } else {
+      ui.btnStoryEnterNode.disabled = false;
+      ui.btnStoryEnterNode.textContent = cur.type === "boss"
+        ? "¡Desafiar a Solarius!"
+        : (clears > 0 ? `Repetir nivel (${nextTier}/3)` : "Siguiente nivel →");
+    }
+  }
+  // If we just came back from winning a level, show the Clash-style giant enemy taunt overlay!
+  if (pendingTauntLevelId && activeScreen === "storyMap") {
+    const tid = pendingTauntLevelId;
+    pendingTauntLevelId = null;
+    setTimeout(() => openStoryTaunt(tid), 220);
   }
 }
 function startStoryNodeBattle(node) {
   if (!node) return;
+  if (!isNodePaid(node)) {
+    if (playerCoins < node.coinCost) {
+      showNetToast(`Necesitas ${node.coinCost} monedas. Repite niveles anteriores para ganar más.`);
+      return;
+    }
+    playerCoins -= node.coinCost;
+    writePref(STORAGE_COINS, playerCoins);
+    storySave.paidNodes.push(node.id);
+    persistStorySave(storySave);
+    showNetToast(`¡Paso desbloqueado por ${node.coinCost} monedas!`);
+  }
   gameMode = "story";
   activeStoryNode = node;
-  p1Id = "voltaris"; // Real Dios del Rayo (never fallback to Ignis!)
+  p1Id = "voltaris"; // Real Dios del Rayo
   stageId = node.stage || "ruins";
   punchLimit = DEFAULT_PUNCH_LIMIT;
   kickLimit = DEFAULT_KICK_LIMIT;
   guardLimit = DEFAULT_GUARD_LIMIT;
-  showScreen("fight");
-  initMatch(true, null, node.title);
+  storyCamZoomOverride = null;
+  storyRockProjectile = null;
+  golemRisingRocks = [];
+  iceAmbushTriggered = false;
+  const nextTier = Math.min(3, getNodeClearCount(node.id) + 1);
+  const launch = () => {
+    showScreen("fight");
+    initMatch(true, null, `${node.title}${nextTier > 1 ? ` · Nivel ${nextTier}` : ""}`);
+  };
+  // Replay Tiers II and III hide combat UI for a full-screen dialogue-only intro!
+  if (nextTier >= 2) playStoryReplayIntro(nextTier, node, launch);
+  else launch();
 }
 function completeStoryNodeVictory() {
   if (!storySave || !activeStoryNode) return;
   const n = activeStoryNode;
+  const prevClears = getNodeClearCount(n.id);
+  storySave.nodeClears[n.id] = prevClears + 1;
   const unlockedMsg = [];
+  const coinReward = Math.round((n.rewardCoins || 30) * (1 + Math.min(2, prevClears) * 0.25));
+  const expReward = Math.round((n.rewardExp || 35) * (prevClears === 0 ? 1 : 0.6));
+  addProfileReward(coinReward, expReward);
+  unlockedMsg.push(`+${coinReward} 🪙 · +${expReward} EXP`);
   if (!storySave.completedNodes.includes(n.id)) {
     storySave.completedNodes.push(n.id);
     storySave.battlesWon = (storySave.battlesWon || 0) + 1;
-    addProfileReward(n.rewardCoins || 25, n.rewardExp || 35);
-    unlockedMsg.push(`+${n.rewardCoins} 🪙 · +${n.rewardExp} EXP`);
+    pendingTauntLevelId = n.id;
   }
   n.next.forEach((nextId) => {
     if (!storySave.unlockedNodes.includes(nextId)) storySave.unlockedNodes.push(nextId);
   });
+  // First-time Golem defeat unlocks +2 Provocar and +1 Cubrir ONLY in Story Mode!
+  if (n.id === "n2_cripta" && !storySave.golemBonusUnlocked) {
+    storySave.golemBonusUnlocked = true;
+    unlockedMsg.push("¡Bono permanente del Golem: +2 Provocar y +1 Cubrir!");
+  }
   if (n.rewardArmor && !storySave.unlockedArmors.includes(n.rewardArmor)) {
     storySave.unlockedArmors.push(n.rewardArmor);
     storySave.equippedArmor = n.rewardArmor;
@@ -1637,10 +1852,10 @@ function completeStoryNodeVictory() {
   }
   if (n.id === "n5_solaris") {
     storySave.storyBeaten = true;
-    unlockedMsg.push("¡Venciste a Solaris, el último dios protegido!");
+    unlockedMsg.push("¡Venciste a Solarius, el último dios protegido!");
   }
   persistStorySave(storySave);
-  if (unlockedMsg.length > 0) showNetToast(unlockedMsg.join(" · "), 4800);
+  if (unlockedMsg.length > 0) showNetToast(unlockedMsg.join(" · "), 5200);
 }
 
 function goToMenuPage(pageNum, broadcast = false) {
@@ -1983,18 +2198,19 @@ function hideUltDialogue() {
 }
 function createFighterState(template, side, isAI = false, saved = {}) {
   const styled = applyCosmeticsToFighter(template, saved.cosmetics || null);
-  const diff = DIFFICULTY[difficulty];
+  const diff = DIFFICULTY[getEffectiveDiff()];
   const scaleStats = isAI && !isOnlineActive();
-  const maxHp = scaleStats ? Math.round(styled.maxHp * diff.aiHpMult) : styled.maxHp;
+  const tierScale = (scaleStats && gameMode === "story" && activeStoryNode) ? (1 + (activeStoryNode.tier || 0) * 0.06) : 1;
+  const maxHp = scaleStats ? Math.round(styled.maxHp * diff.aiHpMult * tierScale) : styled.maxHp;
   const startX = saved.x !== undefined ? saved.x : (side === 1 ? P1_HOME : P2_HOME);
   const idlePose = getIdlePose(styled.style);
   return {
       ...styled,
     maxHp,
-    lightDmg: scaleStats ? Math.round(styled.lightDmg * diff.aiDmgMult) : styled.lightDmg,
-    kickDmg: scaleStats ? Math.round(styled.kickDmg * diff.aiDmgMult) : styled.kickDmg,
-    comboDmg: scaleStats ? Math.round(styled.comboDmg * diff.aiDmgMult) : styled.comboDmg,
-    heavyDmg: scaleStats ? Math.round(styled.heavyDmg * diff.aiDmgMult) : styled.heavyDmg,
+    lightDmg: scaleStats ? Math.round(styled.lightDmg * diff.aiDmgMult * tierScale) : styled.lightDmg,
+    kickDmg: scaleStats ? Math.round(styled.kickDmg * diff.aiDmgMult * tierScale) : styled.kickDmg,
+    comboDmg: scaleStats ? Math.round(styled.comboDmg * diff.aiDmgMult * tierScale) : styled.comboDmg,
+    heavyDmg: scaleStats ? Math.round(styled.heavyDmg * diff.aiDmgMult * tierScale) : styled.heavyDmg,
     side,
     x: startX,
     y: GROUND_Y,
@@ -2210,21 +2426,55 @@ function initMatch(resetStory = true, presetDialogue = null, stageNote = "") {
       auraStyle: arm.aura,
       storyDefMult: arm.defMult,
       storyStartSp: arm.spStart + skillSp,
-      storyExtraGuards: hasStorySkill("paso_relampago") ? 1 : 0
+      storyExtraGuards: (hasStorySkill("paso_relampago") ? 1 : 0) + ((storySave && storySave.golemBonusUnlocked) ? 1 : 0)
     };
+    const clearTier = Math.min(3, getNodeClearCount(node.id) + 1);
     if (node.enemies && node.enemies.length > 0) {
       isStoryFiller = true;
       isStoryGolemBoss = node.enemies.length === 1 && node.enemies[0] === "golem";
-      f2 = STORY_ENEMIES[node.enemies[0]] || STORY_ENEMIES.guardia;
-      extraEnemyTemplates = node.enemies.slice(1).map((k) => STORY_ENEMIES[k]).filter(Boolean);
+      const baseE = STORY_ENEMIES[node.enemies[0]] || STORY_ENEMIES.guardia;
+      const repHpMult = clearTier === 3 ? 1.42 : (clearTier === 2 ? 1.22 : 1.0);
+      const repDmgMult = clearTier === 3 ? 1.22 : (clearTier === 2 ? 1.12 : 1.0);
+      f2 = {
+        ...baseE,
+        maxHp: Math.round(baseE.maxHp * repHpMult),
+        lightDmg: Math.round(baseE.lightDmg * repDmgMult),
+        kickDmg: Math.round(baseE.kickDmg * repDmgMult),
+        comboDmg: Math.round(baseE.comboDmg * repDmgMult),
+        heavyDmg: Math.round(baseE.heavyDmg * repDmgMult),
+        reviveOnce: clearTier >= 3
+      };
+      extraEnemyTemplates = node.enemies.slice(1).map((k) => {
+        const t = STORY_ENEMIES[k];
+        if (!t) return null;
+        return {
+          ...t,
+          maxHp: Math.round(t.maxHp * repHpMult),
+          lightDmg: Math.round(t.lightDmg * repDmgMult),
+          kickDmg: Math.round(t.kickDmg * repDmgMult)
+        };
+      }).filter(Boolean);
+      // On Replay Tier II+, lone non-golem enemies call a companion!
+      if (clearTier >= 2 && extraEnemyTemplates.length === 0 && !isStoryGolemBoss && !node.iceAmbush) {
+        extraEnemyTemplates.push({ ...STORY_ENEMIES.guardia, maxHp: Math.round(STORY_ENEMIES.guardia.maxHp * 0.9) });
+      }
     } else {
-      f2 = FIGHTERS.find((f) => f.id === (node.bossFighterId || "solarius")) || FIGHTERS[1];
+      const baseBoss = FIGHTERS.find((f) => f.id === (node.bossFighterId || "solarius")) || FIGHTERS[1];
+      f2 = {
+        ...baseBoss,
+        maxHp: Math.round(baseBoss.maxHp * 1.25 * (clearTier >= 2 ? 1.15 : 1)),
+        lightDmg: Math.round(baseBoss.lightDmg * 1.12),
+        kickDmg: Math.round(baseBoss.kickDmg * 1.12),
+        comboDmg: Math.round(baseBoss.comboDmg * 1.15),
+        heavyDmg: Math.round(baseBoss.heavyDmg * 1.18),
+        reviveOnce: clearTier >= 3
+      };
     }
     ui.storyIndicator.classList.remove("hidden");
     ui.storyIndicator.textContent = isStoryGolemBoss
       ? `${node.title} · Jefe Golem`
       : isStoryFiller
-        ? `${node.title} · ${node.enemies.length} Enemigo${node.enemies.length > 1 ? "s" : ""}`
+        ? `${node.title} · ${1 + extraEnemyTemplates.length} Enemigo${extraEnemyTemplates.length > 0 ? "s" : ""}${clearTier > 1 ? ` · Nv.${clearTier}` : ""}`
         : `JEFE FINAL · ${f2.name}`;
   } else {
     ui.storyIndicator.classList.add("hidden");
@@ -2256,9 +2506,11 @@ function initMatch(resetStory = true, presetDialogue = null, stageNote = "") {
   const extraEnemies = extraEnemyTemplates.map((tpl, idx) =>
     createFighterState(tpl, -1, true, { cosmetics: c2, x: P2_HOME + 94 * (idx + 1) })
   );
+  const p2State = createFighterState(f2, -1, !isOnlineActive(), { cosmetics: c2 });
+  if (f2.reviveOnce) { p2State.reviveOnce = true; p2State.hasRevived = false; }
   state = {
     p1: p1State,
-    p2: createFighterState(f2, -1, !isOnlineActive(), { cosmetics: c2 }),
+    p2: p2State,
     extraEnemies,
     isStoryFiller,
     isStoryGolemBoss,
@@ -2280,7 +2532,7 @@ function initMatch(resetStory = true, presetDialogue = null, stageNote = "") {
   cam = { zoom: 1.08, x: WORLD_W / 2, y: 230, shake: 0 };
   resetTurnTimer();
   ui.combatLog.textContent = isStoryFiller
-    ? `¡${activeStoryNode.title}! Enfrentas a ${activeStoryNode.enemies.length} enemigo${activeStoryNode.enemies.length > 1 ? "s" : ""} a la vez.`
+    ? `¡${activeStoryNode.title}! Enfrentas a ${1 + extraEnemies.length} enemigo${extraEnemies.length > 0 ? "s" : ""}.`
     : `¡Nuevo combate! ${punchLimit}P / ${kickLimit}K / ${guardLimit}🛡 · ${TURN_TIME_LIMIT}s por turno · ${stageNote || st.name}`;
   startIntroSequence(state.p1, state.p2, presetDialogue);
 }
@@ -2344,9 +2596,11 @@ function startNextRound() {
     guards: state.p2.guardsLeft
   });
   if (state.golemEnraged && state.isStoryGolemBoss) {
-    state.p2.scaleOverride = 1.32;
+    state.p2.scaleOverride = 1.92;
     state.p2.wideBody = true;
     state.p2.inRage = true;
+    state.p2.isGiantGolemPhase2 = true;
+    storyCamZoomOverride = 0.70;
   }
   state.turn = "animating";
   state.winner = null;
@@ -2355,20 +2609,47 @@ function startNextRound() {
   comboBuffer = []; comboSpBoost = false; comboTimer = 0; counterWindow = 0; lastComboSig = "";
   particles = []; shockwaves = []; smearArcs = []; ghosts = [];
   timeScale = 1; screenFlash = null;
-  cam = { zoom: 1, x: WORLD_W / 2, y: H / 2, shake: 0 };
+  cam = { zoom: triggerGolemPhase2 ? 0.96 : 1, x: WORLD_W / 2, y: H / 2, shake: 0 };
   ui.comboBar.classList.add("hidden");
 
   sfxRoundStart();
   if (triggerGolemPhase2) {
-    cam.shake = 22;
-    screenFlash = { color: "#f59e0b", alpha: 0.45 };
-    sfxColossusGrow();
-    addStageImpact(stageDamage, stageId, state.p2.x, 2.0, GROUND_Y, getGfx().maxDebris);
-    spawnSparks(state.p2.x, state.p2.y - 90, "#fbbf24", 26, 9, true);
-    showUltDialogue("Golem de Basalto", "HUMANOS!!!!");
-    addFloatingText(state.p2.x, state.p2.y - 190, "HUMANOS!!!!", "#fde047", true);
-    triggerBanner("¡SE REARMA!", "GOLEM GIGANTE · HUMANOS!!!!", "#f59e0b", 1.8);
-    ui.combatLog.textContent = `¡El Golem cae y se rearma aún más gigante! "HUMANOS!!!!" Tu HP se mantiene (${state.p1.hp}/${state.p1.maxHp}).`;
+    // Extended cinematic: Voltaris walks slowly away giving his back, 3s "LAS ROCAS SE MUEVEN...", rocks stack, 2x Golem shouts "HUMANOS!!!!"
+    showCinemaBars(true);
+    state.p2.defeated = true;
+    state.p2.targetPose = POSES.ko;
+    state.p1.turnedBack = true;
+    state.p1.vx = -1.6;
+    showUltDialogue("...", "LAS ROCAS SE MUEVEN...");
+    triggerBanner("LAS ROCAS SE MUEVEN...", "NO LE DES LA ESPALDA...", "#f59e0b", 3.0);
+    ui.combatLog.textContent = "Las rocas del suelo empiezan a moverse una sobre otra...";
+    golemRisingRocks = Array.from({ length: 18 }, (_, i) => ({
+      x: state.p2.x + (Math.random() - 0.5) * 190,
+      y: GROUND_Y + 10 + Math.random() * 14,
+      tx: state.p2.x + (Math.random() - 0.5) * 72,
+      ty: GROUND_Y - 22 - i * 11,
+      s: 14 + Math.random() * 16,
+      rot: Math.random() * Math.PI,
+      progress: 0
+    }));
+    schedule(() => {
+      if (!state || state.matchOver) return;
+      state.p1.vx = 0;
+      state.p1.turnedBack = false;
+      state.p2.defeated = false;
+      state.p2.targetPose = state.p2.idlePose;
+      golemRisingRocks = [];
+      cam.shake = 28;
+      screenFlash = { color: "#f59e0b", alpha: 0.52 };
+      sfxColossusGrow();
+      addStageImpact(stageDamage, stageId, state.p2.x, 2.2, GROUND_Y, getGfx().maxDebris);
+      spawnSparks(state.p2.x, state.p2.y - 110, "#fbbf24", 32, 10, true);
+      showUltDialogue("Golem Gigante", "HUMANOS!!!!");
+      addFloatingText(state.p2.x, state.p2.y - 250, "HUMANOS!!!!", "#fde047", true);
+      triggerBanner("¡GOLEM GIGANTE!", "HUMANOS!!!!", "#ef4444", 1.8);
+      ui.combatLog.textContent = `¡El Golem se rearma al doble de su tamaño! Tu HP sigue en ${state.p1.hp}/${state.p1.maxHp}.`;
+      syncUI();
+    }, 3000);
   } else {
     const isFinal = state.p1Wins === 1 && state.p2Wins === 1;
     triggerBanner(isFinal ? "RONDA FINAL" : `RONDA ${state.round}`, "¡PELEEN!", isFinal ? "#ef4444" : "#facc15", 1.25);
@@ -2377,6 +2658,7 @@ function startNextRound() {
   syncUI();
   schedule(() => {
     hideUltDialogue();
+    showCinemaBars(false);
     if (activeScreen === "fight" && state && !state.matchOver && state.turn === "animating") {
       provokesThisTurn = 0;
       state.turn = lastRoundWinnerKey || "p1";
@@ -2384,7 +2666,7 @@ function startNextRound() {
       syncUI();
       if (!isOnlineActive() && state.turn === "p2") schedule(executeEnemyTurn, 480);
     }
-  }, triggerGolemPhase2 ? 1900 : 900);
+  }, triggerGolemPhase2 ? 4900 : 900);
 }
                                                   // ---- HUD & COMBO BAR ----
 function renderDots(el, count) {
@@ -2504,7 +2786,7 @@ function syncUI() {
   ui.btnHeavy.classList.toggle("ready", myTurn && me.sp >= ULT_COST && comboBuffer.length === 0);
   ui.btnGuard.disabled = !myTurn || availG <= 0 || comboBuffer.length > 0;
   ui.btnParry.disabled = !myTurn || availG <= 0 || comboBuffer.length > 0;
-  const provLeft = Math.max(0, PROVOKE_MAX_PER_TURN - provokesThisTurn);
+  const provLeft = Math.max(0, getStoryProvokeMax() - provokesThisTurn);
   if (ui.countCharge) { ui.countCharge.textContent = String(provLeft); ui.countCharge.className = "act-count" + (provLeft === 0 ? " empty" : provLeft === 1 ? " low" : ""); }
   ui.btnCharge.disabled = !myTurn || comboBuffer.length > 0 || provLeft <= 0;
   // Update minimap markers
@@ -2739,6 +3021,13 @@ function handleTurnTimeout(actorKey, broadcast = true) {
 function finalizeTurnSwitch(lastAtt) {
   if (!state || state.turn === "gameover") return;
   updateFacingSides();
+  if (lastAtt !== state.p1 && state.pendingBackupAttacks && state.pendingBackupAttacks.length > 0) {
+    const queue = state.pendingBackupAttacks.splice(0);
+    state.turn = "animating";
+    syncUI();
+    runSequentialBackupEnemyAttacks(queue, 0);
+    return;
+  }
   const nextTurnKey = lastAtt === state.p1 ? "p2" : "p1";
   provokesThisTurn = 0;
   state.turn = nextTurnKey;
@@ -2837,7 +3126,7 @@ function executeTurnMove(attacker, defender, type, opts = {}) {
     return;
   }
   if (type === "charge") {
-    if (attacker === state[mySideKey()]) provokesThisTurn = Math.min(PROVOKE_MAX_PER_TURN, provokesThisTurn + 1);
+    if (attacker === state[mySideKey()]) provokesThisTurn = Math.min(getStoryProvokeMax(), provokesThisTurn + 1);
     attacker.provoked = true;
     attacker.sp = Math.min(MAX_SP, attacker.sp + 14);
     attacker.punchesLeft += PROVOKE_PUNCH_GAIN;
@@ -2926,6 +3215,64 @@ function executeTurnMove(attacker, defender, type, opts = {}) {
 }
 function finishActionOrCounter(att, def, cb) {
   if (def.hp <= 0) {
+    // Replay Tier III: rival refuses to stay down once!
+    if (gameMode === "story" && def === state.p2 && def.reviveOnce && !def.hasRevived) {
+      def.hasRevived = true;
+      def.hp = Math.round(def.maxHp * 0.35);
+      def.defeated = false;
+      def.targetPose = def.idlePose;
+      def.inRage = true;
+      sfxColossusGrow();
+      spawnSparks(def.x, def.y - 80, "#f87171", 22, 8, true);
+      addFloatingText(def.x, def.y - 165, "¡SE LEVANTA!", "#f87171", true);
+      triggerBanner("¡AÚN NO!", `${def.shortName.toUpperCase()} SE LEVANTA`, "#ef4444", 1.35);
+      ui.combatLog.textContent = `¡${def.shortName} se niega a caer y se levanta furioso!`;
+      syncUI();
+      if (cb) cb();
+      return;
+    }
+    // Paso Helado special ambush: enemy falls -> cinema bars -> Voltaris looks both ways -> 4 Ice Men drop from above!
+    if (gameMode === "story" && def === state.p2 && activeStoryNode && activeStoryNode.iceAmbush && !iceAmbushTriggered) {
+      iceAmbushTriggered = true;
+      const fallen = state.p2;
+      fallen.defeated = true;
+      fallen.targetPose = POSES.ko;
+      sfxKO();
+      showCinemaBars(true);
+      state.turn = "animating";
+      triggerBanner("¡SILENCIO...!", "MIRA A AMBOS LADOS...", "#7dd3fc", 1.9);
+      ui.combatLog.textContent = "El centinela cae... pero algo se aproxima en la tormenta.";
+      // Voltaris looks left and right
+      schedule(() => { if (state && !state.matchOver) state.p1.turnedBack = true; }, 450);
+      schedule(() => { if (state && !state.matchOver) state.p1.turnedBack = false; }, 1100);
+      schedule(() => { if (state && !state.matchOver) state.p1.turnedBack = true; }, 1650);
+      schedule(() => {
+        if (!state || state.matchOver) return;
+        state.p1.turnedBack = false;
+        sfxIceFreeze();
+        const iceTpl = STORY_ENEMIES.hombre_hielo;
+        const cIce = { tint: "default", aura: "classic", cape: "none", badge: "HIELO" };
+        const spawned = [0, 1, 2, 3].map((i) => {
+          const e = createFighterState(iceTpl, -1, true, { cosmetics: cIce, x: P2_HOME + i * 74 });
+          e.y = -110 - i * 35;
+          e.vy = 14;
+          return e;
+        });
+        state.p2 = spawned[0];
+        state.extraEnemies = spawned.slice(1);
+        state.p2Armor = state.p2.armorIntegrity;
+        state.p2ArmorParts = { ...state.p2.armorParts };
+        cam.shake = 18;
+        spawnSparks(state.p2.x, GROUND_Y - 50, "#bae6fd", 28, 9, true);
+        triggerBanner("¡EMBOSCADA!", "¡4 HOMBRES DE HIELO!", "#38bdf8", 1.6);
+        ui.combatLog.textContent = `¡Caen 4 Hombres de Hielo del cielo! Tu vida sigue en ${state.p1.hp}/${state.p1.maxHp}.`;
+        showCinemaBars(false);
+        state.turn = "p1";
+        resetTurnTimer();
+        syncUI();
+      }, 2250);
+      return;
+    }
     if (gameMode === "story" && def === state.p2 && state.extraEnemies && state.extraEnemies.some((e) => e.hp > 0)) {
       const nextIdx = state.extraEnemies.findIndex((e) => e.hp > 0);
       if (nextIdx >= 0) {
@@ -3796,45 +4143,138 @@ function updateActionSeq(dt) {
     updateUltSequence(a, dt);
   }
 }
-// ---- AI TURN LOGIC ----
+// Giant 2x Golem Phase 2 ONLY attacks by slamming the floor OR throwing a giant boulder!
+function executeGiantGolemAttack(golem) {
+  const isRockThrow = Math.random() < 0.5;
+  state.turn = "animating";
+  syncUI();
+  if (isRockThrow) {
+    golem.targetPose = POSES.uppercut;
+    ui.combatLog.textContent = "🗿 ¡El Golem Gigante arranca una roca del suelo y te la lanza!";
+    addFloatingText(golem.x, golem.y - 230, "¡LANZA ROCA!", "#fbbf24", true);
+    storyRockProjectile = {
+      x: golem.x - 45,
+      y: golem.y - 170,
+      vx: (state.p1.x - (golem.x - 45)) / 36,
+      vy: -6.5,
+      r: 34,
+      rot: 0,
+      active: true,
+      dmg: Math.round(golem.heavyDmg * 0.92),
+      golem
+    };
+  } else {
+    golem.targetPose = POSES.slam || POSES.heavy || POSES.roundhouse;
+    ui.combatLog.textContent = "🗿 ¡El Golem Gigante golpea brutalmente el suelo!";
+    addFloatingText(golem.x, golem.y - 230, "¡GOLPE AL PISO!", "#ef4444", true);
+    schedule(() => {
+      if (!state || state.matchOver) return;
+      cam.shake = 26;
+      sfxMapBreak(1.8);
+      addStageImpact(stageDamage, stageId, (golem.x + state.p1.x) * 0.5, 2.2, GROUND_Y, getGfx().maxDebris);
+      spawnSparks(state.p1.x, GROUND_Y - 12, "#fbbf24", 26, 9, true);
+      dealDamage(golem, state.p1, Math.round(golem.comboDmg * 1.15), 10, { armorDmg: 8, launch: 8, shake: 20, label: "TERREMOTO!", big: true });
+      if (state.p1.hp <= 0) { finishRound(false); return; }
+      golem.targetPose = golem.idlePose;
+      finalizeTurnSwitch(golem);
+    }, 620);
+  }
+}
+
+// Sequential multi-enemy attack chain: each living enemy hits one by one, letting the player spend Guard/Parry between each!
+function runSequentialBackupEnemyAttacks(helpers, idx = 0) {
+  if (!state || state.matchOver || state.p1.hp <= 0) return;
+  if (idx >= helpers.length) {
+    state.p1.guarding = false;
+    state.p1.parrying = false;
+    provokesThisTurn = 0;
+    state.turn = "p1";
+    resetTurnTimer();
+    syncUI();
+    return;
+  }
+  const h = helpers[idx];
+  if (!h || h.hp <= 0) {
+    runSequentialBackupEnemyAttacks(helpers, idx + 1);
+    return;
+  }
+  openMultiDefenseWindow(h.shortName, state.p1.guardsLeft, (choice) => {
+    if (!state || state.matchOver || state.p1.hp <= 0) return;
+    state.p1.guarding = false;
+    state.p1.parrying = false;
+    if (choice === "guard" && state.p1.guardsLeft > 0) {
+      state.p1.guardsLeft = Math.max(0, state.p1.guardsLeft - 1);
+      state.p1.guarding = true;
+      sfxGuardUp();
+      addFloatingText(state.p1.x, state.p1.y - 148, "¡CUBIERTO!", "#5eead4", false);
+    } else if (choice === "parry" && state.p1.guardsLeft > 0) {
+      state.p1.guardsLeft = Math.max(0, state.p1.guardsLeft - 1);
+      state.p1.parrying = true;
+      sfxGuardUp();
+      addFloatingText(state.p1.x, state.p1.y - 148, "¡PARRY!", "#fde047", false);
+    }
+    const strikeDmg = Math.max(3, Math.round((h.lightDmg || 6) * 0.92));
+    const dealt = dealDamage(h, state.p1, strikeDmg, 4, { armorDmg: 3, shake: 7, customSfx: sfxJab, label: `${h.shortName.toUpperCase()}!` });
+    ui.combatLog.textContent = `${h.shortName} golpea (${dealt} daño). ${idx + 1 < helpers.length ? "¡Prepárate para el siguiente!" : "Tu turno."}`;
+    state.p1.guarding = false;
+    state.p1.parrying = false;
+    if (state.p1.hp <= 0) { finishRound(false); return; }
+    syncUI();
+    schedule(() => runSequentialBackupEnemyAttacks(helpers, idx + 1), 460);
+  });
+}
+
 function executeEnemyTurn(isCounter = false) {
   if (!state || state.turn !== "p2" || isOnlineActive()) return;
-  const diff = DIFFICULTY[difficulty];
+  const effDiff = getEffectiveDiff();
+  const diff = DIFFICULTY[effDiff];
   const ai = state.p2;
+  // Giant 2x Golem Phase 2: ONLY Ground Slam or Rock Throw!
+  if (gameMode === "story" && ai.isGiantGolemPhase2 && !isCounter) {
+    executeGiantGolemAttack(ai);
+    return;
+  }
+  const storyTier = (gameMode === "story" && activeStoryNode) ? (activeStoryNode.tier || 0) : 0;
+  const smartBoost = Math.min(0.28, storyTier * 0.045);
   let move = "charge";
   const extra = { isCounterAttack: isCounter };
-  if (ai.sp >= ULT_COST && Math.random() < diff.ultChance && !isCounter) {
+  const lowAmmo = ai.punchesLeft <= 1 && ai.kicksLeft <= 1;
+  const playerThreat = state.p1.sp >= ULT_COST || state.p1.sp >= SPECIAL_COMBO_COST;
+
+  if (lowAmmo && Math.random() < 0.8) {
+    move = "charge";
+  } else if (ai.sp >= ULT_COST && Math.random() < Math.min(0.95, diff.ultChance + smartBoost * 0.5) && !isCounter) {
     move = "heavy";
-  } else if ((ai.punchesLeft > 0 || ai.kicksLeft > 0) && (isCounter || Math.random() < diff.comboChance)) {
-    const pools = ai.teleportOnDoublePunch
-      ? [["P","P","K"], ["P","P","P"], ["P","K","P"]]
-      : [["P","P","K"], ["P","K","P"], ["K","P","K"], ["K","K","P"], ["P","P"]];
-    const valid = pools.filter((sq) => sq.filter((x) => x === "P").length <= ai.punchesLeft && sq.filter((x) => x === "K").length <= ai.kicksLeft);
+  } else if (playerThreat && ai.guardsLeft > 0 && Math.random() < Math.min(0.48, diff.parryChance + 0.14)) {
+    move = Math.random() < 0.52 ? "parry" : "guard";
+  } else if ((ai.punchesLeft > 0 || ai.kicksLeft > 0) && (isCounter || Math.random() < Math.min(0.92, diff.comboChance + smartBoost))) {
+    // Smarter constructed combos including 4-hit strings at higher tiers / Dios!
+    const basePools = ai.teleportOnDoublePunch
+      ? [["P","P","K","P"], ["P","P","K"], ["P","P","P"], ["P","K","P"]]
+      : [["P","P","K","P"], ["P","K","P","K"], ["K","P","K","P"], ["P","P","K"], ["P","K","P"], ["K","P","K"], ["K","K","P"]];
+    const valid = basePools.filter((sq) => sq.filter((x) => x === "P").length <= ai.punchesLeft && sq.filter((x) => x === "K").length <= ai.kicksLeft);
     if (valid.length > 0) {
       move = "chain";
       extra.seq = valid[Math.floor(Math.random() * valid.length)];
-      if (ai.sp >= SPECIAL_COST && Math.random() < 0.45) extra.spBoost = true;
+      if (ai.sp >= SPECIAL_COMBO_COST && Math.random() < (effDiff === "god" ? 0.72 : 0.45)) extra.spBoost = true;
     } else if (ai.kicksLeft > 0) move = "kick";
     else if (ai.punchesLeft > 0) move = "light";
-  } else if (ai.guardsLeft > 0 && Math.random() < diff.parryChance) {
+  } else if (ai.guardsLeft > 0 && Math.random() < diff.parryChance + smartBoost * 0.4) {
     move = "parry";
-  } else if (ai.guardsLeft > 0 && Math.random() < diff.guardChance) {
+  } else if (ai.guardsLeft > 0 && Math.random() < diff.guardChance + smartBoost * 0.4) {
     move = "guard";
   }
   state.turn = "animating";
   syncUI();
-  if (gameMode === "story" && state.extraEnemies && state.extraEnemies.length > 0 && !isCounter) {
-    const helpers = state.extraEnemies.filter((e) => e.hp > 0);
-    helpers.forEach((h, i) => {
-      schedule(() => {
-        if (!state || state.matchOver || state.p1.hp <= 0 || h.hp <= 0) return;
-        const dmgBonus = Math.max(2, Math.round((h.lightDmg || 5) * 0.65));
-        const dealt = dealDamage(h, state.p1, dmgBonus, 2, { armorDmg: 2, shake: 5, label: `${h.shortName.toUpperCase()}!` });
-        addFloatingText(h.x, h.y - 132, `-${dealt} APOYO`, "#fca5a5", false);
-        if (state.p1.hp <= 0) finishRound(false);
-      }, 280 + i * 240);
-    });
+  const helpers = (gameMode === "story" && state.extraEnemies && !isCounter)
+    ? state.extraEnemies.filter((e) => e.hp > 0)
+    : [];
+  if (helpers.length > 0) {
+    state.pendingBackupAttacks = helpers;
+    executeTurnMove(ai, state.p1, move === "charge" || move === "guard" || move === "parry" ? "light" : move, extra);
+    return;
   }
+  state.pendingBackupAttacks = [];
   executeTurnMove(ai, state.p1, move, extra);
 }
 // ---- PLAYER INPUT & COMBO BUFFER ----
@@ -3900,7 +4340,7 @@ function onPlayerAction(type) {
   }
   if (type === "heavy" && (me.sp < ULT_COST || comboBuffer.length > 0)) return;
   if ((type === "guard" || type === "parry") && (me.guardsLeft <= 0 || comboBuffer.length > 0)) return;
-  if (type === "charge" && (comboBuffer.length > 0 || provokesThisTurn >= PROVOKE_MAX_PER_TURN)) return;
+  if (type === "charge" && (comboBuffer.length > 0 || provokesThisTurn >= getStoryProvokeMax())) return;
   sfxUiClick();
   dispatchMyMove(type);
   }
@@ -4185,7 +4625,7 @@ function renderLoop(now) {
         targetY = 232;
         if (provokeZoom.timer <= 0) provokeZoom = null;
       } else {
-        targetZoom = Math.max(0.84, Math.min(1.08, 920 / Math.max(600, dist + 280)));
+        targetZoom = storyCamZoomOverride || Math.max(0.84, Math.min(1.08, 920 / Math.max(600, dist + 280)));
       }
             cam.zoom += (targetZoom - cam.zoom) * Math.min(1, rawDt * 6);
       const halfVisW = (VIEW_W / 2) / cam.zoom;
@@ -4231,6 +4671,58 @@ function renderLoop(now) {
         }
         drawDroppedArmorPiece(c, sh);
       }
+      // Rising rocks stacking one over another during Golem Phase 2 reassembly cinematic
+      if (golemRisingRocks.length > 0) {
+        golemRisingRocks.forEach((rk) => {
+          rk.progress = Math.min(1, rk.progress + rawDt * 0.42);
+          const ease = rk.progress * rk.progress * (3 - 2 * rk.progress);
+          const rx = rk.x + (rk.tx - rk.x) * ease;
+          const ry = rk.y + (rk.ty - rk.y) * ease;
+          rk.rot += rawDt * 1.8;
+          c.save();
+          c.translate(rx, ry);
+          c.rotate(rk.rot);
+          c.fillStyle = "#57534e";
+          c.strokeStyle = "#fbbf24";
+          c.lineWidth = 1.6;
+          c.fillRect(-rk.s * 0.5, -rk.s * 0.45, rk.s, rk.s * 0.9);
+          c.strokeRect(-rk.s * 0.5, -rk.s * 0.45, rk.s, rk.s * 0.9);
+          c.restore();
+        });
+      }
+      // Giant boulder projectile hurled by 2x Golem Phase 2
+      if (storyRockProjectile && storyRockProjectile.active) {
+        const rp = storyRockProjectile;
+        rp.x += rp.vx * pStep;
+        rp.y += rp.vy * pStep;
+        rp.vy += 0.34 * pStep;
+        rp.rot += 0.14 * pStep;
+        c.save();
+        c.translate(rp.x, rp.y);
+        c.rotate(rp.rot);
+        c.fillStyle = "#44403c";
+        c.strokeStyle = "#f59e0b";
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(-rp.r, -rp.r * 0.4); c.lineTo(-rp.r * 0.4, -rp.r);
+        c.lineTo(rp.r * 0.7, -rp.r * 0.8); c.lineTo(rp.r, rp.r * 0.2);
+        c.lineTo(rp.r * 0.3, rp.r * 0.9); c.lineTo(-rp.r * 0.8, rp.r * 0.6);
+        c.closePath(); c.fill(); c.stroke();
+        c.restore();
+        if (rp.x <= state.p1.x + 28 || rp.y >= GROUND_Y) {
+          rp.active = false;
+          storyRockProjectile = null;
+          cam.shake = 22;
+          sfxMapBreak(1.6);
+          spawnSparks(state.p1.x, state.p1.y - 70, "#fbbf24", 24, 9, true);
+          dealDamage(rp.golem, state.p1, rp.dmg, 10, { armorDmg: 8, launch: 7, shake: 18, label: "¡ROCA!", big: true });
+          if (state.p1.hp <= 0) { finishRound(false); }
+          else {
+            rp.golem.targetPose = rp.golem.idlePose;
+            finalizeTurnSwitch(rp.golem);
+          }
+        }
+      }
       for (let i = ghosts.length - 1; i >= 0; i--) {
         const g = ghosts[i];
         g.alpha -= rawDt * 2.2;
@@ -4244,7 +4736,16 @@ function renderLoop(now) {
       // Story Mode 1v2 / 1v3 backup enemies rendered staggered in depth behind lead enemy
       if (state.extraEnemies && state.extraEnemies.length > 0) {
         state.extraEnemies.forEach((ex, idx) => {
-          const exScale = 0.88 - idx * 0.05;
+          if (ex.y < GROUND_Y || ex.vy < 0) {
+            ex.y += (ex.vy || 0) * pStep;
+            ex.vy = (ex.vy || 0) + 0.55 * pStep;
+            if (ex.y >= GROUND_Y) {
+              ex.y = GROUND_Y;
+              ex.vy = 0;
+              spawnSparks(ex.x, GROUND_Y - 12, "#bae6fd", 8, 5, false);
+            }
+          }
+          const exScale = Math.max(0.76, 0.88 - idx * 0.045);
           const airFade = Math.max(0.2, 1 - (GROUND_Y - ex.y) / 260);
           c.fillStyle = `rgba(0,0,0,${0.44 * airFade})`;
           c.beginPath(); c.ellipse(ex.x, GROUND_Y + 4, 30 * exScale, 7.5, 0, 0, Math.PI * 2); c.fill();
@@ -4604,11 +5105,52 @@ const unlockAudioOnce = () => {
 };
 document.addEventListener("pointerdown", unlockAudioOnce, { passive: true });
 document.addEventListener("keydown", unlockAudioOnce, { passive: true });
-ui.btnGameMenu.addEventListener("click", () => {
+const goBackToMenuOrMap = () => {
   clearAllTimers();
+  showCinemaBars(false);
+  storyCamZoomOverride = null;
+  storyRockProjectile = null;
+  golemRisingRocks = [];
+  if (multiDefState && multiDefState.active) resolveMultiDefense("skip");
   sfxUiClick();
   if (isOnlineActive()) { renderRosterSelectors(); goToMenuPage(1, true); showScreen("select"); }
   else openStartMenu();
+};
+ui.btnGameMenu.addEventListener("click", goBackToMenuOrMap);
+if (ui.btnHeaderMenu) ui.btnHeaderMenu.addEventListener("click", goBackToMenuOrMap);
+
+// Clash-style giant enemy taunt overlay (any key or click advances)
+if (ui.btnStoryTauntNext) ui.btnStoryTauntNext.addEventListener("click", advanceStoryTaunt);
+if (ui.storyTauntOverlay) ui.storyTauntOverlay.addEventListener("click", advanceStoryTaunt);
+
+// Dialogue-only replay intro (Tier II / III)
+if (ui.btnStoryReplayNext) ui.btnStoryReplayNext.addEventListener("click", advanceStoryReplayIntro);
+if (ui.storyReplayOverlay) ui.storyReplayOverlay.addEventListener("click", advanceStoryReplayIntro);
+
+// Reactive multi-enemy defense bar buttons
+if (ui.btnMdefGuard) ui.btnMdefGuard.addEventListener("click", () => resolveMultiDefense("guard"));
+if (ui.btnMdefParry) ui.btnMdefParry.addEventListener("click", () => resolveMultiDefense("parry"));
+if (ui.btnMdefSkip) ui.btnMdefSkip.addEventListener("click", () => resolveMultiDefense("skip"));
+
+document.addEventListener("keydown", (e) => {
+  if (multiDefState && multiDefState.active) {
+    const k = e.key.toLowerCase();
+    if (k === "z" || e.key === "5") { e.preventDefault(); resolveMultiDefense("guard"); }
+    else if (k === "x" || e.key === "6") { e.preventDefault(); resolveMultiDefense("parry"); }
+    else if (e.key === " " || e.key === "Enter") { e.preventDefault(); resolveMultiDefense("skip"); }
+    return;
+  }
+  if (storyTauntState) {
+    if (["Shift", "Control", "Alt", "Meta", "CapsLock", "Tab"].includes(e.key)) return;
+    e.preventDefault();
+    advanceStoryTaunt();
+    return;
+  }
+  if (storyReplayState) {
+    if (["Shift", "Control", "Alt", "Meta", "CapsLock", "Tab"].includes(e.key)) return;
+    e.preventDefault();
+    advanceStoryReplayIntro();
+  }
 });
 $("btn-back-start-from-1").addEventListener("click", () => { sfxUiClick(); openStartMenu(); });
 

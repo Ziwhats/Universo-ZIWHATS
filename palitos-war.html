@@ -6,7 +6,7 @@
   <title>Palitos War: Dioses &amp; Titanes · Universo Ziwhats</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%239a3412' stroke='%23f6c445' stroke-width='4'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fff0a8'%3E%E2%9A%94%3C/text%3E%3C/svg%3E" />
   <meta name="description" content="Arena de combate elemental con 9 deidades, duelos en línea P2P, votación de escenarios, modo historia, choque de ultimates y arenas destructibles." />
-  <link rel="stylesheet" href="styles.css?v=20261225b" />
+  <link rel="stylesheet" href="styles.css?v=20261225c" />
   <link rel="preload" as="image" href="img/story/greek_01_gods.jpg" />
   <link rel="preload" as="image" href="img/story/greek_02_humans.jpg" />
   <link rel="preload" as="image" href="img/story/greek_03_shadow.jpg" />
@@ -15,6 +15,10 @@
   <link rel="preload" as="image" href="img/story/greek_06_exiles.jpg" />
   <link rel="preload" as="image" href="img/story/greek_07_bastion.jpg" />
   <link rel="preload" as="image" href="img/story/greek_08_storm.jpg" />
+  <link rel="preload" as="image" href="img/story/taunts/taunt_guardia.jpg" />
+  <link rel="preload" as="image" href="img/story/taunts/taunt_golem.jpg" />
+  <link rel="preload" as="image" href="img/story/taunts/taunt_ice.jpg" />
+  <link rel="preload" as="image" href="img/story/taunts/taunt_solarius.jpg" />
 </head>
 <body>
   <audio id="bg-music" src="audio/musica.mp3" loop preload="auto"></audio>
@@ -24,6 +28,7 @@
       <span class="brand-crest" aria-hidden="true">⚔</span>
       <span>Universo Ziwhats</span>
       <span class="brand-sub">Palitos War</span>
+      <button type="button" class="pill-btn header-menu-btn hidden" id="btn-header-menu" title="Volver al Menú de Palitos War">← Menú</button>
     </div>
     <nav class="header-controls" aria-label="Controles principales">
       <button type="button" class="pill-player hidden" id="header-player-badge" title="Cambiar nombre de jugador">
@@ -32,7 +37,7 @@
       </button>
       <span class="pill-stat hidden" id="header-fps-badge">60 FPS</span>
       <span class="pill-stat online hidden" id="header-net-badge">Offline</span>
-      <button type="button" class="pill-btn exit-btn" id="btn-exit-portal">Portal</button>
+      <button type="button" class="pill-btn exit-btn header-portal-far" id="btn-exit-portal" title="Salir al portal web de minijuegos">Salir al Portal</button>
 
       <div class="settings-wrap" id="settings-wrap">
         <button type="button" class="gear-btn" id="btn-settings-gear" aria-label="Ajustes" aria-haspopup="true" aria-expanded="false" aria-controls="settings-dropdown" title="Ajustes">
@@ -395,7 +400,8 @@
         <h2 class="arena-heading">Senda hacia Solarius</h2>
       </div>
       <div class="story-map-top-actions">
-        <span class="story-badge" id="story-map-progress">0 / 11 niveles</span>
+        <span class="story-badge gold-badge" id="story-map-coins">🪙 100</span>
+        <span class="story-badge" id="story-map-progress">0 / 14 niveles</span>
         <button type="button" class="pill-btn" id="btn-story-watch-intro">Ver Prólogo</button>
         <button type="button" class="pill-btn" id="btn-story-map-menu">← Menú</button>
       </div>
@@ -661,6 +667,51 @@
     </form>
   </div>
 
+  <!-- CINEMATIC LETTERBOXING BARS (Golem Phase 2 & Paso Helado Ambush) -->
+  <div class="cinema-bar cinema-top hidden" id="cinema-bar-top" aria-hidden="true"></div>
+  <div class="cinema-bar cinema-bottom hidden" id="cinema-bar-bottom" aria-hidden="true"></div>
+
+  <!-- REACTIVE DEFENSE BAR BETWEEN MULTI-ENEMY STRIKES (1v3 Soldiers / 4 Ice Men) -->
+  <div class="multi-defense-bar hidden" id="multi-defense-bar" role="dialog" aria-label="Reacción defensiva">
+    <div class="multi-def-head">
+      <span id="multi-def-label">¡Siguiente enemigo ataca!</span>
+      <span class="gold-text" id="multi-def-count">Guardias: 6</span>
+    </div>
+    <div class="multi-def-actions">
+      <button type="button" class="pill-btn active" id="btn-mdef-guard">🛡 Cubrirse [Z]</button>
+      <button type="button" class="pill-btn" id="btn-mdef-parry">✨ Contraatacar [X]</button>
+      <button type="button" class="pill-btn" id="btn-mdef-skip">Recibir [Espacio]</button>
+    </div>
+    <div class="multi-def-track"><div class="multi-def-fill" id="multi-def-fill"></div></div>
+  </div>
+
+  <!-- FULL-SCREEN DIALOGUE-ONLY REPLAY INTRO (Tier II / III) -->
+  <div class="story-replay-overlay hidden" id="story-replay-overlay" aria-live="polite">
+    <div class="story-replay-card">
+      <span class="story-comic-chapter" id="story-replay-tier">Revancha · Nivel II</span>
+      <strong class="story-replay-speaker" id="story-replay-speaker">Rival</strong>
+      <p class="story-replay-line" id="story-replay-line">¿A qué has vuelto, pobre hombre?</p>
+      <button type="button" class="story-comic-continue" id="btn-story-replay-next">Pulsa cualquier tecla para continuar</button>
+    </div>
+  </div>
+
+  <!-- CLASH-STYLE GIANT ENEMY TAUNT OVERLAY ON STORY MAP -->
+  <div class="story-taunt-overlay hidden" id="story-taunt-overlay" role="dialog" aria-modal="true" aria-label="Desafío del enemigo">
+    <div class="story-taunt-stage">
+      <div class="story-taunt-bubble-wrap">
+        <div class="story-taunt-bubble">
+          <span class="story-taunt-speaker" id="story-taunt-speaker">Capitán de la Guardia</span>
+          <p class="story-taunt-text" id="story-taunt-text">...</p>
+          <div class="story-comic-dots" id="story-taunt-dots"></div>
+        </div>
+        <button type="button" class="story-comic-continue story-taunt-continue" id="btn-story-taunt-next">Presiona cualquier tecla para continuar</button>
+      </div>
+      <div class="story-taunt-portrait-wrap">
+        <img class="story-taunt-portrait" id="story-taunt-portrait" src="img/story/taunts/taunt_guardia.jpg" alt="Enemigo" />
+      </div>
+    </div>
+  </div>
+
   <!-- STORY MODE: SLOW FADE TO BLACK -->
   <div class="story-fade-overlay" id="story-fade-overlay" aria-hidden="true"></div>
 
@@ -756,6 +807,6 @@
       inPalitos: true
     };
   </script>
-  <script type="module" src="render_js/main.js?v=20261225b"></script>
+  <script type="module" src="render_js/main.js?v=20261225c"></script>
 </body>
 </html>

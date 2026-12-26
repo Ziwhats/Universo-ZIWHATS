@@ -264,6 +264,155 @@ export const STORY_ENEMIES = {
     victoryAnims: [{ id: 0, name: "Rezo" }, { id: 1, name: "Llama" }],
     isFiller: true,
     aiAggression: 0.62
+  },
+  hombre_hielo: {
+    id: "story_hombre_hielo",
+    name: "Hombre de Hielo",
+    shortName: "H. Hielo",
+    style: "ice",
+    maxHp: 38,
+    bodyWidth: 0.90,
+    armorColor: "#7dd3fc",
+    armorDark: "#0369a1",
+    armorHi: "#f0f9ff",
+    trimColor: "#e0f2fe",
+    capeColor: "#0c4a6e",
+    capeTrim: "#bae6fd",
+    skinColor: "#e0f2fe",
+    eyeColor: "#38bdf8",
+    glowColor: "#7dd3fc",
+    capeStyle: "none",
+    lightDmg: 6,
+    kickDmg: 8,
+    comboDmg: 11,
+    heavyDmg: 16,
+    ultName: "Filo Glacial",
+    ultQuote: "¡Congélate!",
+    victoryAnims: [{ id: 0, name: "Helada" }, { id: 1, name: "Estaca" }],
+    isFiller: true,
+    aiAggression: 0.68
+  }
+};
+
+export const REPLAY_DIALOGUES = {
+  2: [
+    ["Rival", "¿A qué has vuelto, pobre hombre?"],
+    ["Voltaris", "A perfeccionar mi tormenta... y tomar más monedas."]
+  ],
+  3: [
+    ["Rival", "Otra vez tú... esta vez no caeré tan fácil."],
+    ["Rival", "¡Prepárate para enfrentar mi verdadera ira!"]
+  ]
+};
+
+export const TAUNT_PORTRAITS = {
+  guardia: "img/story/taunts/taunt_guardia.jpg",
+  bandido: "img/story/taunts/taunt_guardia.jpg",
+  protector: "img/story/taunts/taunt_guardia.jpg",
+  golem: "img/story/taunts/taunt_golem.jpg",
+  centinela: "img/story/taunts/taunt_ice.jpg",
+  hombre_hielo: "img/story/taunts/taunt_ice.jpg",
+  acolito: "img/story/taunts/taunt_solarius.jpg",
+  solarius: "img/story/taunts/taunt_solarius.jpg"
+};
+
+export const LEVEL_TAUNTS = {
+  n0_aldea: {
+    speaker: "Capitán de la Guardia",
+    portrait: TAUNT_PORTRAITS.guardia,
+    messages: [
+      "¿Crees que vencer a un simple bandido te convierte en amenaza?",
+      "En el Puente del Castillo te esperamos tres. ¡Intenta cruzar si puedes!"
+    ]
+  },
+  n1_puente: {
+    speaker: "Golem de Basalto",
+    portrait: TAUNT_PORTRAITS.golem,
+    messages: [
+      "Rompiste a los soldados de bronce... pero yo soy la montaña misma."
+    ]
+  },
+  n1_ruinas: {
+    speaker: "Centinela de Escarcha",
+    portrait: TAUNT_PORTRAITS.centinela,
+    messages: [
+      "Siento tus pasos desde lejos, Dios del Rayo.",
+      "El frío del norte aguardará para sepultarte."
+    ]
+  },
+  n2_forja: {
+    speaker: "Capitán de la Guardia",
+    portrait: TAUNT_PORTRAITS.guardia,
+    messages: [
+      "Has tomado el bronce de la forja. Necesitarás monedas para cruzar el Portón de Oro."
+    ]
+  },
+  n2_cripta: {
+    speaker: "Centinela de Escarcha",
+    portrait: TAUNT_PORTRAITS.centinela,
+    messages: [
+      "Derribaste al Golem... ahora eres más resistente.",
+      "Pero en el Paso Helado no vendrás solo contra uno..."
+    ]
+  },
+  n2_cumbre: {
+    speaker: "Centinela de Escarcha",
+    portrait: TAUNT_PORTRAITS.centinela,
+    messages: [
+      "¿Sobreviviste a la cumbre? Veremos cuánto aguantas cuando caiga la emboscada."
+    ]
+  },
+  n3_porton: {
+    speaker: "Golem de Basalto",
+    portrait: TAUNT_PORTRAITS.golem,
+    messages: [
+      "El Bastión de Ceniza te espera. ¡HUMANOS!"
+    ]
+  },
+  n3_patio: {
+    speaker: "Acólito Solar",
+    portrait: TAUNT_PORTRAITS.solarius,
+    messages: [
+      "Has profanado la Muralla Real.",
+      "La luz de Solarius te reducirá a ceniza."
+    ]
+  },
+  n3_glaciar: {
+    speaker: "Acólito Solar",
+    portrait: TAUNT_PORTRAITS.solarius,
+    messages: [
+      "Sobreviviste a los cuatro hombres de hielo... impresionante.",
+      "Ahora entrarás en los dominios del último dios."
+    ]
+  },
+  n4_bastion: {
+    speaker: "Solarius (Dios del Sol)",
+    portrait: TAUNT_PORTRAITS.solarius,
+    messages: [
+      "Sigues acercándote. Paga el tributo de la Puerta del Sol si te atreves."
+    ]
+  },
+  n4_camara: {
+    speaker: "Solarius (Dios del Sol)",
+    portrait: TAUNT_PORTRAITS.solarius,
+    messages: [
+      "Pronto estaremos frente a frente, Voltaris.",
+      "Que el rayo no tiemble ante el mediodía."
+    ]
+  },
+  n4_santuario: {
+    speaker: "Solarius (Dios del Sol)",
+    portrait: TAUNT_PORTRAITS.solarius,
+    messages: [
+      "Incluso con la Égida del Trueno... no saldrás vivo de mi trono."
+    ]
+  },
+  n4b_puerta: {
+    speaker: "Solarius (Dios del Sol)",
+    portrait: TAUNT_PORTRAITS.solarius,
+    messages: [
+      "¡Por fin! Sube los escalones y mira arder tu orgullo."
+    ]
   }
 };
 
@@ -296,8 +445,8 @@ export const STORY_COMICS = {
     {
       img: "img/story/greek_05_mortal.jpg",
       chapter: "Prólogo · V",
-      title: "El Mortal sin Armadura",
-      caption: "Harto de los dioses, pero negándose a servir a la Sombra, un hombre decidió entrenar bajo la tormenta para volverse el mejor."
+      title: "El Desafío del Rayo",
+      caption: "Harto de los dioses, pero negándose a servir a la Sombra, Voltaris juró entrenar bajo la tormenta hasta vencer al último dios protegido."
     }
   ],
   ch_exiles: [
@@ -305,7 +454,7 @@ export const STORY_COMICS = {
       img: "img/story/greek_06_exiles.jpg",
       chapter: "Capítulo II",
       title: "Los Exiliados del Vacío",
-      caption: "Encadenados entre estrellas, los dioses caídos descubren que el eclipse aún vigila... y que un mortal está rompiendo sus murallas."
+      caption: "Encadenados entre estrellas, los dioses caídos descubren que el eclipse aún vigila... y que Voltaris está rompiendo sus murallas."
     }
   ],
   ch_bastion: [
@@ -313,7 +462,7 @@ export const STORY_COMICS = {
       img: "img/story/greek_07_bastion.jpg",
       chapter: "Capítulo III",
       title: "El Último Bastión del Sol",
-      caption: "Solaris, el último dios protegido, se oculta tras golems de basalto y guardias de bronce esperando al retador de la tormenta."
+      caption: "Solarius, el último dios protegido, se oculta tras golems de basalto y guardias de bronce esperando al retador de la tormenta."
     }
   ],
   ch_storm: [
@@ -321,7 +470,7 @@ export const STORY_COMICS = {
       img: "img/story/greek_08_storm.jpg",
       chapter: "Capítulo Final",
       title: "El Trueno contra el Sol",
-      caption: "Aquel hombre que comenzó sin armadura porta ahora la Égida del Trueno. El destino del mundo se decide frente a Solaris."
+      caption: "Con la Égida del Trueno en su pecho, el destino del mundo se decide entre el rayo y el sol."
     }
   ]
 };
@@ -332,11 +481,13 @@ export const STORY_MAP_NODES = [
     title: "Senda del Despertar",
     subtitle: "1 Bandido de Ceniza",
     icon: "⚔",
-    x: 9, y: 50,
+    x: 6, y: 50,
+    tier: 0,
+    coinCost: 0,
     type: "combat",
     stage: "forest",
     enemies: ["bandido"],
-    rewardCoins: 20, rewardExp: 25,
+    rewardCoins: 30, rewardExp: 25,
     rewardSkill: null,
     rewardArmor: null,
     comicAfter: null,
@@ -345,13 +496,15 @@ export const STORY_MAP_NODES = [
   {
     id: "n1_puente",
     title: "Puente del Castillo",
-    subtitle: "3 Guardias simultáneos",
+    subtitle: "3 Guardias · uno por uno",
     icon: "🛡",
-    x: 26, y: 26,
+    x: 19, y: 26,
+    tier: 1,
+    coinCost: 0,
     type: "combat",
     stage: "ruins",
     enemies: ["guardia", "guardia", "guardia"],
-    rewardCoins: 35, rewardExp: 45,
+    rewardCoins: 45, rewardExp: 45,
     rewardSkill: "paso_relampago",
     rewardArmor: null,
     comicAfter: null,
@@ -362,11 +515,13 @@ export const STORY_MAP_NODES = [
     title: "Desfiladero Seco",
     subtitle: "2 Bandidos de Ceniza",
     icon: "🔥",
-    x: 26, y: 74,
+    x: 19, y: 74,
+    tier: 1,
+    coinCost: 0,
     type: "combat",
     stage: "desert",
     enemies: ["bandido", "bandido"],
-    rewardCoins: 30, rewardExp: 40,
+    rewardCoins: 40, rewardExp: 40,
     rewardSkill: "chispa_mortal",
     rewardArmor: null,
     comicAfter: null,
@@ -375,28 +530,32 @@ export const STORY_MAP_NODES = [
   {
     id: "n2_forja",
     title: "Forja del Errante",
-    subtitle: "Protector · Armadura 1",
+    subtitle: "Protector · Armadura Bronce",
     icon: "⚒",
-    x: 44, y: 17,
+    x: 34, y: 16,
+    tier: 2,
+    coinCost: 0,
     type: "elite",
     stage: "lava",
     enemies: ["protector"],
-    rewardCoins: 45, rewardExp: 55,
+    rewardCoins: 55, rewardExp: 55,
     rewardSkill: null,
     rewardArmor: "bronze",
     comicAfter: "ch_exiles",
-    next: ["n3_patio"]
+    next: ["n3_porton", "n3_patio"]
   },
   {
     id: "n2_cripta",
     title: "Cripta del Golem",
-    subtitle: "Golem · Armadura 1",
+    subtitle: "Golem 2 Fases · +2 Provocar / +1 Cubrir",
     icon: "🗿",
-    x: 44, y: 50,
+    x: 34, y: 50,
+    tier: 2,
+    coinCost: 0,
     type: "elite",
     stage: "ruins",
     enemies: ["golem"],
-    rewardCoins: 55, rewardExp: 65,
+    rewardCoins: 65, rewardExp: 70,
     rewardSkill: "muro_voluntad",
     rewardArmor: "bronze",
     comicAfter: "ch_exiles",
@@ -407,26 +566,47 @@ export const STORY_MAP_NODES = [
     title: "Cumbre de Escarcha",
     subtitle: "Bandido + Centinela",
     icon: "❄",
-    x: 44, y: 83,
+    x: 34, y: 84,
+    tier: 2,
+    coinCost: 0,
     type: "combat",
     stage: "forest",
     enemies: ["bandido", "centinela"],
-    rewardCoins: 40, rewardExp: 50,
+    rewardCoins: 50, rewardExp: 50,
     rewardSkill: "muro_voluntad",
     rewardArmor: null,
     comicAfter: "ch_exiles",
     next: ["n3_glaciar"]
   },
   {
+    id: "n3_porton",
+    title: "Portón de Oro",
+    subtitle: "2 Guardias + Protector",
+    icon: "🪙",
+    x: 50, y: 14,
+    tier: 3,
+    coinCost: 50,
+    type: "combat",
+    stage: "desert",
+    enemies: ["guardia", "protector", "guardia"],
+    rewardCoins: 80, rewardExp: 80,
+    rewardSkill: null,
+    rewardArmor: null,
+    comicAfter: null,
+    next: ["n4_bastion"]
+  },
+  {
     id: "n3_patio",
     title: "Muralla Real",
     subtitle: "Guardias + Protector (x3)",
     icon: "🏰",
-    x: 62, y: 30,
+    x: 50, y: 44,
+    tier: 3,
+    coinCost: 0,
     type: "combat",
     stage: "ruins",
     enemies: ["guardia", "protector", "guardia"],
-    rewardCoins: 60, rewardExp: 70,
+    rewardCoins: 65, rewardExp: 75,
     rewardSkill: "chispa_mortal",
     rewardArmor: null,
     comicAfter: null,
@@ -435,59 +615,104 @@ export const STORY_MAP_NODES = [
   {
     id: "n3_glaciar",
     title: "Paso Helado",
-    subtitle: "2 Centinelas de Escarcha",
+    subtitle: "Siempre Normal · Emboscada x4 Hielo",
     icon: "🌨",
-    x: 62, y: 70,
+    x: 50, y: 76,
+    tier: 3,
+    coinCost: 0,
+    forceNormal: true,
+    iceAmbush: true,
     type: "combat",
     stage: "forest",
-    enemies: ["centinela", "centinela"],
-    rewardCoins: 50, rewardExp: 65,
+    enemies: ["centinela"],
+    rewardCoins: 70, rewardExp: 85,
     rewardSkill: "paso_relampago",
     rewardArmor: null,
     comicAfter: null,
     next: ["n4_camara"]
   },
   {
+    id: "n4_bastion",
+    title: "Bastión de Ceniza",
+    subtitle: "Protector + Golem",
+    icon: "🔥",
+    x: 66, y: 18,
+    tier: 4,
+    coinCost: 90,
+    type: "elite",
+    stage: "lava",
+    enemies: ["protector", "golem"],
+    rewardCoins: 100, rewardExp: 105,
+    rewardSkill: null,
+    rewardArmor: "thunder",
+    comicAfter: "ch_storm",
+    next: ["n4b_puerta"]
+  },
+  {
     id: "n4_santuario",
     title: "Santuario del Trueno",
-    subtitle: "Golem + Acólito · Armadura 2",
+    subtitle: "Golem + Acólito · Égida",
     icon: "🌩",
-    x: 77, y: 30,
+    x: 66, y: 48,
+    tier: 4,
+    coinCost: 90,
     type: "elite",
     stage: "lava",
     enemies: ["golem", "acolito"],
-    rewardCoins: 75, rewardExp: 90,
+    rewardCoins: 95, rewardExp: 100,
     rewardSkill: "tormenta_ascendente",
     rewardArmor: "thunder",
     comicAfter: "ch_storm",
-    next: ["n5_solaris"]
+    next: ["n4b_puerta"]
   },
   {
     id: "n4_camara",
     title: "Atrio Solar",
-    subtitle: "Acólitos + Guardia · Armadura 2",
+    subtitle: "Acólitos + Guardia (x3) · Égida",
     icon: "☀",
-    x: 77, y: 70,
+    x: 66, y: 78,
+    tier: 4,
+    coinCost: 0,
     type: "elite",
     stage: "desert",
     enemies: ["acolito", "guardia", "acolito"],
-    rewardCoins: 70, rewardExp: 85,
+    rewardCoins: 85, rewardExp: 95,
     rewardSkill: "tormenta_ascendente",
     rewardArmor: "thunder",
     comicAfter: "ch_bastion",
+    next: ["n4b_puerta"]
+  },
+  {
+    id: "n4b_puerta",
+    title: "Puerta del Sol",
+    subtitle: "2 Acólitos + Protector",
+    icon: "🚪",
+    x: 80, y: 50,
+    tier: 5,
+    coinCost: 120,
+    type: "elite",
+    stage: "desert",
+    enemies: ["acolito", "protector", "acolito"],
+    rewardCoins: 120, rewardExp: 130,
+    rewardSkill: null,
+    rewardArmor: null,
+    comicAfter: null,
     next: ["n5_solaris"]
   },
   {
     id: "n5_solaris",
-    title: "Trono de Solaris",
+    title: "Trono de Solarius",
     subtitle: "JEFE FINAL · Último Dios",
     icon: "👑",
-    x: 91, y: 50,
+    x: 92, y: 50,
+    tier: 6,
+    coinCost: 0,
+    comingSoonLabel: true,
     type: "boss",
     stage: "ruins",
     enemies: [],
     bossFighterId: "solarius",
-    rewardCoins: 150, rewardExp: 200,
+    rewardCoins: 200, rewardExp: 260,
     rewardSkill: null,
     rewardArmor: null,
     comicAfter: null,
@@ -497,10 +722,13 @@ export const STORY_MAP_NODES = [
 
 export function createInitialStorySave() {
   return {
-    version: 1,
+    version: 2,
     introSeen: false,
     completedNodes: [],
     unlockedNodes: ["n0_aldea"],
+    paidNodes: [],
+    nodeClears: {},
+    golemBonusUnlocked: false,
     unlockedArmors: ["none"],
     equippedArmor: "none",
     unlockedSkills: [],
@@ -517,7 +745,12 @@ export function loadStorySave() {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.unlockedNodes)) return null;
-    return { ...createInitialStorySave(), ...parsed };
+    return {
+      ...createInitialStorySave(),
+      ...parsed,
+      paidNodes: Array.isArray(parsed.paidNodes) ? parsed.paidNodes : [],
+      nodeClears: parsed.nodeClears && typeof parsed.nodeClears === "object" ? parsed.nodeClears : {}
+    };
   } catch {
     return null;
   }
