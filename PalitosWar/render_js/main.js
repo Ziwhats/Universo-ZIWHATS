@@ -892,7 +892,10 @@ function returnToPortalWithCrt() {
   toggleSettingsDropdown(false);
   sfxCrtOff();
   if (bridge.musicEl) { try { bridge.musicEl.pause(); } catch {} }
-  try { sessionStorage.setItem("ziwhats_crt_boot", "return"); } catch {}
+  try {
+    sessionStorage.setItem("ziwhats_crt_boot", "return");
+    sessionStorage.setItem("ziwhats_welcome_shown", "1");
+  } catch {}
   const ov = ui.crtOverlay;
   if (ov) {
     ov.classList.remove("hidden", "phase-off", "phase-hold", "phase-on");

@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>A-Z · Universo Ziwhats</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230d1520' stroke='%235d8aa8' stroke-width='4'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='28' font-weight='700' text-anchor='middle' fill='%23b9d8ea'%3EAZ%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="az.css?v=20261225c" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23121427' stroke='%23438594' stroke-width='4'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='28' font-weight='700' text-anchor='middle' fill='%23bfe8eb'%3EAZ%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="az.css?v=20261225d" />
 </head>
 <body>
   <main class="az-stage" aria-label="A-Z">
-    <canvas id="az-canvas" width="640" height="360"></canvas>
+    <canvas id="az-canvas" width="800" height="450"></canvas>
 
     <a href="../index.html" class="az-back" id="az-back-btn">← Portal</a>
 
@@ -31,6 +31,9 @@
       </div>
     </div>
 
+    <!-- Subtle top-center alert when a special zombie enters your vision -->
+    <div class="az-special-alert hidden" id="az-special-alert" aria-live="polite"></div>
+
     <div class="az-hud-hint hidden" id="az-hud-hint" aria-hidden="true">
       <span>WASD mover</span>
       <span class="dot">·</span>
@@ -51,7 +54,7 @@
         <p class="az-err" id="az-gate-err"></p>
         <div class="az-actions">
           <button type="submit" class="az-btn primary">Ingresar</button>
-          <a href="../index.html" class="az-btn">← Portal</a>
+          <a href="../index.html" class="az-btn" id="az-gate-back">← Portal</a>
         </div>
       </form>
     </div>
@@ -64,12 +67,12 @@
         <p class="az-card-desc" id="az-go-stats">Zombies eliminados: 0</p>
         <div class="az-actions">
           <button type="button" class="az-btn primary" id="az-retry-btn">Reintentar</button>
-          <a href="../index.html" class="az-btn">← Portal</a>
+          <a href="../index.html" class="az-btn" id="az-go-back">← Portal</a>
         </div>
       </div>
     </div>
   </main>
 
-  <script type="module" src="az.js?v=20261225c"></script>
+  <script type="module" src="az.js?v=20261225d"></script>
 </body>
 </html>

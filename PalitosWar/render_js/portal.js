@@ -913,6 +913,18 @@ if (ui.diffSelect) {
   });
 }
 
+const STORAGE_WELCOME_SHOWN = "ziwhats_welcome_shown";
+function wasReturnedFromSubpage() {
+  try {
+    if (sessionStorage.getItem(STORAGE_WELCOME_SHOWN) === "1") return true;
+  } catch {}
+  const ref = (document.referrer || "").toLowerCase();
+  return ref.includes("/palitoswar/") || ref.includes("/az/");
+}
+function markWelcomeShown() {
+  try { sessionStorage.setItem(STORAGE_WELCOME_SHOWN, "1"); } catch {}
+}
+
 if (ui.nameForm) {
   ui.nameForm.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -921,8 +933,10 @@ if (ui.nameForm) {
       if (ui.nameErr) ui.nameErr.textContent = "Escribe al menos 2 caracteres.";
       return;
     }
+    const wasFirstTime = !playerName;
     playerName = cleaned;
     writeStore(STORAGE_NAME, playerName);
+    if (wasFirstTime) markWelcomeShown();
     syncProfileUI();
     ui.nameModal.classList.add("hidden");
     sfxUiClick();
@@ -943,6 +957,11 @@ syncSettingsUI();
 showHubView("hub");
 if (musicOn) startPortalMusic();
 const returnedFromGame = handleIncomingCrtReturn();
-if (!playerName) openNameModal(false);
-else if (!returnedFromGame) openWelcomeModal();
+const skipWelcome = returnedFromGame || wasReturnedFromSubpage();
+if (!playerName) {
+  openNameModal(false);
+} else if (!skipWelcome) {
+  markWelcomeShown();
+  openWelcomeModal();
+}
 requestAnimationFrame(drawHubPreview);
