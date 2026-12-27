@@ -5,15 +5,22 @@
 //   * escopeta.mpeg         -> escopetas (shotgun, autoshot)
 //   * completaste ronda.mp3 -> al completar ronda
 //   * Menu start en AZ.mp3  -> música del menú start y lobby de AZ
-//   * pasos corriendo.flac  -> "pasos" (25% vol, más lento al caminar, eco según ubicación)
-//   * gruñido.{mp3,...}     -> ruido de zombies (throttle global + máx. 2 en paralelo + fallback synth)
+//   * PASOS.mp3             -> "pasos" (audio tal cual, sin delay ni ralentización)
+//   * ZOMBIE 1/2/3.mp3      -> voces aleatorias de zombies normales (throttle global + máx. 2 en paralelo)
+//   * DEMONIO.mp3 / ZOMBIE ESPECIAL.mp3 -> voces de demonio y especiales
+//   * SHUTDOWN.mp3          -> animación de apagado tras "Salir al exterior"
+//   * RECARGA ESCOPETA/PISTOLA.mp3 -> recarga con duración sincronizada al audio
+//   * BALA PARED.mp3        -> impacto de bala en pared sin golpear antes a un zombie
+//   * RECOGER BALAS CAJA.mp3 -> primeros 3s al recoger balas de una caja
+//   * HEADSHOT.mp3 / AVISO.mp3 -> headshot y aviso de lesión en rayos X
 //   * Ambiente_rondas.*     -> música ambiente en partida multijugador
 
 export const MIN_FADE = 0.12;          // >= 0.1s fade-in y fade-out garantizado
 export const FOOTSTEP_VOLUME = 0.3125; // 25% base + 25% = 31.25%
-export const FOOTSTEP_RATE_WALK = 0.62;
+export const FOOTSTEP_RATE_WALK = 1.0; // Sin ralentización: tal cual el audio
 export const FOOTSTEP_RATE_RUN = 1.0;
 export const SHOTGUN_VOLUME = 0.338;   // 0.52 - 35% = 0.338
+export const SHOTGUN_REVERB = 0.12;    // Reverb muy sutil (antes 0.48)
 export const MENU_START_OFFSET = 3.0;  // Omite los 3 primeros segundos de Menu start en AZ.mp3
 export const MAX_PARALLEL_GROWLS = 2;
 export const GROWL_COOLDOWN_MIN = 3.2;
@@ -24,8 +31,19 @@ const SFX_CANDIDATES = {
   ametralladora: ["audio/ametralladora.mpeg"],
   escopeta: ["audio/escopeta.mpeg"],
   completaste_ronda: ["audio/completaste ronda.mp3"],
-  pasos: ["audio/PASOS.mp3"],
-  gruñido: ["audio/gruñido.mp3"]
+  pasos: ["audio/PASOS.mp3", "audio/pasos.mp3"],
+  shutdown: ["audio/SHUTDOWN.mp3", "audio/shutdown.mp3"],
+  zombie_1: ["audio/ZOMBIE 1.mp3", "audio/zombie 1.mp3"],
+  zombie_2: ["audio/ZOMBIE 2.mp3", "audio/zombie 2.mp3"],
+  zombie_3: ["audio/ZOMBIE 3.mp3", "audio/zombie 3.mp3"],
+  demonio: ["audio/DEMONIO.mp3", "audio/demonio.mp3"],
+  zombie_especial: ["audio/ZOMBIE ESPECIAL.mp3", "audio/zombie especial.mp3"],
+  recarga_escopeta: ["audio/RECARGA ESCOPETA.mp3", "audio/recarga escopeta.mp3"],
+  recarga_pistola: ["audio/RECARGA PISTOLA.mp3", "audio/recarga pistola.mp3"],
+  bala_pared: ["audio/BALA PARED.mp3", "audio/bala pared.mp3", "audio/Bala pared.mp3"],
+  recoger_balas_caja: ["audio/RECOGER BALAS CAJA.mp3", "audio/recoger balas caja.mp3"],
+  headshot: ["audio/HEADSHOT.mp3", "audio/headshot.mp3"],
+  aviso: ["audio/AVISO.mp3", "audio/aviso.mp3"]
 };
 
 const MENU_MUSIC_CANDIDATES = [
@@ -36,13 +54,6 @@ const ROUNDS_MUSIC_CANDIDATES = [
   "audio/Ambiente_rondas.mp3",
   "Ambiente_rondas.mp3"
 ];
-
-const ECHO_PRESETS = {
-  outdoors:     { delay: 0.09, feedback: 0.12, wet: 0.08, cutoff: 1900 },
-  indoor_small: { delay: 0.13, feedback: 0.28, wet: 0.24, cutoff: 1550 },
-  mansion:      { delay: 0.19, feedback: 0.38, wet: 0.34, cutoff: 1350 },
-  mall:         { delay: 0.26, feedback: 0.46, wet: 0.44, cutoff: 1200 }
-};
 
 function encodePath(p) {
   return p.includes("%") ? p : encodeURI(p);
@@ -67,17 +78,11 @@ export class AzAudioEngine {
     this.activeTrack = null; // "menu" | "rounds" | null
     this.fadeTimers = new WeakMap();
 
-    // Footstep loop con eco según ubicación
+    // Footsteps directos (sin eco/delay ni ralentización)
     this.stepSource = null;
     this.stepGain = null;
-    this.stepDry = null;
-    this.stepWet = null;
-    this.stepDelay = null;
-    this.stepFeedback = null;
-    this.stepFilter = null;
     this.stepActive = false;
     this.stepStopTimer = null;
-    this.currentLocation = "outdoors";
 
     // Throttle de gruñidos de zombies
     this.activeGrowls = 0;
@@ -277,15 +282,15 @@ export class AzAudioEngine {
     if (!ctx) return null;
     if (!this.shotgunReverbBuf) {
       const sr = ctx.sampleRate;
-      const len = Math.floor(sr * 1.45);
+      const len = Math.floor(sr * 0.55);
       const ir = ctx.createBuffer(2, len, sr);
       for (let ch = 0; ch < 2; ch++) {
         const data = ir.getChannelData(ch);
         let lp = 0;
         for (let i = 0; i < len; i++) {
-          const decay = Math.pow(1 - i / len, 2.75);
+          const decay = Math.pow(1 - i / len, 3.6);
           const n = (Math.random() * 2 - 1) * decay;
-          lp = lp * 0.58 + n * 0.42; // Cola cálida sin estridencia
+          lp = lp * 0.62 + n * 0.38;
           data[i] = lp;
         }
       }
@@ -334,7 +339,7 @@ export class AzAudioEngine {
       if (conv) {
         const dryG = ctx.createGain();
         const wetG = ctx.createGain();
-        dryG.gain.setValueAtTime(0.76, t);
+        dryG.gain.setValueAtTime(0.94, t);
         wetG.gain.setValueAtTime(opts.reverb, t);
         chainOut.connect(dryG).connect(ctx.destination);
         chainOut.connect(conv).connect(wetG).connect(ctx.destination);
@@ -396,14 +401,14 @@ export class AzAudioEngine {
         fadeIn: MIN_FADE,
         fadeOut: MIN_FADE,
         maxDuration: maxD,
-        reverb: isShotgun ? 0.48 : 0,
+        reverb: isShotgun ? SHOTGUN_REVERB : 0,
         onEnded: () => { this.activeShots = Math.max(0, this.activeShots - 1); }
       });
       return;
     }
     this._fetchAndDecode(key).catch(() => {});
 
-    // Respaldo sintético suave con fade-in/out >= 0.1s (escopeta con -35% vol y reverb!)
+    // Respaldo sintético suave con fade-in/out >= 0.1s (reverb mínimo en escopeta)
     const t = ctx.currentTime;
     const len = isShotgun ? 0.36 : (isAuto ? 0.28 : 0.30);
     const nbuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * len), ctx.sampleRate);
@@ -421,7 +426,7 @@ export class AzAudioEngine {
       const conv = this._getShotgunReverbNode();
       if (conv) {
         const dryG = ctx.createGain(); const wetG = ctx.createGain();
-        dryG.gain.setValueAtTime(0.76, t); wetG.gain.setValueAtTime(0.48, t);
+        dryG.gain.setValueAtTime(0.94, t); wetG.gain.setValueAtTime(SHOTGUN_REVERB, t);
         g.connect(dryG).connect(ctx.destination);
         g.connect(conv).connect(wetG).connect(ctx.destination);
       } else g.connect(ctx.destination);
@@ -442,43 +447,16 @@ export class AzAudioEngine {
     }).catch(() => {});
   }
 
-  // ---- PASOS ("pasos corriendo.flac" al 25%, más lento al caminar, con eco según ubicación) ----
+  // ---- PASOS ("PASOS.mp3" tal cual el audio, sin delay ni ralentización) ----
   _ensureStepGraph() {
     const ctx = this.ctx;
     if (!ctx || this.stepGain) return;
     this.stepGain = ctx.createGain();
     this.stepGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-
-    this.stepDry = ctx.createGain();
-    this.stepWet = ctx.createGain();
-    this.stepDelay = ctx.createDelay(0.6);
-    this.stepFeedback = ctx.createGain();
-    this.stepFilter = ctx.createBiquadFilter();
-    this.stepFilter.type = "lowpass";
-
-    this.stepGain.connect(this.stepDry).connect(ctx.destination);
-    this.stepGain.connect(this.stepDelay);
-    this.stepDelay.connect(this.stepFilter);
-    this.stepFilter.connect(this.stepFeedback);
-    this.stepFeedback.connect(this.stepDelay);
-    this.stepFilter.connect(this.stepWet).connect(ctx.destination);
-
-    this._applyEchoPreset(this.currentLocation);
+    this.stepGain.connect(ctx.destination);
   }
 
-  _applyEchoPreset(locationKey) {
-    const p = ECHO_PRESETS[locationKey] || ECHO_PRESETS.outdoors;
-    this.currentLocation = locationKey;
-    if (!this.ctx || !this.stepDelay) return;
-    const t = this.ctx.currentTime;
-    this.stepDelay.delayTime.setTargetAtTime(p.delay, t, 0.08);
-    this.stepFeedback.gain.setTargetAtTime(p.feedback, t, 0.08);
-    this.stepFilter.frequency.setTargetAtTime(p.cutoff, t, 0.08);
-    this.stepWet.gain.setTargetAtTime(p.wet, t, 0.08);
-    this.stepDry.gain.setTargetAtTime(Math.max(0.55, 1 - p.wet * 0.45), t, 0.08);
-  }
-
-  updateFootsteps({ moving, running, locationKey = "outdoors", disabled = false }) {
+  updateFootsteps({ moving, disabled = false }) {
     if (disabled || !moving) {
       this._stopFootsteps();
       return;
@@ -492,7 +470,6 @@ export class AzAudioEngine {
     }
 
     this._ensureStepGraph();
-    if (locationKey !== this.currentLocation) this._applyEchoPreset(locationKey);
 
     if (this.stepStopTimer) {
       clearTimeout(this.stepStopTimer);
@@ -500,13 +477,12 @@ export class AzAudioEngine {
     }
 
     const t = ctx.currentTime;
-    const targetRate = running ? FOOTSTEP_RATE_RUN : FOOTSTEP_RATE_WALK;
 
     if (!this.stepActive || !this.stepSource) {
       const src = ctx.createBufferSource();
       src.buffer = buf;
       src.loop = true;
-      src.playbackRate.setValueAtTime(targetRate, t);
+      src.playbackRate.setValueAtTime(1.0, t);
       src.connect(this.stepGain);
       this.stepGain.gain.cancelScheduledValues(t);
       this.stepGain.gain.setValueAtTime(0.0001, t);
@@ -515,7 +491,6 @@ export class AzAudioEngine {
       this.stepSource = src;
       this.stepActive = true;
     } else {
-      this.stepSource.playbackRate.setTargetAtTime(targetRate, t, 0.07);
       this.stepGain.gain.cancelScheduledValues(t);
       this.stepGain.gain.setValueAtTime(Math.max(0.0001, this.stepGain.gain.value), t);
       this.stepGain.gain.linearRampToValueAtTime(FOOTSTEP_VOLUME, t + MIN_FADE);
@@ -538,32 +513,128 @@ export class AzAudioEngine {
     }, Math.ceil((MIN_FADE + 0.04) * 1000));
   }
 
-  // ---- GRUÑIDO DE ZOMBIES (con cooldown global + máx. 2 simultáneos para no colapsar SFX) ----
-  tryPlayZombieGrowl(distance, maxHearDist = 520, isSpecial = false) {
+  _playKey(key, opts = {}, fallbackFn = null) {
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+    const buf = this.buffers.get(key);
+    if (buf) {
+      this._playBufferWithFades(buf, opts);
+      return true;
+    }
+    this._fetchAndDecode(key).then((loaded) => {
+      if (loaded) this._playBufferWithFades(loaded, opts);
+      else if (fallbackFn) fallbackFn();
+    }).catch(() => {
+      if (fallbackFn) fallbackFn();
+    });
+    return false;
+  }
+
+  playShutdown() {
+    this._playKey("shutdown", { volume: 0.65, fadeIn: 0.12, fadeOut: 0.25 });
+  }
+
+  getReloadDuration(weaponId = "pistol", fallbackDur = 1.05) {
+    const isShotgun = weaponId === "shotgun" || weaponId === "autoshot";
+    const key = isShotgun ? "recarga_escopeta" : ((weaponId === "pistol" || weaponId === "revolver") ? "recarga_pistola" : null);
+    if (!key) return fallbackDur;
+    const buf = this.buffers.get(key);
+    if (buf && Number.isFinite(buf.duration) && buf.duration > 0.2) return buf.duration;
+    return fallbackDur;
+  }
+
+  playReload(weaponId = "pistol", fallbackFn = null) {
+    const isShotgun = weaponId === "shotgun" || weaponId === "autoshot";
+    const key = isShotgun ? "recarga_escopeta" : ((weaponId === "pistol" || weaponId === "revolver") ? "recarga_pistola" : null);
+    if (!key) {
+      if (fallbackFn) fallbackFn();
+      return;
+    }
+    const buf = this.buffers.get(key);
+    if (buf) {
+      this._playBufferWithFades(buf, { volume: 0.56, fadeIn: 0.10, fadeOut: 0.10 });
+      return;
+    }
+    this._fetchAndDecode(key).then((loaded) => {
+      if (loaded) this._playBufferWithFades(loaded, { volume: 0.56, fadeIn: 0.10, fadeOut: 0.10 });
+      else if (fallbackFn) fallbackFn();
+    }).catch(() => {
+      if (fallbackFn) fallbackFn();
+    });
+  }
+
+  playWallHit() {
+    const nowMs = performance.now();
+    if (this._lastWallHitMs && nowMs - this._lastWallHitMs < 85) return;
+    this._lastWallHitMs = nowMs;
+    this._playKey("bala_pared", {
+      volume: 0.42,
+      playbackRate: 0.94 + Math.random() * 0.12,
+      fadeIn: 0.10,
+      fadeOut: 0.10
+    });
+  }
+
+  playCratePickup() {
+    // Reproducir únicamente los primeros 3 segundos de RECOGER BALAS CAJA.mp3
+    this._playKey("recoger_balas_caja", {
+      volume: 0.55,
+      maxDuration: 3.0,
+      fadeIn: 0.10,
+      fadeOut: 0.18
+    });
+  }
+
+  playHeadshot() {
+    const nowMs = performance.now();
+    if (this._lastHeadshotMs && nowMs - this._lastHeadshotMs < 75) return;
+    this._lastHeadshotMs = nowMs;
+    this._playKey("headshot", { volume: 0.56, fadeIn: 0.10, fadeOut: 0.12 });
+  }
+
+  playAviso() {
+    const nowMs = performance.now();
+    if (this._lastAvisoMs && nowMs - this._lastAvisoMs < 400) return;
+    this._lastAvisoMs = nowMs;
+    this._playKey("aviso", { volume: 0.52, fadeIn: 0.10, fadeOut: 0.16 });
+  }
+
+  // ---- VOCES DE ZOMBIES (normal: ZOMBIE 1/2/3 · demon: DEMONIO · especiales: ZOMBIE ESPECIAL) ----
+  tryPlayZombieGrowl(distance, maxHearDist = 520, isSpecial = false, zombieType = "normal") {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== "running") return false;
     const nowSec = performance.now() * 0.001;
     if (nowSec < this.nextGrowlAt || this.activeGrowls >= MAX_PARALLEL_GROWLS) return false;
     if (distance > maxHearDist) return false;
 
-    const falloff = Math.max(0.15, Math.min(1, 1 - distance / maxHearDist));
-    const vol = (isSpecial ? 0.28 : 0.20) * falloff;
+    const falloff = Math.max(0.18, Math.min(1, 1 - distance / maxHearDist));
+    const isDemon = zombieType === "demon";
+    const vol = (isDemon ? 0.36 : (isSpecial ? 0.34 : 0.26)) * falloff;
     this.nextGrowlAt = nowSec + GROWL_COOLDOWN_MIN + Math.random() * (GROWL_COOLDOWN_MAX - GROWL_COOLDOWN_MIN);
     this.activeGrowls++;
 
-    const buf = this.buffers.get("gruñido");
+    let key;
+    if (isDemon) key = "demonio";
+    else if (isSpecial) key = "zombie_especial";
+    else {
+      const normals = ["zombie_1", "zombie_2", "zombie_3"];
+      key = normals[Math.floor(Math.random() * normals.length)];
+    }
+
+    const buf = this.buffers.get(key);
     if (buf) {
       this._playBufferWithFades(buf, {
         volume: vol,
-        playbackRate: isSpecial ? 0.78 : (0.9 + Math.random() * 0.22),
-        fadeIn: 0.14,
-        fadeOut: 0.18,
+        playbackRate: isDemon ? (0.98 + Math.random() * 0.10) : (isSpecial ? (0.94 + Math.random() * 0.10) : (0.92 + Math.random() * 0.16)),
+        fadeIn: 0.10,
+        fadeOut: 0.14,
         onEnded: () => { this.activeGrowls = Math.max(0, this.activeGrowls - 1); }
       });
       return true;
     }
+    this._fetchAndDecode(key).catch(() => {});
 
-    // Respaldo WebAudio grave tipo gruñido (con fade-in/out >= 0.12s!)
+    // Respaldo WebAudio grave tipo gruñido si el archivo no está presente
     const t = ctx.currentTime;
     const dur = isSpecial ? 0.85 : 0.65;
     const osc = ctx.createOscillator();
@@ -572,7 +643,7 @@ export class AzAudioEngine {
     const filt = ctx.createBiquadFilter();
     const g = ctx.createGain();
     osc.type = "sawtooth";
-    const baseHz = isSpecial ? 68 : (82 + Math.random() * 24);
+    const baseHz = isDemon ? 110 : (isSpecial ? 68 : (82 + Math.random() * 24));
     osc.frequency.setValueAtTime(baseHz, t);
     osc.frequency.linearRampToValueAtTime(baseHz * 0.72, t + dur);
     lfo.type = "sine";

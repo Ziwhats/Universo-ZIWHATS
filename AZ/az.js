@@ -16,12 +16,12 @@ import {
   createRoundsHouse, buildRoundsHouseCanvas, createMallMap, buildMallFloorCanvas,
   drawHologramWeapon, drawAmmoCrate, drawRoundsFurnitureItem, drawRubblePile
 } from "./az_rounds.js?v=20261227m";
-import { GreenLabLobby } from "./az_lobby.js?v=20261227m";
+import { GreenLabLobby } from "./az_lobby.js?v=20261227n";
 import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227m";
 import {
   buildCulledOccluders, computeVisibilityPolygon, hasLightLineOfSight, renderDarkwoodLighting
 } from "./az_lighting.js?v=20261227m";
-import { AzAudioEngine } from "./az_audio.js?v=20261227m";
+import { AzAudioEngine } from "./az_audio.js?v=20261227q";
 
 const VIEW_W = 1280;
 const VIEW_H = 720;
@@ -118,6 +118,7 @@ function getEffectiveAdsWindup() { return ADS_WINDUP_SEC + (getFracturedArmCount
 function triggerHoloZoom(zone) {
   holoZoomZone = zone || null;
   holoZoomTimer = zone ? 2.8 : 0;
+  if (zone && typeof azAudio !== "undefined" && azAudio) azAudio.playAviso();
 }
 const BADGE_COLORS = ["#38bdf8", "#f472b6", "#fbbf24", "#4ade80"];
 
@@ -372,9 +373,15 @@ function playRoundBellAndHum() { azAudio.playRoundBellAndHum(); }
 const playDryClick = () => playTone("square", 920, 320, 0.24, 0.06);
 const playDoorSfx = (broken) => playTone(broken ? "sawtooth" : "triangle", broken ? 190 : 280, broken ? 45 : 130, broken ? 0.30 : 0.24, broken ? 0.18 : 0.09);
 const playBuySfx = () => { playTone("triangle", 520, 760, 0.24, 0.10); setTimeout(() => playTone("triangle", 760, 1080, 0.26, 0.09), 90); };
-const playReloadSfx = () => { playTone("sawtooth", 380, 180, 0.24, 0.05); setTimeout(() => playTone("sawtooth", 640, 940, 0.24, 0.06), 360); };
+const playReloadSfx = (weaponId = "pistol") => {
+  azAudio.playReload(weaponId, () => {
+    playTone("sawtooth", 380, 180, 0.24, 0.05);
+    setTimeout(() => playTone("sawtooth", 640, 940, 0.24, 0.06), 360);
+  });
+};
 const playLootSfx = () => playTone("triangle", 520, 860, 0.24, 0.08);
 const playHitSfx = (dead, spec, headshot) => {
+  if (headshot) azAudio.playHeadshot();
   if (headshot && !dead) return;
   playTone(spec ? "sawtooth" : "triangle", dead ? 170 : 260, dead ? 45 : 100, dead ? 0.26 : 0.24, dead ? 0.13 : 0.08);
 };
@@ -795,10 +802,8 @@ const lobby = elLobbyCanvas ? new GreenLabLobby(elLobbyCanvas, {
       elLobbyChat.scrollTop = elLobbyChat.scrollHeight;
     }
   },
-  onLightStep: (step) => {
-    // Clic/golpe eléctrico al apagar cada cápsula y campanada al final!
-    if (step >= 1 && step <= 4) playTone("triangle", 180 - step * 18, 55, 0.16, 0.12);
-    if (step === 4) playSuspenseBell();
+  onLightStep: () => {
+    // El sonido de apagado se reproduce con SHUTDOWN.mp3 al iniciar la animación.
   },
   onRemoteStart: (players, mapId) => {
     if (gameMode === "lobby" && !launchingMatch) {
@@ -1145,7 +1150,8 @@ function getCurrentMagSize() {
   return def.magSize || MAX_SOLO_AMMO;
 }
 function getCurrentReloadTime() {
-  const base = getActiveWeaponDef().reloadTime || BASE_RELOAD_TIME;
+  const def = getActiveWeaponDef();
+  const base = azAudio.getReloadDuration(def.id || "pistol", def.reloadTime || BASE_RELOAD_TIME);
   return base + (getFracturedArmCount() >= 1 ? 0.20 : 0);
 }
 function getSavedPlayerName() {
@@ -3009,6 +3015,8 @@ function launchRoundsSequence(broadcast = true) {
       launchingMatch = false;
     });
   };
+  stopLobbyMusic();
+  azAudio.playShutdown();
   lobby.beginShutdown(broadcast);
 }
 
@@ -3304,7 +3312,7 @@ function startReload() {
   resetADS();
   player.reloadTotal = getCurrentReloadTime();
   player.reloadTimer = player.reloadTotal;
-  playReloadSfx();
+  playReloadSfx(getActiveWeaponDef().id || "pistol");
   // ¡Cargador vacío saliendo volando hacia el suelo!
   particles.push({
     x: player.x + Math.cos(player.aimAngle) * 8,
@@ -3525,6 +3533,7 @@ function shoot() {
         emitNoise(hitDoor.x + hitDoor.w / 2, hitDoor.y + hitDoor.h / 2, 460, "¡PUERTA DERRIBADA!");
       } else playDoorSfx(false);
     } else if (piercedHits.length === 0 && hitStep < maxDist) {
+      azAudio.playWallHit();
       for (let k = 0; k < 4; k++) particles.push({ x: hitX, y: hitY, vx: -dx * 25 + (Math.random() - 0.5) * 40, vy: -dy * 25 + (Math.random() - 0.5) * 40, g: 90, life: 0.2, color: "#9ce6eb", size: 2 });
     }
   }
@@ -4122,7 +4131,7 @@ function update(dt) {
             player.ammo = Math.min(wDef.magSize, player.ammo + Math.ceil(wDef.magSize * 0.5));
             wState.ammo = player.ammo;
           }
-          playLootSfx();
+          azAudio.playCratePickup();
           addPopup(cr.x, cr.y - 26, `+${addMags} carg. ${wDef.name}`, "#fde047", 1.25);
           showSpecialAlert(`📦 +${addMags} cargador${addMags > 1 ? "es" : ""} de ${wDef.name}`, 2.4);
         }
@@ -4480,7 +4489,7 @@ function update(dt) {
     }
   }
 
-  // ---- PASOS ("pasos.mp3" al 25%, más lento al caminar, con eco según ubicación) ----
+  // ---- PASOS ("pasos corriendo.flac" al 25%, más lento al caminar, con eco según ubicación) ----
   const stepLoc = gameMode === "rounds"
     ? (roundsHouse && roundsHouse.mapId === "mall" ? "mall" : "mansion")
     : (player.insideBuilding ? "indoor_small" : "outdoors");
@@ -4721,7 +4730,7 @@ function update(dt) {
 
     // Gruñido ocasional y limitado para evitar saturación en oleadas
     if (sameFloor && z.state === "chasing" && dist < 500 && Math.random() < dt * 0.28) {
-      azAudio.tryPlayZombieGrowl(dist, 500, cfg.isSpecial);
+      azAudio.tryPlayZombieGrowl(dist, 500, cfg.isSpecial, z.type);
     }
 
     // En multijugador: velocidad estrictamente caminar o correr (sin multiplicador adicional!)

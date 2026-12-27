@@ -553,122 +553,334 @@ export class GreenLabLobby {
 
     const g = this.ctx;
     const w = this.canvas.width, h = this.canvas.height;
-    const bg = g.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, "#030a06"); bg.addColorStop(0.55, "#05140a"); bg.addColorStop(1, "#010503");
-    g.fillStyle = bg; g.fillRect(0, 0, w, h);
-    g.fillStyle = "#0a170e"; for (let x = 24; x < w; x += 48) g.fillRect(x, 0, 6, h);
-    g.fillStyle = "#0e2416"; for (let y = 24; y < h; y += 56) g.fillRect(0, y, w, 4);
+    const floorY = h - 94;
+    const oh = this.overheadLight;
 
-    if (this.overheadLight > 0.02) {
-      g.save(); g.globalAlpha = this.overheadLight;
-      const topLight = g.createRadialGradient(w / 2, 16, 10, w / 2, 34, 240);
-      topLight.addColorStop(0, "rgba(134, 239, 172, 0.5)");
-      topLight.addColorStop(0.45, "rgba(34, 197, 94, 0.16)");
-      topLight.addColorStop(1, "rgba(0,0,0,0)");
-      g.fillStyle = topLight; g.fillRect(0, 0, w, 240);
-      g.fillStyle = "#0f2416"; g.beginPath(); g.ellipse(w / 2, 18, 64, 12, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = "#86efac"; g.beginPath(); g.ellipse(w / 2, 20, 44, 6, 0, 0, Math.PI * 2); g.fill();
+    // 1. Fondo del laboratorio subterráneo oscuro verde-industrial
+    const bg = g.createLinearGradient(0, 0, 0, floorY);
+    bg.addColorStop(0, "#020704");
+    bg.addColorStop(0.32, "#06160c");
+    bg.addColorStop(0.75, "#051109");
+    bg.addColorStop(1, "#020804");
+    g.fillStyle = bg;
+    g.fillRect(0, 0, w, h);
+
+    // Vigas, conductos verticales y paneles industriales del fondo
+    for (let x = 20; x < w; x += 64) {
+      g.fillStyle = "#08140d";
+      g.fillRect(x, 0, 12, floorY);
+      g.fillStyle = "#0f2217";
+      g.fillRect(x + 2, 0, 2, floorY);
+      g.fillStyle = "#030905";
+      g.fillRect(x + 12, 0, 4, floorY);
+    }
+    // Pasarelas / tuberías horizontales de pared trasera
+    [52, 118, 206, 286].forEach((py, idx) => {
+      g.fillStyle = idx % 2 === 0 ? "#09180f" : "#06120b";
+      g.fillRect(0, py, w, idx === 1 ? 10 : 6);
+      g.fillStyle = "rgba(74, 222, 128, 0.08)";
+      g.fillRect(0, py, w, 1);
+    });
+    // Pequeñas luces LED de techo como en la referencia
+    if (oh > 0.08) {
+      g.save();
+      g.globalAlpha = oh;
+      [96, 178, w - 178, w - 96].forEach((lx, i) => {
+        const ly = i === 0 || i === 3 ? 34 : 44;
+        g.fillStyle = "#bbf7d0";
+        g.fillRect(lx - 8, ly, 16, 3);
+        const sg = g.createRadialGradient(lx, ly + 1, 2, lx, ly + 1, 24);
+        sg.addColorStop(0, "rgba(134, 239, 172, 0.42)");
+        sg.addColorStop(1, "rgba(0, 0, 0, 0)");
+        g.fillStyle = sg;
+        g.fillRect(lx - 26, ly - 22, 52, 46);
+      });
       g.restore();
     }
 
-    g.fillStyle = "#040d07"; g.fillRect(0, h - 78, w, 78);
-    g.fillStyle = `rgba(34, 197, 94, ${(0.12 * this.overheadLight).toFixed(3)})`;
-    for (let x = 0; x < w; x += 42) g.fillRect(x, h - 78, 2, 78);
+    // Reactor / tragaluz circular verde en el techo central
+    if (oh > 0.02) {
+      g.save();
+      g.globalAlpha = oh;
+      const beam = g.createLinearGradient(w / 2, 12, w / 2, floorY + 20);
+      beam.addColorStop(0, "rgba(134, 239, 172, 0.34)");
+      beam.addColorStop(0.35, "rgba(34, 197, 94, 0.14)");
+      beam.addColorStop(1, "rgba(34, 197, 94, 0)");
+      g.fillStyle = beam;
+      g.beginPath();
+      g.moveTo(w / 2 - 58, 22);
+      g.lineTo(w / 2 + 58, 22);
+      g.lineTo(w / 2 + 230, floorY + 20);
+      g.lineTo(w / 2 - 230, floorY + 20);
+      g.closePath();
+      g.fill();
 
-    const capW = 92, capH = 194, gap = 28;
-    const totalW = capW * 4 + gap * 3;
-    const startX = Math.round((w - totalW) / 2), topY = 82;
+      const topLight = g.createRadialGradient(w / 2, 20, 8, w / 2, 28, 190);
+      topLight.addColorStop(0, "rgba(187, 247, 208, 0.65)");
+      topLight.addColorStop(0.38, "rgba(34, 197, 94, 0.24)");
+      topLight.addColorStop(1, "rgba(0, 0, 0, 0)");
+      g.fillStyle = topLight;
+      g.fillRect(w / 2 - 200, 0, 400, 210);
 
-    for (let i = 0; i < 4; i++) {
+      // Carcasa metálica del reactor
+      g.fillStyle = "#0a160f";
+      g.beginPath(); g.ellipse(w / 2, 18, 86, 17, 0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "#1f3a29"; g.lineWidth = 3;
+      g.beginPath(); g.ellipse(w / 2, 18, 86, 17, 0, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = "#052e16";
+      g.beginPath(); g.ellipse(w / 2, 21, 56, 11, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#86efac";
+      g.beginPath(); g.ellipse(w / 2, 22, 42, 7, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#dcfce7";
+      g.beginPath(); g.ellipse(w / 2, 22, 22, 3.5, 0, 0, Math.PI * 2); g.fill();
+      g.restore();
+    }
+
+    // 2. Suelo metálico enrejado húmedo con reflejos verdes
+    const floorGrad = g.createLinearGradient(0, floorY, 0, h);
+    floorGrad.addColorStop(0, "#05120a");
+    floorGrad.addColorStop(0.55, "#030b06");
+    floorGrad.addColorStop(1, "#010402");
+    g.fillStyle = floorGrad;
+    g.fillRect(0, floorY, w, h - floorY);
+
+    // Perspectiva de placas metálicas y rejillas
+    g.strokeStyle = "rgba(34, 197, 94, 0.11)";
+    g.lineWidth = 1;
+    for (let i = -8; i <= 8; i++) {
+      g.beginPath();
+      g.moveTo(w / 2 + i * 52, floorY);
+      g.lineTo(w / 2 + i * 96, h);
+      g.stroke();
+    }
+    [0.18, 0.42, 0.72].forEach((f) => {
+      const ly = Math.round(floorY + (h - floorY) * f);
+      g.strokeStyle = "rgba(22, 163, 74, 0.10)";
+      g.beginPath(); g.moveTo(0, ly); g.lineTo(w, ly); g.stroke();
+    });
+    // Sombra de contacto pared-suelo
+    const seam = g.createLinearGradient(0, floorY - 6, 0, floorY + 14);
+    seam.addColorStop(0, "rgba(0,0,0,0.85)");
+    seam.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = seam;
+    g.fillRect(0, floorY - 6, w, 20);
+
+    // 3. Cápsulas DINÁMICAS según la cantidad de jugadores que ingresen (1..4)
+    const visibleCount = Math.max(1, Math.min(MAX_LOBBY_PLAYERS, this.players.length));
+    const capW = visibleCount <= 2 ? 120 : (visibleCount === 3 ? 112 : 104);
+    const capH = 224;
+    const gap = visibleCount === 1 ? 0 : (visibleCount === 2 ? 54 : (visibleCount === 3 ? 34 : 26));
+    const totalW = capW * visibleCount + gap * (visibleCount - 1);
+    const startX = Math.round((w - totalW) / 2);
+    const topY = floorY - capH - 18;
+
+    for (let i = 0; i < visibleCount; i++) {
       const occupant = this.players[i] || null;
       const bs = this.bangState[i];
-      const shakeX = bs.slam > 0 ? Math.round((Math.random() - 0.5) * 4 * bs.slam) : 0;
+      const shakeX = bs.slam > 0 ? Math.round((Math.random() - 0.5) * 5 * bs.slam) : 0;
       const cx = startX + i * (capW + gap) + shakeX;
+      const midX = cx + capW / 2;
       const lv = occupant ? occupant.lightLevel : 0;
 
-      g.fillStyle = lv > 0.15 ? `rgba(74, 222, 128, ${Math.min(1, lv).toFixed(2)})` : "#1f2937";
-      g.beginPath(); g.arc(cx + capW - 8, topY - 12, 6, 0, Math.PI * 2); g.fill();
-      if (lv > 0.08) {
-        const lg = g.createRadialGradient(cx + capW - 8, topY - 12, 2, cx + capW - 8, topY - 12, 24);
-        lg.addColorStop(0, `rgba(74, 222, 128, ${(0.75 * lv).toFixed(2)})`); lg.addColorStop(1, "rgba(0,0,0,0)");
-        g.fillStyle = lg; g.fillRect(cx + capW - 32, topY - 36, 48, 48);
-        const fg = g.createRadialGradient(cx + capW / 2, topY + capH + 14, 6, cx + capW / 2, topY + capH + 14, 72);
-        fg.addColorStop(0, `rgba(74, 222, 128, ${(0.52 * lv).toFixed(2)})`); fg.addColorStop(1, "rgba(0,0,0,0)");
-        g.fillStyle = fg; g.fillRect(cx - 26, topY + capH - 12, capW + 52, 74);
+      // Reflejo verde alargado en el suelo metálico húmedo
+      if (lv > 0.04) {
+        const refl = g.createRadialGradient(midX, floorY + 26, 6, midX, floorY + 34, capW * 0.92);
+        refl.addColorStop(0, `rgba(134, 239, 172, ${(0.50 * lv).toFixed(2)})`);
+        refl.addColorStop(0.45, `rgba(34, 197, 94, ${(0.24 * lv).toFixed(2)})`);
+        refl.addColorStop(1, "rgba(0, 0, 0, 0)");
+        g.fillStyle = refl;
+        g.fillRect(midX - capW, floorY - 6, capW * 2, h - floorY + 10);
+
+        const halo = g.createRadialGradient(midX, topY + capH * 0.52, 16, midX, topY + capH * 0.52, capW * 1.15);
+        halo.addColorStop(0, `rgba(74, 222, 128, ${(0.26 * lv).toFixed(2)})`);
+        halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+        g.fillStyle = halo;
+        g.fillRect(midX - capW * 1.2, topY - 10, capW * 2.4, capH + 40);
       }
 
-      g.fillStyle = "#0e1912";
-      g.fillRect(cx - 6, topY - 22, capW + 12, 28); g.fillRect(cx - 8, topY + capH - 4, capW + 16, 26);
-      g.fillStyle = "#1d3324";
-      g.fillRect(cx - 2, topY - 18, capW + 4, 8); g.fillRect(cx - 4, topY + capH, capW + 8, 8);
-      g.fillStyle = "#07110a"; g.fillRect(cx + 12, topY - 14, capW - 24, 16);
-      g.fillStyle = lv > 0.25 ? "#bbf7d0" : "#4b5563";
-      g.font = "bold 9px monospace"; g.textAlign = "center";
-      g.fillText(`EXP 0${i + 1}`, cx + capW / 2, topY - 3);
+      // Tuberías / cables gruesos arqueándose desde el techo hacia la cúpula de la cápsula
+      const pipeSpread = capW * 0.28;
+      [-pipeSpread, -pipeSpread * 0.35, pipeSpread * 0.35, pipeSpread].forEach((off, pi) => {
+        const sway = (pi < 2 ? -1 : 1) * (10 + (pi % 2) * 8);
+        g.strokeStyle = "#08120c";
+        g.lineWidth = pi === 1 || pi === 2 ? 7 : 5;
+        g.beginPath();
+        g.moveTo(midX + off, topY - 24);
+        g.quadraticCurveTo(midX + off + sway, topY - 68, midX + off * 0.75 + sway * 1.4, 0);
+        g.stroke();
+        g.strokeStyle = pi === 1 || pi === 2 ? "#1e3527" : "#15261c";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(midX + off - 1, topY - 24);
+        g.quadraticCurveTo(midX + off + sway - 1, topY - 68, midX + off * 0.75 + sway * 1.4 - 1, 0);
+        g.stroke();
+      });
 
-      g.fillStyle = "#060e09"; g.fillRect(cx + 8, topY + 6, capW - 16, capH - 10);
+      // Tubo cilíndrico de cristal + líquido tóxico verde radiante
+      const tubeX = cx + 10;
+      const tubeW = capW - 20;
+      const tubeY = topY + 24;
+      const tubeH = capH - 42;
+      g.fillStyle = "#040c07";
+      g.fillRect(tubeX, tubeY, tubeW, tubeH);
+
       if (lv > 0.02) {
-        g.save(); g.globalAlpha = lv;
-        const liq = g.createLinearGradient(cx, topY + 6, cx, topY + capH - 4);
-        liq.addColorStop(0, "#14532d"); liq.addColorStop(0.5, "#16a34a"); liq.addColorStop(1, "#4ade80");
-        g.fillStyle = liq; g.fillRect(cx + 8, topY + 6, capW - 16, capH - 10);
+        g.save();
+        g.globalAlpha = lv;
+        const liq = g.createLinearGradient(tubeX, tubeY, tubeX + tubeW, tubeY);
+        liq.addColorStop(0, "#052e16");
+        liq.addColorStop(0.22, "#15803d");
+        liq.addColorStop(0.5, "#4ade80");
+        liq.addColorStop(0.78, "#15803d");
+        liq.addColorStop(1, "#052e16");
+        g.fillStyle = liq;
+        g.fillRect(tubeX, tubeY, tubeW, tubeH);
+
+        // Focos luminosos superior e inferior del líquido (como en la referencia)
+        const botGlow = g.createRadialGradient(midX, tubeY + tubeH - 8, 4, midX, tubeY + tubeH - 12, tubeW * 0.75);
+        botGlow.addColorStop(0, "rgba(236, 253, 245, 0.92)");
+        botGlow.addColorStop(0.38, "rgba(134, 239, 172, 0.65)");
+        botGlow.addColorStop(1, "rgba(22, 163, 74, 0)");
+        g.fillStyle = botGlow;
+        g.fillRect(tubeX, tubeY + tubeH - 82, tubeW, 82);
+
+        const topGlow = g.createRadialGradient(midX, tubeY + 6, 4, midX, tubeY + 8, tubeW * 0.72);
+        topGlow.addColorStop(0, "rgba(220, 252, 231, 0.85)");
+        topGlow.addColorStop(0.45, "rgba(74, 222, 128, 0.45)");
+        topGlow.addColorStop(1, "rgba(22, 163, 74, 0)");
+        g.fillStyle = topGlow;
+        g.fillRect(tubeX, tubeY, tubeW, 64);
         g.restore();
       }
 
+      // Barras hidráulicas laterales exteriores del armazón
+      g.fillStyle = "#0b150f";
+      g.fillRect(cx + 3, tubeY, 5, tubeH);
+      g.fillRect(cx + capW - 8, tubeY, 5, tubeH);
+      g.fillStyle = "#203929";
+      g.fillRect(cx + 4, tubeY, 2, tubeH);
+      g.fillRect(cx + capW - 7, tubeY, 2, tubeH);
+
+      // Superviviente flotando adentro (¡CONSERVA LOS GOLPES CONTRA EL CRISTAL!)
       if (occupant) {
         const bob = Math.sin(t * 2.4 + i * 1.4) * 4;
-        const lunge = Math.round(bs.slam * 4);
-        const px = cx + capW / 2, py = topY + 102 + bob;
-        const armLift = Math.round(bs.slam * 18);
+        const lunge = Math.round(bs.slam * 4.5);
+        const px = midX;
+        const py = tubeY + tubeH * 0.50 + bob;
+        const armLift = Math.round(bs.slam * 20);
 
         g.save();
-        g.globalAlpha = Math.max(0.16, 0.28 + lv * 0.72);
-        g.fillStyle = "#0a1710";
-        g.fillRect(px - 10, py - 24, 20, 42);
-        g.fillRect(px - 9, py + 18, 8, 36); g.fillRect(px + 1, py + 18, 8, 36);
+        g.globalAlpha = Math.max(0.20, 0.34 + lv * 0.66);
+        // Sombra / contorno corporal
+        g.fillStyle = "#06110a";
+        g.fillRect(px - 11, py - 26, 22, 46);
+        g.fillRect(px - 10, py + 20, 9, 40);
+        g.fillRect(px + 1, py + 20, 9, 40);
         const jacketCols = ["#1e4e5c", "#5c324a", "#6e4e2a", "#2d4c3e"];
         g.fillStyle = jacketCols[occupant.tint % jacketCols.length];
-        g.fillRect(px - 8, py - 22, 16, 38);
-
-        const lArmY = py - 18 - armLift, rArmY = py - 18 - Math.round(armLift * 0.8);
-        g.fillRect(px - 18 - lunge, lArmY, 8, 22); g.fillRect(px + 10 + lunge, rArmY, 8, 22);
+        g.fillRect(px - 9, py - 24, 18, 42);
+        // Brazos y puños golpeando la cápsula
+        const lArmY = py - 20 - armLift;
+        const rArmY = py - 20 - Math.round(armLift * 0.82);
+        g.fillRect(px - 20 - lunge, lArmY, 9, 25);
+        g.fillRect(px + 11 + lunge, rArmY, 9, 25);
         g.fillStyle = "#d49862";
-        g.fillRect(px - 18 - lunge, lArmY - 6, 8, 8); g.fillRect(px + 10 + lunge, rArmY - 6, 8, 8);
-
-        g.fillStyle = "#cf9663"; g.fillRect(px - 8, py - 44, 16, 18);
-        g.fillStyle = "#9c663a"; g.fillRect(px - 8, py - 29, 16, 3);
-        g.fillStyle = "#17141c"; g.fillRect(px - 10, py - 48, 20, 9);
-        g.fillStyle = "#ffffff"; g.fillRect(px - 5, py - 35, 3, 3); g.fillRect(px + 2, py - 35, 3, 3);
-        g.fillStyle = "#1e120a"; g.fillRect(px - 4, py - 34, 1, 1); g.fillRect(px + 3, py - 34, 1, 1);
-        if (bs.slam > 0.35 && !this.shuttingDown) { g.fillStyle = "#451a12"; g.fillRect(px - 3, py - 29, 6, 3); }
+        g.fillRect(px - 20 - lunge, lArmY - 6, 9, 8);
+        g.fillRect(px + 11 + lunge, rArmY - 6, 9, 8);
+        // Cabeza piel trigueña
+        g.fillStyle = "#cf9663"; g.fillRect(px - 9, py - 48, 18, 20);
+        g.fillStyle = "#9c663a"; g.fillRect(px - 9, py - 31, 18, 3);
+        g.fillStyle = "#17141c"; g.fillRect(px - 11, py - 52, 22, 10);
+        g.fillStyle = "#ffffff"; g.fillRect(px - 6, py - 39, 3, 3); g.fillRect(px + 3, py - 39, 3, 3);
+        g.fillStyle = "#1e120a"; g.fillRect(px - 5, py - 38, 1, 1); g.fillRect(px + 4, py - 38, 1, 1);
+        if (bs.slam > 0.35 && !this.shuttingDown) {
+          g.fillStyle = "#451a12";
+          g.fillRect(px - 3, py - 32, 6, 3);
+        }
         g.restore();
 
+        // Ondas de impacto al golpear el cristal desde adentro
         bs.rings.forEach((rg) => {
-          g.strokeStyle = `rgba(236, 253, 245, ${Math.max(0, rg.life * 1.1).toFixed(2)})`;
-          g.lineWidth = 1.5; g.beginPath(); g.arc(px, py - 18, rg.r, 0, Math.PI * 2); g.stroke();
+          g.strokeStyle = `rgba(236, 253, 245, ${Math.max(0, rg.life * 1.15).toFixed(2)})`;
+          g.lineWidth = 1.6;
+          g.beginPath(); g.arc(px, py - 20, rg.r, 0, Math.PI * 2); g.stroke();
         });
-        if (!this.shuttingDown) {
-          g.fillStyle = occupant.ready ? "#dcfce7" : "#9ca3af";
-          g.font = "bold 10px monospace"; g.fillText(occupant.name.slice(0, 11), px, topY + capH + 14);
-        }
-      } else if (!this.shuttingDown) {
-        g.fillStyle = "rgba(134, 239, 172, 0.2)"; g.font = "bold 9px monospace"; g.fillText("VACÍA", cx + capW / 2, topY + capH / 2);
       }
 
+      // Burbujas subiendo por el líquido
       if (lv > 0.08) {
-        g.fillStyle = `rgba(220, 252, 231, ${(0.62 * lv).toFixed(2)})`;
+        g.fillStyle = `rgba(220, 252, 231, ${(0.68 * lv).toFixed(2)})`;
         this.bubbles.forEach((b) => {
           if (b.cap !== i) return;
-          const by = topY + capH - 12 - ((b.y + t * b.spd) % (capH - 28));
-          const bx = cx + capW / 2 + b.x + Math.sin(t * 2 + b.r) * 3;
-          g.fillRect(Math.round(bx), Math.round(by), Math.round(b.r), Math.round(b.r));
+          const by = tubeY + tubeH - 8 - ((b.y + t * b.spd) % (tubeH - 18));
+          const bx = midX + b.x * 1.05 + Math.sin(t * 2 + b.r) * 3;
+          g.beginPath(); g.arc(bx, by, Math.max(1.2, b.r * 0.7), 0, Math.PI * 2); g.fill();
         });
       }
 
-      g.fillStyle = `rgba(255, 255, 255, ${(0.06 + lv * 0.1).toFixed(2)})`;
-      g.fillRect(cx + 12, topY + 6, 4, capH - 10);
-      g.strokeStyle = lv > 0.2 ? `rgba(134, 239, 172, ${(0.28 + lv * 0.4).toFixed(2)})` : "rgba(55, 65, 81, 0.45)";
-      g.lineWidth = 2; g.strokeRect(cx + 8, topY + 6, capW - 16, capH - 10);
+      // Reflejos curvos del cristal y borde luminoso
+      g.fillStyle = `rgba(255, 255, 255, ${(0.08 + lv * 0.14).toFixed(2)})`;
+      g.fillRect(tubeX + 5, tubeY + 2, 5, tubeH - 4);
+      g.fillStyle = `rgba(220, 252, 231, ${(0.05 + lv * 0.09).toFixed(2)})`;
+      g.fillRect(tubeX + tubeW - 9, tubeY + 2, 3, tubeH - 4);
+      g.strokeStyle = lv > 0.18 ? `rgba(134, 239, 172, ${(0.35 + lv * 0.45).toFixed(2)})` : "rgba(55, 65, 81, 0.5)";
+      g.lineWidth = 1.8;
+      g.strokeRect(tubeX, tubeY, tubeW, tubeH);
+
+      // Cúpula blindada superior con placa "EXPERIMENTO 01"
+      g.fillStyle = "#0b140e";
+      g.beginPath();
+      g.ellipse(midX, topY - 4, capW * 0.44, 22, 0, Math.PI, 0);
+      g.fill();
+      g.fillRect(cx - 4, topY - 6, capW + 8, 32);
+      g.fillStyle = "#1d3325";
+      g.fillRect(cx - 2, topY - 2, capW + 4, 6);
+      g.fillRect(cx + 2, topY + 20, capW - 4, 5);
+      // Pantalla de identificación EXPERIMENTO 0X
+      g.fillStyle = "#050d08";
+      g.fillRect(midX - 31, topY + 1, 62, 21);
+      g.strokeStyle = lv > 0.2 ? "rgba(74, 222, 128, 0.55)" : "rgba(75, 85, 99, 0.45)";
+      g.lineWidth = 1;
+      g.strokeRect(midX - 31, topY + 1, 62, 21);
+      g.textAlign = "center";
+      g.fillStyle = lv > 0.2 ? "#86efac" : "#64748b";
+      g.font = "bold 7px monospace";
+      g.fillText("EXPERIMENTO", midX, topY + 9);
+      g.fillStyle = lv > 0.2 ? "#dcfce7" : "#94a3b8";
+      g.font = "bold 11px monospace";
+      g.fillText(`0${i + 1}`, midX, topY + 19);
+
+      // Base blindada inferior con mini monitor CRT verde de constantes vitales
+      const baseY = topY + capH - 20;
+      g.fillStyle = "#0c1610";
+      g.fillRect(cx - 6, baseY, capW + 12, 34);
+      g.fillStyle = "#1b3022";
+      g.fillRect(cx - 4, baseY + 2, capW + 8, 6);
+      g.strokeStyle = "#2b4d37"; g.lineWidth = 1;
+      g.strokeRect(cx - 6, baseY, capW + 12, 34);
+      // Monitor CRT central en la base
+      const scrW = 36, scrH = 16;
+      const scrX = midX - scrW / 2, scrY = baseY + 12;
+      g.fillStyle = "#040d07";
+      g.fillRect(scrX, scrY, scrW, scrH);
+      g.strokeStyle = lv > 0.2 ? "#4ade80" : "#374151";
+      g.strokeRect(scrX, scrY, scrW, scrH);
+      if (lv > 0.2) {
+        g.strokeStyle = "#86efac"; g.lineWidth = 1.2;
+        g.beginPath();
+        for (let sx = 0; sx < scrW - 4; sx += 3) {
+          const wave = Math.sin(t * 7 + i * 2 + sx * 0.4) * (bs.slam > 0.2 ? 4.5 : 2.2);
+          if (sx === 0) g.moveTo(scrX + 2 + sx, scrY + scrH / 2 + wave);
+          else g.lineTo(scrX + 2 + sx, scrY + scrH / 2 + wave);
+        }
+        g.stroke();
+      }
+      // Nombre del jugador debajo del pedestal
+      if (occupant && !this.shuttingDown) {
+        g.fillStyle = occupant.ready ? "#bbf7d0" : "#9ca3af";
+        g.font = "bold 10px monospace";
+        g.fillText(occupant.name.slice(0, 16), midX, baseY + 46);
+      }
     }
     g.textAlign = "left";
 
