@@ -3,7 +3,7 @@
 //  2) Centro Comercial (2400x1520, 2 pisos!) — Obstáculos/barricadas comprables en reemplazo de puertas y escaleras mecánicas entre Piso 1 y Piso 2.
 // Todas las armas comprables cuestan mínimo 150 pts.
 
-import { PAL } from "./az_sprites.js?v=20261227c";
+import { PAL } from "./az_sprites.js?v=20261227d";
 
 export const ROUNDS_W = 3020;
 export const ROUNDS_H = 1520;
@@ -231,22 +231,32 @@ export function createRoundsHouse() {
     { x: 1110, y: 365,  w: 60,  h: 42,  kind: "statue" }
   ];
 
-  // Ventanas exteriores por donde ENTRAN los zombies desde afuera del mapa!
+  // EXACTAMENTE 2 entradas/ventanas exteriores por habitación (inaccesibles al jugador)
   const windows = [
-    { id: "mw_n_lab",  x: 340,  y: 0,    w: 96, h: wt, side: "north", floor: 0, outX: 388,  outY: -64,  inX: 388,  inY: 64  },
-    { id: "mw_n_pat",  x: 920,  y: 0,    w: 96, h: wt, side: "north", floor: 0, outX: 968,  outY: -64,  inX: 968,  inY: 64  },
-    { id: "mw_n_coc",  x: 1760, y: 0,    w: 96, h: wt, side: "north", floor: 0, outX: 1808, outY: -64,  inX: 1808, inY: 64  },
-    { id: "mw_n_com",  x: 2520, y: 0,    w: 96, h: wt, side: "north", floor: 0, outX: 2568, outY: -64,  inX: 2568, inY: 64  },
-    { id: "mw_s_bib",  x: 520,  y: 1500, w: 96, h: wt, side: "south", floor: 0, outX: 568,  outY: 1584, inX: 568,  inY: 1440 },
-    { id: "mw_s_cen",  x: 1210, y: 1500, w: 96, h: wt, side: "south", floor: 0, outX: 1258, outY: 1584, inX: 1258, inY: 1440 },
-    { id: "mw_s_gar",  x: 1700, y: 1500, w: 96, h: wt, side: "south", floor: 0, outX: 1748, outY: 1584, inX: 1748, inY: 1440 },
-    { id: "mw_s_bod",  x: 2540, y: 1500, w: 96, h: wt, side: "south", floor: 0, outX: 2588, outY: 1584, inX: 2588, inY: 1440 },
-    { id: "mw_w_lab",  x: 0,    y: 250,  w: wt, h: 96, side: "west",  floor: 0, outX: -64,  outY: 298,  inX: 64,   inY: 298 },
-    { id: "mw_w_bib1", x: 0,    y: 780,  w: wt, h: 96, side: "west",  floor: 0, outX: -64,  outY: 828,  inX: 64,   inY: 828 },
-    { id: "mw_w_bib2", x: 0,    y: 1220, w: wt, h: 96, side: "west",  floor: 0, outX: -64,  outY: 1268, inX: 64,   inY: 1268 },
-    { id: "mw_e_com",  x: 3000, y: 250,  w: wt, h: 96, side: "east",  floor: 0, outX: 3084, outY: 298,  inX: 2940, inY: 298 },
-    { id: "mw_e_bod1", x: 3000, y: 780,  w: wt, h: 96, side: "east",  floor: 0, outX: 3084, outY: 828,  inX: 2940, inY: 828 },
-    { id: "mw_e_bod2", x: 3000, y: 1220, w: wt, h: 96, side: "east",  floor: 0, outX: 3084, outY: 1268, inX: 2940, inY: 1268 }
+    // central (Sala Central — abierta desde el inicio)
+    { id: "mw_s_cen1", room: "central", x: 960,  y: 1500, w: 96, h: wt, side: "south", floor: 0, outX: 1008, outY: 1584, inX: 1008, inY: 1440 },
+    { id: "mw_s_cen2", room: "central", x: 1250, y: 1500, w: 96, h: wt, side: "south", floor: 0, outX: 1298, outY: 1584, inX: 1298, inY: 1440 },
+    // biblio (Biblioteca)
+    { id: "mw_w_bib1", room: "biblio",  x: 0,    y: 780,  w: wt, h: 96, side: "west",  floor: 0, outX: -64,  outY: 828,  inX: 64,   inY: 828  },
+    { id: "mw_w_bib2", room: "biblio",  x: 0,    y: 1220, w: wt, h: 96, side: "west",  floor: 0, outX: -64,  outY: 1268, inX: 64,   inY: 1268 },
+    // garaje (Garaje)
+    { id: "mw_s_gar1", room: "garaje",  x: 1680, y: 1500, w: 96, h: wt, side: "south", floor: 0, outX: 1728, outY: 1584, inX: 1728, inY: 1440 },
+    { id: "mw_s_gar2", room: "garaje",  x: 2020, y: 1500, w: 96, h: wt, side: "south", floor: 0, outX: 2068, outY: 1584, inX: 2068, inY: 1440 },
+    // lab (Laboratorio)
+    { id: "mw_n_lab",  room: "lab",     x: 340,  y: 0,    w: 96, h: wt, side: "north", floor: 0, outX: 388,  outY: -64,  inX: 388,  inY: 64   },
+    { id: "mw_w_lab",  room: "lab",     x: 0,    y: 250,  w: wt, h: 96, side: "west",  floor: 0, outX: -64,  outY: 298,  inX: 64,   inY: 298  },
+    // patio (Patio Soleado)
+    { id: "mw_n_pat1", room: "patio",   x: 920,  y: 0,    w: 96, h: wt, side: "north", floor: 0, outX: 968,  outY: -64,  inX: 968,  inY: 64   },
+    { id: "mw_n_pat2", room: "patio",   x: 1260, y: 0,    w: 96, h: wt, side: "north", floor: 0, outX: 1308, outY: -64,  inX: 1308, inY: 64   },
+    // cocina (Cocina)
+    { id: "mw_n_coc1", room: "cocina",  x: 1640, y: 0,    w: 96, h: wt, side: "north", floor: 0, outX: 1688, outY: -64,  inX: 1688, inY: 64   },
+    { id: "mw_n_coc2", room: "cocina",  x: 1940, y: 0,    w: 96, h: wt, side: "north", floor: 0, outX: 1988, outY: -64,  inX: 1988, inY: 64   },
+    // comedor (Comedor)
+    { id: "mw_n_com",  room: "comedor", x: 2520, y: 0,    w: 96, h: wt, side: "north", floor: 0, outX: 2568, outY: -64,  inX: 2568, inY: 64   },
+    { id: "mw_e_com",  room: "comedor", x: 3000, y: 250,  w: wt, h: 96, side: "east",  floor: 0, outX: 3084, outY: 298,  inX: 2940, inY: 298  },
+    // bodega (Bodega)
+    { id: "mw_e_bod1", room: "bodega",  x: 3000, y: 780,  w: wt, h: 96, side: "east",  floor: 0, outX: 3084, outY: 828,  inX: 2940, inY: 828  },
+    { id: "mw_e_bod2", room: "bodega",  x: 3000, y: 1220, w: wt, h: 96, side: "east",  floor: 0, outX: 3084, outY: 1268, inX: 2940, inY: 1268 }
   ];
 
   // Cajas de munición rebuscables en multijugador (se regeneran cada 45s)
@@ -720,26 +730,40 @@ export function createMallMap() {
     { x: 1720, y: 660,  w: 48,  h: 48,  kind: "barrel" }
   ];
 
-  // Ventanas exteriores por donde ENTRAN todos los zombies (Piso 1 y Piso 2)
+  // EXACTAMENTE 2 entradas/ventanas exteriores por zona/habitación (inaccesibles al jugador)
   const windows = [
-    // Piso 1
-    { id: "m0_n_shop", x: 180,  y: 0,    w: 96, h: wt, side: "north", floor: 0, outX: 228,  outY: -64,  inX: 228,  inY: 64  },
-    { id: "m0_n_food", x: 1152, y: 0,    w: 96, h: wt, side: "north", floor: 0, outX: 1200, outY: -64,  inX: 1200, inY: 64  },
-    { id: "m0_n_sup",  x: 2120, y: 0,    w: 96, h: wt, side: "north", floor: 0, outX: 2168, outY: -64,  inX: 2168, inY: 64  },
-    { id: "m0_s_farm", x: 340,  y: 1500, w: 96, h: wt, side: "south", floor: 0, outX: 388,  outY: 1584, inX: 388,  inY: 1440 },
-    { id: "m0_s_plz",  x: 1152, y: 1500, w: 96, h: wt, side: "south", floor: 0, outX: 1200, outY: 1584, inX: 1200, inY: 1440 },
-    { id: "m0_s_dep",  x: 1760, y: 1500, w: 96, h: wt, side: "south", floor: 0, outX: 1808, outY: 1584, inX: 1808, inY: 1440 },
-    { id: "m0_w_top",  x: 0,    y: 260,  w: wt, h: 96, side: "west",  floor: 0, outX: -64,  outY: 308,  inX: 64,   inY: 308 },
-    { id: "m0_w_bot",  x: 0,    y: 1200, w: wt, h: 96, side: "west",  floor: 0, outX: -64,  outY: 1248, inX: 64,   inY: 1248 },
-    { id: "m0_e_top",  x: 2380, y: 260,  w: wt, h: 96, side: "east",  floor: 0, outX: 2464, outY: 308,  inX: 2336, inY: 308 },
-    { id: "m0_e_bot",  x: 2380, y: 1200, w: wt, h: 96, side: "east",  floor: 0, outX: 2464, outY: 1248, inX: 2336, inY: 1248 },
-    // Piso 2
-    { id: "m1_n_arc",  x: 500,  y: 0,    w: 96, h: wt, side: "north", floor: 1, outX: 548,  outY: -64,  inX: 548,  inY: 64  },
-    { id: "m1_n_elec", x: 1760, y: 0,    w: 96, h: wt, side: "north", floor: 1, outX: 1808, outY: -64,  inX: 1808, inY: 64  },
-    { id: "m1_s_lou",  x: 340,  y: 1500, w: 96, h: wt, side: "south", floor: 1, outX: 388,  outY: 1584, inX: 388,  inY: 1440 },
-    { id: "m1_s_gal",  x: 1820, y: 1500, w: 96, h: wt, side: "south", floor: 1, outX: 1868, outY: 1584, inX: 1868, inY: 1440 },
-    { id: "m1_w_arc",  x: 0,    y: 260,  w: wt, h: 96, side: "west",  floor: 1, outX: -64,  outY: 308,  inX: 64,   inY: 308 },
-    { id: "m1_e_elec", x: 2380, y: 260,  w: wt, h: 96, side: "east",  floor: 1, outX: 2464, outY: 308,  inX: 2336, inY: 308 }
+    // --- Piso 1 ---
+    // plaza (abierta desde el inicio)
+    { id: "m0_s_plz1", room: "plaza", x: 960,  y: 1500, w: 96, h: wt, side: "south", floor: 0, outX: 1008, outY: 1584, inX: 1008, inY: 1440 },
+    { id: "m0_s_plz2", room: "plaza", x: 1344, y: 1500, w: 96, h: wt, side: "south", floor: 0, outX: 1392, outY: 1584, inX: 1392, inY: 1440 },
+    // food (Patio de comidas)
+    { id: "m0_n_food1", room: "food", x: 960,  y: 0,    w: 96, h: wt, side: "north", floor: 0, outX: 1008, outY: -64,  inX: 1008, inY: 64   },
+    { id: "m0_n_food2", room: "food", x: 1344, y: 0,    w: 96, h: wt, side: "north", floor: 0, outX: 1392, outY: -64,  inX: 1392, inY: 64   },
+    // shop (Tienda Moda)
+    { id: "m0_n_shop",  room: "shop", x: 180,  y: 0,    w: 96, h: wt, side: "north", floor: 0, outX: 228,  outY: -64,  inX: 228,  inY: 64   },
+    { id: "m0_w_shop",  room: "shop", x: 0,    y: 260,  w: wt, h: 96, side: "west",  floor: 0, outX: -64,  outY: 308,  inX: 64,   inY: 308  },
+    // super (Supermercado)
+    { id: "m0_n_sup",   room: "super", x: 2120, y: 0,   w: 96, h: wt, side: "north", floor: 0, outX: 2168, outY: -64,  inX: 2168, inY: 64   },
+    { id: "m0_e_sup",   room: "super", x: 2380, y: 260, w: wt, h: 96, side: "east",  floor: 0, outX: 2464, outY: 308,  inX: 2336, inY: 308  },
+    // farm (Farmacia)
+    { id: "m0_s_farm",  room: "farm", x: 340,  y: 1500, w: 96, h: wt, side: "south", floor: 0, outX: 388,  outY: 1584, inX: 388,  inY: 1440 },
+    { id: "m0_w_farm",  room: "farm", x: 0,    y: 1200, w: wt, h: 96, side: "west",  floor: 0, outX: -64,  outY: 1248, inX: 64,   inY: 1248 },
+    // dep (Depósito)
+    { id: "m0_s_dep",   room: "dep",  x: 1760, y: 1500, w: 96, h: wt, side: "south", floor: 0, outX: 1808, outY: 1584, inX: 1808, inY: 1440 },
+    { id: "m0_e_dep",   room: "dep",  x: 2380, y: 1200, w: wt, h: 96, side: "east",  floor: 0, outX: 2464, outY: 1248, inX: 2336, inY: 1248 },
+    // --- Piso 2 ---
+    // gallery2 (Galería Sur / Balcón — abierta al subir a P2)
+    { id: "m1_s_lou",   room: "gallery2", x: 340,  y: 1500, w: 96, h: wt, side: "south", floor: 1, outX: 388,  outY: 1584, inX: 388,  inY: 1440 },
+    { id: "m1_s_gal",   room: "gallery2", x: 1820, y: 1500, w: 96, h: wt, side: "south", floor: 1, outX: 1868, outY: 1584, inX: 1868, inY: 1440 },
+    // cine (Sala de Cine)
+    { id: "m1_n_cine1", room: "cine",     x: 960,  y: 0,    w: 96, h: wt, side: "north", floor: 1, outX: 1008, outY: -64,  inX: 1008, inY: 64   },
+    { id: "m1_n_cine2", room: "cine",     x: 1344, y: 0,    w: 96, h: wt, side: "north", floor: 1, outX: 1392, outY: -64,  inX: 1392, inY: 64   },
+    // arcade (Arcade Neón)
+    { id: "m1_n_arc",   room: "arcade",   x: 500,  y: 0,    w: 96, h: wt, side: "north", floor: 1, outX: 548,  outY: -64,  inX: 548,  inY: 64   },
+    { id: "m1_w_arc",   room: "arcade",   x: 0,    y: 260,  w: wt, h: 96, side: "west",  floor: 1, outX: -64,  outY: 308,  inX: 64,   inY: 308  },
+    // elec (Electrónica)
+    { id: "m1_n_elec",  room: "elec",     x: 1760, y: 0,    w: 96, h: wt, side: "north", floor: 1, outX: 1808, outY: -64,  inX: 1808, inY: 64   },
+    { id: "m1_e_elec",  room: "elec",     x: 2380, y: 260,  w: wt, h: 96, side: "east",  floor: 1, outX: 2464, outY: 308,  inX: 2336, inY: 308  }
   ];
 
   // Cajas de munición rebuscables en ambos pisos del Centro Comercial
@@ -788,6 +812,17 @@ export function createMallMap() {
     { x: 1980, y: 460, floor: 1 },  { x: 1200, y: 470, floor: 1 }
   ];
 
+  const doorLinks = {
+    m_food_w:  ["shop", "food"],
+    m_food_e:  ["food", "super"],
+    m_shop_w:  ["plaza", "shop"],
+    m_shop_e:  ["plaza", "super"],
+    m_farm_w:  ["plaza", "farm"],
+    m_dep_e:   ["plaza", "dep"],
+    m2_cine_w: ["arcade", "cine"],
+    m2_cine_e: ["cine", "elec"]
+  };
+
   return {
     mapId: "mall",
     name: "Centro comercial",
@@ -806,7 +841,7 @@ export function createMallMap() {
     wallWeapons,
     decor: [],
     spawns,
-    doorLinks: {},
+    doorLinks,
     escalators,
     atriumRect: { x: 884, y: 614, w: 632, h: 276 },
     patioRect: null

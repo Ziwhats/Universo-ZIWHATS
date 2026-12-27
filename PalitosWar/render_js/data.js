@@ -26,15 +26,15 @@ export const MIN_GUARD_LIMIT = 4;
 export const MAX_GUARD_LIMIT = 8;
 
 export const RAGE_THRESHOLD = 0.35;
-export const RAGE_DMG_MULT = 1.45;
-export const SP_COMBO_MULT = 1.45;
+export const RAGE_DMG_MULT = 1.18;
+export const SP_COMBO_MULT = 1.16;
 export const PROVOKE_HEAL_FLAT = 6;
 export const PROVOKE_PUNCH_GAIN = 2;
 export const PROVOKE_KICK_GAIN = 2;
 export const PROVOKE_MAX_PER_TURN = 4;
 export const PROVOKE_PHRASES = ["Ven y pelea!", "¿Eso es todo?", "¡Muéstrame tu fuerza!", "Te espero aquí."];
 export const TIRED_HP_THRESHOLD = 0.35;
-export const PARRY_COUNTER_MULT = 1.25;
+export const PARRY_COUNTER_MULT = 1.15;
 
 export const GRAPHICS_PRESETS = {
   low: {
@@ -223,32 +223,44 @@ export const STAGES = [
 
 export const DIFFICULTY = {
   easy: {
-    aiHpMult: 0.9,
+    aiHpMult: 0.92,
     aiDmgMult: 0.85,
+    playerDmgMult: 1.0,
+    aiExtraPunches: 0,
+    aiExtraKicks: 0,
     ultChance: 0.45,
     guardChance: 0.16,
     parryChance: 0.08,
-    comboChance: 0.3,
+    comboChance: 0.32,
+    provokeChance: 0.14,
     moveChance: 0.22,
     clashChance: 0.55
   },
   normal: {
-    aiHpMult: 1.0,
-    aiDmgMult: 1.0,
-    ultChance: 0.72,
-    guardChance: 0.22,
-    parryChance: 0.14,
-    comboChance: 0.55,
+    aiHpMult: 1.08,
+    aiDmgMult: 1.02,
+    playerDmgMult: 0.92,
+    aiExtraPunches: 2,
+    aiExtraKicks: 2,
+    ultChance: 0.74,
+    guardChance: 0.24,
+    parryChance: 0.16,
+    comboChance: 0.6,
+    provokeChance: 0.24,
     moveChance: 0.32,
     clashChance: 0.78
   },
   god: {
-    aiHpMult: 1.18,
-    aiDmgMult: 1.28,
-    ultChance: 0.9,
-    guardChance: 0.34,
-    parryChance: 0.26,
-    comboChance: 0.8,
+    aiHpMult: 1.78,
+    aiDmgMult: 1.42,
+    playerDmgMult: 0.78,
+    aiExtraPunches: 8,
+    aiExtraKicks: 8,
+    ultChance: 0.92,
+    guardChance: 0.38,
+    parryChance: 0.3,
+    comboChance: 0.94,
+    provokeChance: 0.34,
     moveChance: 0.44,
     clashChance: 0.95
   }

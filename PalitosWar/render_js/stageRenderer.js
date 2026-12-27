@@ -1,4 +1,4 @@
-import { STAGES, WORLD_W, GROUND_Y } from "./data.js?v=20261227a";
+import { STAGES, WORLD_W, GROUND_Y } from "./data.js?v=20261227d";
 
 const SKY_PAD_TOP = 320;
 const PAD_X = 220;

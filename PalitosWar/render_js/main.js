@@ -9,7 +9,7 @@ import {
   GRAPHICS_PRESETS, ARMOR_TINTS, AURA_STYLES, CAPE_STYLES,
   applyCosmeticsToFighter,
   STAGES, FIGHTERS, DIFFICULTY, getStoryDialogue
-} from "./data.js?v=20261227a";
+} from "./data.js?v=20261227d";
 import {
   setSoundEnabled, setMusicEnabled, setPortalMusicVolume,
   startPortalMusic, stopPortalMusic, resumePortalMusicIfNeeded,
@@ -23,24 +23,24 @@ import {
   sfxHeavyStep, sfxColossusGrow, sfxFireBreath, sfxTitanFist,
   sfxThunderCrack, sfxIceFreeze, sfxIceShatter, sfxWindVortex,
   sfxDashBlink, sfxVoidCollapse
-} from "./audio.js?v=20261227a";
+} from "./audio.js?v=20261227d";
 import {
   POSES, getIdlePose, clonePose, lerpPose, drawWarriorBody, drawAmericanoPortrait, drawElementalBackdrop,
   ARMOR_PART_KEYS, createDefaultArmorParts, createArmorPartDrop, getArmorStage, createArmorPieceDrops, drawDroppedArmorPiece,
   drawGiantSun, drawTitanFist, drawFireBreathCone, drawTornadoVortex,
   drawEarthPillars, drawVoidSingularity, drawTacticalCrosshair,
   drawSpeedLines, drawLightningBolt
-} from "./fighterRenderer.js?v=20261227a";
+} from "./fighterRenderer.js?v=20261227d";
 import {
   drawStageScene, drawWeather, getStageRimColor,
   createStageDamage, addStageImpact
-} from "./stageRenderer.js?v=20261227a";
-import { OnlineManager } from "./network.js?v=20261227a";
+} from "./stageRenderer.js?v=20261227d";
+import { OnlineManager } from "./network.js?v=20261227d";
 import {
   STORY_ARMORS, STORY_SKILLS, STORY_ENEMIES, STORY_COMICS, STORY_MAP_NODES,
   REPLAY_DIALOGUES, LEVEL_TAUNTS, TAUNT_PORTRAITS,
   createInitialStorySave, loadStorySave, persistStorySave, clearStorySave
-} from "./storyData.js?v=20261227a";
+} from "./storyData.js?v=20261227d";
 const STORAGE_FORGE_KEY = "palitos_war_forge_best_v1";
 const STORAGE_PLAYER_NAME_KEY = "ziwhats_player_name_v1";
 const $ = (id) => document.getElementById(id);
@@ -1894,9 +1894,18 @@ function completeStoryNodeVictory() {
     const sk = STORY_SKILLS[n.rewardSkill];
     if (sk) unlockedMsg.push(`¡Habilidad: ${sk.name}!`);
   }
-  if (n.id === "n5_solaris") {
+  if (n.id === "n4_bastion" || n.endingId === "bastion") {
     storySave.storyBeaten = true;
-    unlockedMsg.push("¡Venciste a Solarius, el último dios protegido!");
+    storySave.storyEnding = "bastion";
+    unlockedMsg.push("🏁 ¡Final del Bastión! Sellaste la ciudadela antes del trono de Solarius.");
+  } else if (n.id === "n5_solaris" || n.endingId === "solar") {
+    storySave.storyBeaten = true;
+    storySave.storyEnding = storySave.completedNodes.includes("n4_vigia") ? "eclipse" : "solar";
+    unlockedMsg.push(
+      storySave.storyEnding === "eclipse"
+        ? "👑 ¡Final Verdadero del Eclipse! Venciste a Solarius tras completar la ruta más larga."
+        : "👑 ¡Venciste a Solarius, el último dios protegido!"
+    );
   }
   persistStorySave(storySave);
   if (unlockedMsg.length > 0) showNetToast(unlockedMsg.join(" · "), 5200);
@@ -2244,10 +2253,12 @@ function createFighterState(template, side, isAI = false, saved = {}) {
   const styled = applyCosmeticsToFighter(template, saved.cosmetics || null);
   const diff = DIFFICULTY[getEffectiveDiff()];
   const scaleStats = isAI && !isOnlineActive();
-  const tierScale = (scaleStats && gameMode === "story" && activeStoryNode) ? (1 + (activeStoryNode.tier || 0) * 0.06) : 1;
+  const tierScale = (scaleStats && gameMode === "story" && activeStoryNode) ? (1 + (activeStoryNode.tier || 0) * 0.08) : 1;
   const maxHp = scaleStats ? Math.round(styled.maxHp * diff.aiHpMult * tierScale) : styled.maxHp;
   const startX = saved.x !== undefined ? saved.x : (side === 1 ? P1_HOME : P2_HOME);
   const idlePose = getIdlePose(styled.style);
+  const aiExtraP = scaleStats ? (diff.aiExtraPunches || 0) : 0;
+  const aiExtraK = scaleStats ? (diff.aiExtraKicks || 0) : 0;
   return {
       ...styled,
     maxHp,
@@ -2263,8 +2274,8 @@ function createFighterState(template, side, isAI = false, saved = {}) {
     sp: saved.sp || 0,
     armorIntegrity: saved.armor !== undefined ? saved.armor : 100,
     armorParts: saved.armorParts ? { ...saved.armorParts } : createDefaultArmorParts(),
-    punchesLeft: saved.punches !== undefined ? saved.punches : punchLimit,
-    kicksLeft: saved.kicks !== undefined ? saved.kicks : kickLimit,
+    punchesLeft: (saved.punches !== undefined ? saved.punches : punchLimit) + aiExtraP,
+    kicksLeft: (saved.kicks !== undefined ? saved.kicks : kickLimit) + aiExtraK,
     guardsLeft: saved.guards !== undefined ? saved.guards : guardLimit,
     guarding: false,
     parrying: false,
@@ -2454,18 +2465,21 @@ function initMatch(resetStory = true, presetDialogue = null, stageNote = "") {
     const baseHero = FIGHTERS.find((f) => f.id === "voltaris") || FIGHTERS[4];
     const arm = getEquippedArmorObj();
     const skillSp = hasStorySkill("paso_relampago") ? 15 : 0;
-    const skillDmg = hasStorySkill("chispa_mortal") ? 1.15 : 1.0;
-    const skillSpec = hasStorySkill("tormenta_ascendente") ? 1.25 : 1.0;
+    const skillDmg = hasStorySkill("chispa_mortal") ? 1.12 : 1.0;
+    const skillSpec = hasStorySkill("tormenta_ascendente") ? 1.18 : 1.0;
+    const effDiff = getEffectiveDiff();
+    const pDmgMult = (DIFFICULTY[effDiff] && DIFFICULTY[effDiff].playerDmgMult) || 1.0;
+    const heroUlt = Math.max(24, Math.round(baseHero.heavyDmg * arm.dmgMult * skillSpec * pDmgMult));
     f1 = {
       ...baseHero,
       ...arm.override,
       name: `Voltaris · ${arm.shortName}`,
       shortName: "Voltaris",
       maxHp: baseHero.maxHp + arm.hpBonus,
-      lightDmg: Math.max(4, Math.round(baseHero.lightDmg * arm.dmgMult * skillDmg)),
-      kickDmg: Math.max(6, Math.round(baseHero.kickDmg * arm.dmgMult * skillDmg)),
-      comboDmg: Math.max(14, Math.round(baseHero.comboDmg * arm.dmgMult * skillSpec)),
-      heavyDmg: Math.max(26, Math.round(baseHero.heavyDmg * arm.dmgMult * skillSpec)),
+      lightDmg: Math.max(3, Math.round(baseHero.lightDmg * arm.dmgMult * skillDmg * pDmgMult)),
+      kickDmg: Math.max(5, Math.round(baseHero.kickDmg * arm.dmgMult * skillDmg * pDmgMult)),
+      comboDmg: Math.min(Math.round(heroUlt * 0.64), Math.max(12, Math.round(baseHero.comboDmg * arm.dmgMult * skillSpec * pDmgMult))),
+      heavyDmg: heroUlt,
       capeStyle: arm.cape,
       auraStyle: arm.aura,
       storyDefMult: arm.defMult,
@@ -2495,7 +2509,9 @@ function initMatch(resetStory = true, presetDialogue = null, stageNote = "") {
           ...t,
           maxHp: Math.round(t.maxHp * repHpMult),
           lightDmg: Math.round(t.lightDmg * repDmgMult),
-          kickDmg: Math.round(t.kickDmg * repDmgMult)
+          kickDmg: Math.round(t.kickDmg * repDmgMult),
+          comboDmg: Math.round(t.comboDmg * repDmgMult),
+          heavyDmg: Math.round(t.heavyDmg * repDmgMult)
         };
       }).filter(Boolean);
       // On Replay Tier II+, lone non-golem enemies call a companion!
@@ -2847,14 +2863,17 @@ function dealDamage(attacker, defender, rawDmg, spGainDef, opts = {}) {
   let mult = 1;
   if (opts.breakGuard && blocked) mult = 0.72;
   else if (blocked) mult = (gameMode === "story" && defender === state.p1 && hasStorySkill("muro_voluntad")) ? 0.25 : 0.35;
-  else if (parried) mult = 0.45;
-  else if (provoked) mult = 0.72;
+  else if (parried) mult = 0.48;
+  else if (provoked) mult = 0.9;
   if (defender.storyDefMult && defender.storyDefMult !== 1) mult *= defender.storyDefMult;
-  // Elemental Rage bonus (+45% damage when attacker < 35% HP!)
+  // Elemental Rage bonus (gentler multiplier so damage stays consistent!)
   if (attacker.inRage) mult *= RAGE_DMG_MULT;
   if (attacker.isCounterAttacking) mult *= PARRY_COUNTER_MULT;
   if (opts.damageMult !== undefined) mult *= opts.damageMult;
-  const dmg = Math.max(1, Math.round(rawDmg * mult));
+  let dmg = Math.max(1, Math.round(rawDmg * mult));
+  if (opts.isUlt && !blocked && !parried && !opts.partMult) {
+    dmg = Math.max(dmg, Math.round(attacker.heavyDmg * 0.88 * (defender.storyDefMult || 1)));
+  }
   defender.hp = Math.max(0, defender.hp - dmg);
   if (blocked && gameMode === "story" && defender === state.p1 && hasStorySkill("muro_voluntad") && defender.hp > 0) {
     defender.hp = Math.min(defender.maxHp, defender.hp + 4);
@@ -3081,17 +3100,20 @@ function finalizeTurnSwitch(lastAtt) {
     schedule(executeEnemyTurn, 440);
   }
 }
+function getFighterBaseScale(f) {
+  return (gameMode === "story" && state && state.isStoryGolemBoss && state.golemEnraged && f === state.p2) ? 1.92 : 1;
+}
 function autoSpaceAndFinish(attacker, defender) {
   if (!state || state.turn === "gameover") return;
   attacker.isCounterAttacking = false;
   attacker.turnedBack = false;
-  attacker.scaleOverride = 1;
+  attacker.scaleOverride = getFighterBaseScale(attacker);
   attacker.burning = false;
   attacker.frozen = false;
   attacker.frozenCracked = false;
   attacker.wipingBlood = false;
   defender.turnedBack = false;
-  defender.scaleOverride = 1;
+  defender.scaleOverride = getFighterBaseScale(defender);
   defender.burning = false;
   defender.frozen = false;
   defender.frozenCracked = false;
@@ -3170,7 +3192,8 @@ function executeTurnMove(attacker, defender, type, opts = {}) {
     return;
   }
   if (type === "charge") {
-    if (attacker === state[mySideKey()]) provokesThisTurn = Math.min(getStoryProvokeMax(), provokesThisTurn + 1);
+    const isMyProvoke = attacker === state[mySideKey()];
+    if (isMyProvoke) provokesThisTurn = Math.min(getStoryProvokeMax(), provokesThisTurn + 1);
     attacker.provoked = true;
     attacker.sp = Math.min(MAX_SP, attacker.sp + 14);
     attacker.punchesLeft += PROVOKE_PUNCH_GAIN;
@@ -3187,7 +3210,35 @@ function executeTurnMove(attacker, defender, type, opts = {}) {
     addFloatingText(attacker.x, attacker.y - 138, `+14 SP · +${realHeal} HP · +2P/+2K`, "#86efac", false);
     ui.combatLog.textContent = `${attacker.shortName}: "${phrase}" (+14 SP, +${realHeal} HP, +2P/+2K)`;
     const attKey = attacker === state.p1 ? "p1" : "p2";
+    const defKey = attKey === "p1" ? "p2" : "p1";
+    // Si el jugador provoca 3 veces en el mismo turno, 60% de probabilidad de enfurecer al rival y recibir combo automático!
+    const triggerEnragedInterrupt = !isOnlineActive() && isMyProvoke && attKey === "p1" && provokesThisTurn === 3 && defender.hp > 0 && Math.random() < 0.6;
     syncUI();
+    if (triggerEnragedInterrupt) {
+      const rageQuotes = ["Ya basta!!", "Toma si tanto quieres"];
+      const rageLine = rageQuotes[Math.floor(Math.random() * rageQuotes.length)];
+      schedule(() => {
+        if (!state || state.turn === "gameover") return;
+        attacker.targetPose = (attacker.hp / attacker.maxHp <= TIRED_HP_THRESHOLD) ? POSES.tiredIdle : attacker.idlePose;
+        defender.targetPose = POSES.beckon;
+        provokeZoom = { target: defender, timer: 2.0 };
+        cam.shake = Math.max(cam.shake, 14);
+        sfxColossusGrow();
+        spawnSparks(defender.x, defender.y - 90, "#ef4444", 18, 7, true);
+        addFloatingText(defender.x, defender.y - 176, rageLine, "#fca5a5", true);
+        triggerBanner("¡FURIOSO!", rageLine.toUpperCase(), "#ef4444", 1.8);
+        ui.combatLog.textContent = `😠 ${defender.shortName}: "${rageLine}" — ¡Se enfurece y te lanza un combo!`;
+        schedule(() => {
+          if (!state || state.turn === "gameover") return;
+          provokesThisTurn = 0;
+          state.turn = defKey;
+          resetTurnTimer();
+          syncUI();
+          executeEnemyTurn(false, { forceCombo: true });
+        }, 1900);
+      }, 620);
+      return;
+    }
     schedule(() => {
       if (!state || state.turn === "gameover") return;
       attacker.targetPose = (attacker.hp / attacker.maxHp <= TIRED_HP_THRESHOLD) ? POSES.tiredIdle : attacker.idlePose;
@@ -3370,7 +3421,7 @@ function finishUltWithRecovery(u, a, dt) {
     u.recovering = true;
     u.recT = 0;
     hideUltDialogue();
-    att.scaleOverride = 1;
+    att.scaleOverride = getFighterBaseScale(att);
     att.turnedBack = false;
     def.frozen = false;
     def.frozenCracked = false;
@@ -4125,10 +4176,15 @@ function updateActionSeq(dt) {
         att.targetPose = mv === "P" ? (isLast ? POSES.uppercut : (idx % 2 ? POSES.hook : POSES.jab)) : (isLast ? POSES.roundhouse : POSES.kick);
         if (att.style === "lightning") sfxLightningCombo();
         spawnSmear(att.x + att.side * 40, att.y - 84, att.side, comboColor, isLast ? 86 : 62, mv === "K" ? -1.4 : -0.6, 0.55);
-        const baseMoveDmg = mv === "P" ? att.lightDmg * 0.7 : att.kickDmg * 0.72;
-        const spMult = a.spBoost ? SP_COMBO_MULT : 1.0;
-        const lastBonus = isLast && a.comboDef ? a.comboDef.mult : 1.0;
-        const d = dealDamage(att, def, Math.max(3, Math.round(baseMoveDmg * lastBonus * spMult)), isLast ? 6 : 2, {
+        // Presupuesto fijo por combo: SIEMPRE menor que la Ultimate y sin saltos locos de daño!
+        const ultCap = Math.max(18, att.heavyDmg || 30);
+        const totalComboBudget = a.spBoost
+          ? Math.min(Math.round(ultCap * 0.72), Math.max(14, Math.round(att.comboDmg * 1.08)))
+          : Math.min(Math.round(ultCap * 0.54), Math.max(10, Math.round(att.comboDmg * 0.86)));
+        const weight = isLast ? 1.35 : 0.92;
+        const weightSum = (len - 1) * 0.92 + 1.35;
+        const fixedHitDmg = Math.max(2, Math.round(totalComboBudget * (weight / weightSum)));
+        const d = dealDamage(att, def, fixedHitDmg, isLast ? 6 : 2, {
           spGainAtt: a.spBoost ? 0 : (isLast ? 5 : 2),
           armorDmg: isLast ? 6 : 2,
           hitstop: isLast ? 0.08 : 0.035,
@@ -4158,7 +4214,7 @@ function updateActionSeq(dt) {
     return;
   }
     if (a.type === "combo") {
-    const base = att.comboDmg;
+    const base = Math.min(att.comboDmg, Math.round((att.heavyDmg || 30) * 0.64));
     if (t < 0.12) att.targetPose = POSES.windupJab;
     else if (t < 0.25) {
       att.targetPose = POSES.walk;
@@ -4225,7 +4281,7 @@ function executeGiantGolemAttack(golem) {
   }
 }
 
-// Sequential multi-enemy attack chain: each living enemy hits one by one, letting the player spend Guard/Parry between each!
+// Sequential multi-enemy attack chain: each living enemy hits with FULL normal damage or a combo (by difficulty)!
 function runSequentialBackupEnemyAttacks(helpers, idx = 0) {
   if (!state || state.matchOver || state.p1.hp <= 0) return;
   if (idx >= helpers.length) {
@@ -4242,7 +4298,11 @@ function runSequentialBackupEnemyAttacks(helpers, idx = 0) {
     runSequentialBackupEnemyAttacks(helpers, idx + 1);
     return;
   }
-  openMultiDefenseWindow(h.shortName, state.p1.guardsLeft, (choice) => {
+  const effDiff = getEffectiveDiff();
+  const comboChance = effDiff === "god" ? 0.75 : (effDiff === "normal" ? 0.42 : 0.16);
+  const doesCombo = Math.random() < comboChance;
+  const labelEnemy = doesCombo ? `${h.shortName} (COMBO)` : h.shortName;
+  openMultiDefenseWindow(labelEnemy, state.p1.guardsLeft, (choice) => {
     if (!state || state.matchOver || state.p1.hp <= 0) return;
     state.p1.guarding = false;
     state.p1.parrying = false;
@@ -4257,24 +4317,35 @@ function runSequentialBackupEnemyAttacks(helpers, idx = 0) {
       sfxGuardUp();
       addFloatingText(state.p1.x, state.p1.y - 148, "¡PARRY!", "#fde047", false);
     }
-    const strikeDmg = Math.max(3, Math.round((h.lightDmg || 6) * 0.92));
-    const dealt = dealDamage(h, state.p1, strikeDmg, 4, { armorDmg: 3, shake: 7, customSfx: sfxJab, label: `${h.shortName.toUpperCase()}!` });
-    ui.combatLog.textContent = `${h.shortName} golpea (${dealt} daño). ${idx + 1 < helpers.length ? "¡Prepárate para el siguiente!" : "Tu turno."}`;
+    const baseNormal = Math.max(5, Math.round(h.lightDmg || 7));
+    const hits = doesCombo ? (effDiff === "god" ? 3 : 2) : 1;
+    let totalDealt = 0;
+    const hitCap = doesCombo ? Math.min(Math.round((h.comboDmg || baseNormal * 1.9)), Math.round((h.heavyDmg || baseNormal * 2.6) * 0.72)) : baseNormal;
+    for (let k = 0; k < hits; k++) {
+      if (state.p1.hp <= 0) break;
+      const perHit = doesCombo ? Math.max(3, Math.round(hitCap / hits)) : baseNormal;
+      totalDealt += dealDamage(h, state.p1, perHit, k === hits - 1 ? 5 : 2, {
+        armorDmg: 3, shake: doesCombo ? 9 : 7,
+        customSfx: k === hits - 1 && doesCombo ? sfxKick : sfxJab,
+        label: doesCombo ? `${h.shortName.toUpperCase()} ${k + 1}/${hits}` : `${h.shortName.toUpperCase()}!`
+      });
+    }
+    ui.combatLog.textContent = `${h.shortName} ${doesCombo ? `desata combo de ${hits} golpes` : "golpea"} (${totalDealt} daño). ${idx + 1 < helpers.length ? "¡Prepárate para el siguiente!" : "Tu turno."}`;
     state.p1.guarding = false;
     state.p1.parrying = false;
     if (state.p1.hp <= 0) { finishRound(false); return; }
     syncUI();
-    schedule(() => runSequentialBackupEnemyAttacks(helpers, idx + 1), 460);
+    schedule(() => runSequentialBackupEnemyAttacks(helpers, idx + 1), doesCombo ? 560 : 460);
   });
 }
 
-function executeEnemyTurn(isCounter = false) {
+function executeEnemyTurn(isCounter = false, opts = {}) {
   if (!state || state.turn !== "p2" || isOnlineActive()) return;
   const effDiff = getEffectiveDiff();
   const diff = DIFFICULTY[effDiff];
   const ai = state.p2;
   // Giant 2x Golem Phase 2: ONLY Ground Slam or Rock Throw!
-  if (gameMode === "story" && ai.isGiantGolemPhase2 && !isCounter) {
+  if (gameMode === "story" && ai.isGiantGolemPhase2 && !isCounter && !opts.forceCombo) {
     executeGiantGolemAttack(ai);
     return;
   }
@@ -4284,24 +4355,42 @@ function executeEnemyTurn(isCounter = false) {
   const extra = { isCounterAttack: isCounter };
   const lowAmmo = ai.punchesLeft <= 1 && ai.kicksLeft <= 1;
   const playerThreat = state.p1.sp >= ULT_COST || state.p1.sp >= SPECIAL_COMBO_COST;
+  const provokeRoll = diff.provokeChance || 0.22;
 
-  if (lowAmmo && Math.random() < 0.8) {
+  const basePools = ai.teleportOnDoublePunch
+    ? [["P","P","K","P"], ["P","P","K"], ["P","P","P"], ["P","K","P"]]
+    : [["P","P","K","P"], ["P","K","P","K"], ["K","P","K","P"], ["P","P","K"], ["P","K","P"], ["K","P","K"], ["K","K","P"]];
+  const validCombos = basePools.filter((sq) => sq.filter((x) => x === "P").length <= ai.punchesLeft && sq.filter((x) => x === "K").length <= ai.kicksLeft);
+
+  if (opts.forceCombo) {
+    if (validCombos.length > 0) {
+      move = "chain";
+      extra.seq = validCombos[Math.floor(Math.random() * validCombos.length)];
+      if (ai.sp >= SPECIAL_COMBO_COST) extra.spBoost = true;
+    } else if (ai.sp >= SPECIAL_COST) {
+      move = "combo";
+    } else if (ai.kicksLeft > 0) {
+      move = "kick";
+    } else {
+      move = "light";
+    }
+  } else if (lowAmmo && Math.random() < 0.8) {
     move = "charge";
   } else if (ai.sp >= ULT_COST && Math.random() < Math.min(0.95, diff.ultChance + smartBoost * 0.5) && !isCounter) {
     move = "heavy";
+  } else if (!ai.provoked && ai.sp < ULT_COST && gameMode === "story" && Math.random() < provokeRoll && !isCounter) {
+    // Los enemigos del modo historia provocan más a menudo!
+    move = "charge";
   } else if (playerThreat && ai.guardsLeft > 0 && Math.random() < Math.min(0.48, diff.parryChance + 0.14)) {
     move = Math.random() < 0.52 ? "parry" : "guard";
-  } else if ((ai.punchesLeft > 0 || ai.kicksLeft > 0) && (isCounter || Math.random() < Math.min(0.92, diff.comboChance + smartBoost))) {
-    // Smarter constructed combos including 4-hit strings at higher tiers / Dios!
-    const basePools = ai.teleportOnDoublePunch
-      ? [["P","P","K","P"], ["P","P","K"], ["P","P","P"], ["P","K","P"]]
-      : [["P","P","K","P"], ["P","K","P","K"], ["K","P","K","P"], ["P","P","K"], ["P","K","P"], ["K","P","K"], ["K","K","P"]];
-    const valid = basePools.filter((sq) => sq.filter((x) => x === "P").length <= ai.punchesLeft && sq.filter((x) => x === "K").length <= ai.kicksLeft);
-    if (valid.length > 0) {
+  } else if ((ai.punchesLeft > 0 || ai.kicksLeft > 0) && (isCounter || effDiff === "god" || Math.random() < Math.min(0.96, diff.comboChance + smartBoost))) {
+    // En Dificultad Dios los enemigos hacen combos casi todo el tiempo!
+    if (validCombos.length > 0) {
       move = "chain";
-      extra.seq = valid[Math.floor(Math.random() * valid.length)];
-      if (ai.sp >= SPECIAL_COMBO_COST && Math.random() < (effDiff === "god" ? 0.72 : 0.45)) extra.spBoost = true;
-    } else if (ai.kicksLeft > 0) move = "kick";
+      extra.seq = validCombos[Math.floor(Math.random() * validCombos.length)];
+      if (ai.sp >= SPECIAL_COMBO_COST && Math.random() < (effDiff === "god" ? 0.82 : 0.48)) extra.spBoost = true;
+    } else if (ai.sp >= SPECIAL_COST) move = "combo";
+    else if (ai.kicksLeft > 0) move = "kick";
     else if (ai.punchesLeft > 0) move = "light";
   } else if (ai.guardsLeft > 0 && Math.random() < diff.parryChance + smartBoost * 0.4) {
     move = "parry";

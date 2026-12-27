@@ -3,8 +3,8 @@ import {
   startPortalMusic, stopPortalMusic, resumePortalMusicIfNeeded,
   sfxUiClick, sfxJab, sfxBlocked, sfxGuardUp, sfxVictory,
   sfxCrtOff, sfxCrtOn
-} from "./audio.js?v=20261227a";
-import { FriendsService, escapeHtml } from "../../AZ/az_friends.js?v=20261227a";
+} from "./audio.js?v=20261227d";
+import { FriendsService, escapeHtml } from "../../AZ/az_friends.js?v=20261227d";
 
 const STORAGE_NAME = "ziwhats_player_name_v1";
 const STORAGE_FORGE = "palitos_war_forge_best_v1";
@@ -963,7 +963,7 @@ const unlockAudio = () => resumePortalMusicIfNeeded();
 document.addEventListener("pointerdown", unlockAudio, { passive: true });
 document.addEventListener("keydown", unlockAudio, { passive: true });
 
-// ---- FRIENDS SYSTEM & DIRECT INVITES (NO ROOM CODE NEEDED) ----
+// ---- FRIENDS SYSTEM & DIRECT INVITES (SOLICITUDES POR NOMBRE EXACTO EN EL PORTAL) ----
 const fui = {
   btnOpen: $("btn-friends"),
   badge: $("friends-badge"),
@@ -973,15 +973,21 @@ const fui = {
   btnCopy: $("btn-copy-friend-code"),
   form: $("friends-add-form"),
   inputCode: $("friends-add-code"),
-  inputAlias: $("friends-add-alias"),
   err: $("friends-add-err"),
   reqHead: $("friends-req-head"),
   reqCount: $("friends-req-count"),
   reqList: $("friends-req-list"),
+  outHead: $("friends-out-head"),
+  outCount: $("friends-out-count"),
+  outList: $("friends-out-list"),
   listCount: $("friends-list-count"),
   list: $("friends-list"),
   netStatus: $("friends-net-status"),
   btnOnline: $("btn-friends-online"),
+  reqToast: $("friend-req-toast"),
+  reqToastMsg: $("friend-req-toast-msg"),
+  btnReqAccept: $("btn-req-toast-accept"),
+  btnReqReject: $("btn-req-toast-reject"),
   toast: $("invite-toast"),
   toastMsg: $("invite-toast-msg"),
   btnAccept: $("btn-invite-accept"),
@@ -989,6 +995,18 @@ const fui = {
 };
 
 let pendingInvite = null;
+let pendingFriendReq = null;
+function showFriendReqToast(req) {
+  if (!req || !fui.reqToast || !fui.reqToastMsg) return;
+  pendingFriendReq = req;
+  fui.reqToastMsg.innerHTML = `<strong>${escapeHtml(req.name)}</strong> quiere agregarte como amigo.`;
+  fui.reqToast.classList.remove("hidden");
+  sfxGuardUp();
+}
+function hideFriendReqToast() {
+  pendingFriendReq = null;
+  if (fui.reqToast) fui.reqToast.classList.add("hidden");
+}
 function showInviteToast(inv) {
   pendingInvite = inv;
   if (!fui.toast || !fui.toastMsg) return;
@@ -1014,7 +1032,7 @@ function acceptInviteFromPortal(inv) {
 }
 
 function renderFriendsUI(state) {
-  if (fui.myCode) fui.myCode.textContent = state.myCode;
+  if (fui.myCode) fui.myCode.textContent = playerName || state.myName || "Jugador";
   if (fui.badge) {
     fui.badge.textContent = String(state.pendingCount || 0);
     fui.badge.classList.toggle("hidden", !state.pendingCount);
@@ -1043,14 +1061,39 @@ function renderFriendsUI(state) {
           <span class="friends-dot online"></span>
           <div class="friends-row-txt">
             <strong>${escapeHtml(r.name)}</strong>
-            <span>${escapeHtml(r.code)}</span>
+            <span>Solicitud de amistad</span>
           </div>
         </div>
         <div class="friends-row-actions">
           <button type="button" class="friends-mini-btn ok" data-req-accept="${escapeHtml(r.code)}">Aceptar</button>
-          <button type="button" class="friends-mini-btn danger" data-req-reject="${escapeHtml(r.code)}">✕</button>
+          <button type="button" class="friends-mini-btn danger" data-req-reject="${escapeHtml(r.code)}">Rechazar</button>
         </div>`;
       fui.reqList.appendChild(li);
+    });
+  }
+
+  if (fui.outHead && fui.outList && fui.outCount) {
+    const outArr = state.outgoing || [];
+    const hasOut = outArr.length > 0;
+    fui.outHead.classList.toggle("hidden", !hasOut);
+    fui.outList.classList.toggle("hidden", !hasOut);
+    fui.outCount.textContent = String(outArr.length);
+    fui.outList.innerHTML = "";
+    outArr.forEach((o) => {
+      const li = document.createElement("li");
+      li.className = "friends-row";
+      li.innerHTML = `
+        <div class="friends-row-info">
+          <span class="friends-dot offline"></span>
+          <div class="friends-row-txt">
+            <strong>${escapeHtml(o.name)}</strong>
+            <span>Pendiente de aceptación</span>
+          </div>
+        </div>
+        <div class="friends-row-actions">
+          <button type="button" class="friends-mini-btn danger" data-out-cancel="${escapeHtml(o.name)}" title="Cancelar">✕</button>
+        </div>`;
+      fui.outList.appendChild(li);
     });
   }
 
@@ -1058,7 +1101,7 @@ function renderFriendsUI(state) {
     fui.listCount.textContent = String(state.friends.length);
     fui.list.innerHTML = "";
     if (!state.friends.length) {
-      fui.list.innerHTML = `<li class="friends-empty">Aún no tienes amigos añadidos. Comparte tu código <strong>${escapeHtml(state.myCode)}</strong> o añade el suyo arriba.</li>`;
+      fui.list.innerHTML = `<li class="friends-empty">Aún no tienes amigos. Busca arriba por <strong>nombre exacto</strong> para enviar una solicitud.</li>`;
       return;
     }
     state.friends.forEach((f) => {
@@ -1079,7 +1122,7 @@ function renderFriendsUI(state) {
           <span class="friends-dot ${escapeHtml(f.status)}"></span>
           <div class="friends-row-txt">
             <strong>${escapeHtml(f.name)}</strong>
-            <span>${escapeHtml(f.code)} · ${stLabel}</span>
+            <span>${stLabel}</span>
           </div>
         </div>
         <div class="friends-row-actions">
@@ -1096,6 +1139,7 @@ const friends = new FriendsService({
   status: "online",
   onChange: renderFriendsUI,
   onInvite: showInviteToast,
+  onRequest: showFriendReqToast,
   onToast: (t) => showToast(t, 2800)
 });
 
@@ -1115,12 +1159,12 @@ if (fui.btnClose) fui.btnClose.addEventListener("click", () => { sfxUiClick(); c
 if (fui.modal) fui.modal.addEventListener("click", (e) => { if (e.target === fui.modal) closeFriendsModal(); });
 if (fui.btnCopy) {
   fui.btnCopy.addEventListener("click", () => {
-    const code = friends.myCode;
+    const val = playerName || friends.myName;
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(code).catch(() => {});
+      navigator.clipboard.writeText(val).catch(() => {});
     }
     fui.btnCopy.textContent = "¡Copiado!";
-    showToast(`Código ${code} copiado`);
+    showToast(`Nombre "${val}" copiado`);
     setTimeout(() => { if (fui.btnCopy) fui.btnCopy.textContent = "Copiar"; }, 1400);
   });
 }
@@ -1128,7 +1172,7 @@ if (fui.btnOnline) fui.btnOnline.addEventListener("click", () => { sfxUiClick();
 if (fui.form) {
   fui.form.addEventListener("submit", (e) => {
     e.preventDefault();
-    const res = friends.addFriendByCode(fui.inputCode ? fui.inputCode.value : "", fui.inputAlias ? fui.inputAlias.value : "");
+    const res = friends.sendFriendRequestByName(fui.inputCode ? fui.inputCode.value : "");
     if (!res.ok) {
       if (fui.err) fui.err.textContent = res.error;
       sfxBlocked();
@@ -1136,7 +1180,6 @@ if (fui.form) {
     }
     if (fui.err) fui.err.textContent = "";
     if (fui.inputCode) fui.inputCode.value = "";
-    if (fui.inputAlias) fui.inputAlias.value = "";
     sfxUiClick();
   });
 }
@@ -1144,8 +1187,21 @@ if (fui.reqList) {
   fui.reqList.addEventListener("click", (e) => {
     const acc = e.target.closest("[data-req-accept]");
     const rej = e.target.closest("[data-req-reject]");
-    if (acc) { sfxUiClick(); friends.acceptRequest(acc.dataset.reqAccept); }
-    else if (rej) { sfxUiClick(); friends.rejectRequest(rej.dataset.reqReject); }
+    if (acc) {
+      sfxUiClick();
+      friends.acceptRequest(acc.dataset.reqAccept);
+      if (pendingFriendReq && pendingFriendReq.code === acc.dataset.reqAccept) hideFriendReqToast();
+    } else if (rej) {
+      sfxUiClick();
+      friends.rejectRequest(rej.dataset.reqReject);
+      if (pendingFriendReq && pendingFriendReq.code === rej.dataset.reqReject) hideFriendReqToast();
+    }
+  });
+}
+if (fui.outList) {
+  fui.outList.addEventListener("click", (e) => {
+    const cBtn = e.target.closest("[data-out-cancel]");
+    if (cBtn) { sfxUiClick(); friends.cancelOutgoingRequest(cBtn.dataset.outCancel); }
   });
 }
 if (fui.list) {
@@ -1159,6 +1215,22 @@ if (fui.list) {
       sfxUiClick();
       friends.removeFriend(rBtn.dataset.frRemove);
     }
+  });
+}
+if (fui.btnReqAccept) {
+  fui.btnReqAccept.addEventListener("click", () => {
+    if (!pendingFriendReq) return;
+    sfxUiClick();
+    friends.acceptRequest(pendingFriendReq.code);
+    hideFriendReqToast();
+  });
+}
+if (fui.btnReqReject) {
+  fui.btnReqReject.addEventListener("click", () => {
+    if (!pendingFriendReq) return;
+    sfxUiClick();
+    friends.rejectRequest(pendingFriendReq.code);
+    hideFriendReqToast();
   });
 }
 if (fui.btnAccept) fui.btnAccept.addEventListener("click", () => { sfxUiClick(); acceptInviteFromPortal(pendingInvite); });

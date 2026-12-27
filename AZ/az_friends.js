@@ -6,16 +6,28 @@
 export const STORAGE_FRIEND_CODE = "ziwhats_friend_code_v1";
 export const STORAGE_FRIENDS = "ziwhats_friends_v1";
 export const STORAGE_FRIEND_REQS = "ziwhats_friend_reqs_v1";
+export const STORAGE_FRIEND_OUT = "ziwhats_friend_out_v1";
 export const FRIENDS_BC_NAME = "ziwhats_friends_bus_v1";
 
 const PEERJS_CDN = "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js";
 const PEER_PREFIX = "ziwhats-fr-";
+const NAME_PEER_PREFIX = "ziwhats-nm-";
 const ICE_SERVERS = [
   { urls: "stun:stun.l.google.com:19302" },
   { urls: "stun:stun1.l.google.com:19302" },
   { urls: "stun:stun2.l.google.com:19302" }
 ];
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function nameToPeerId(rawName) {
+  const s = String(rawName || "").trim();
+  if (!s) return "";
+  let hex = "";
+  for (let i = 0; i < s.length; i++) {
+    hex += s.charCodeAt(i).toString(16).padStart(4, "0");
+  }
+  return `${NAME_PEER_PREFIX}${hex}`;
+}
 
 function safeReadJson(key, fallback) {
   try {
@@ -116,6 +128,7 @@ export class FriendsService {
   constructor(options = {}) {
     this.onChange = typeof options.onChange === "function" ? options.onChange : () => {};
     this.onInvite = typeof options.onInvite === "function" ? options.onInvite : () => {};
+    this.onRequest = typeof options.onRequest === "function" ? options.onRequest : () => {};
     this.onToast = typeof options.onToast === "function" ? options.onToast : () => {};
 
     let savedCode = normalizeFriendCode(safeReadStr(STORAGE_FRIEND_CODE, ""));
@@ -157,8 +170,14 @@ export class FriendsService {
           }))
       : [];
 
+    const storedOut = safeReadJson(STORAGE_FRIEND_OUT, []);
+    this.outgoing = Array.isArray(storedOut)
+      ? storedOut.filter((o) => o && o.name).map((o) => ({ name: String(o.name).trim().slice(0, 16), ts: Number(o.ts) || Date.now() }))
+      : [];
+
     this.bc = null;
     this.peer = null;
+    this.namePeer = null;
     this.peerConnecting = false;
     this.onlineReady = false;
     this.heartbeatId = null;
@@ -214,9 +233,26 @@ export class FriendsService {
       this.bc = null;
     }
     if (this.peer) { try { this.peer.destroy(); } catch {} this.peer = null; }
+    if (this.namePeer) { try { this.namePeer.destroy(); } catch {} this.namePeer = null; }
     this.onlineReady = false;
     this.peerConnecting = false;
     this.started = false;
+  }
+
+  _bindNamePeer() {
+    if (typeof window === "undefined" || !window.Peer || !this.myName || this.myName === "Jugador") return;
+    const desiredId = nameToPeerId(this.myName);
+    if (!desiredId) return;
+    if (this.namePeer && this.namePeer.id === desiredId) return;
+    if (this.namePeer) { try { this.namePeer.destroy(); } catch {} this.namePeer = null; }
+    try {
+      const np = new window.Peer(desiredId, { config: { iceServers: ICE_SERVERS } });
+      this.namePeer = np;
+      np.on("connection", (conn) => {
+        conn.on("data", (data) => this._handleMessage(data, "peer"));
+      });
+      np.on("error", () => {});
+    } catch {}
   }
 
   async connectOnline() {
@@ -225,7 +261,11 @@ export class FriendsService {
     this._emitChange();
     try {
       const Peer = await loadPeerJSOnce();
-      if (this.peer) { this.peerConnecting = false; return true; }
+      if (this.peer) {
+        this._bindNamePeer();
+        this.peerConnecting = false;
+        return true;
+      }
       return await new Promise((resolve) => {
         let settled = false;
         const done = (ok) => {
@@ -243,6 +283,7 @@ export class FriendsService {
         const timer = setTimeout(() => done(false), 6000);
         peer.on("open", () => {
           clearTimeout(timer);
+          this._bindNamePeer();
           done(true);
           // Pide presencia a los amigos guardados (sin bloquear si no están)
           this.friends.forEach((f) => {
@@ -276,6 +317,7 @@ export class FriendsService {
     const cleaned = String(name || "").trim().slice(0, 16);
     if (!cleaned) return;
     this.myName = cleaned;
+    if (this.onlineReady) this._bindNamePeer();
     this._broadcastLocal({ type: "ping", fromCode: this.myCode, fromName: this.myName, ...this.presence, ts: Date.now() });
   }
 
@@ -287,18 +329,21 @@ export class FriendsService {
   }
 
   getState() {
+    const sorted = this.friends.slice().sort((a, b) => {
+      const aOn = a.status !== "offline" ? 1 : 0;
+      const bOn = b.status !== "offline" ? 1 : 0;
+      if (aOn !== bOn) return bOn - aOn;
+      return a.name.localeCompare(b.name);
+    });
     return {
       myCode: this.myCode,
       myName: this.myName,
       onlineReady: this.onlineReady,
       peerConnecting: this.peerConnecting,
-      friends: this.friends.slice().sort((a, b) => {
-        const aOn = a.status !== "offline" ? 1 : 0;
-        const bOn = b.status !== "offline" ? 1 : 0;
-        if (aOn !== bOn) return bOn - aOn;
-        return a.name.localeCompare(b.name);
-      }),
+      friends: sorted,
+      onlineFriends: sorted.filter((f) => f.status !== "offline"),
       requests: this.requests.slice().sort((a, b) => b.ts - a.ts),
+      outgoing: this.outgoing.slice().sort((a, b) => b.ts - a.ts),
       pendingCount: this.requests.length
     };
   }
@@ -306,6 +351,7 @@ export class FriendsService {
   _persist() {
     safeWriteJson(STORAGE_FRIENDS, this.friends);
     safeWriteJson(STORAGE_FRIEND_REQS, this.requests);
+    safeWriteJson(STORAGE_FRIEND_OUT, this.outgoing);
   }
 
   _emitChange() {
@@ -317,11 +363,11 @@ export class FriendsService {
     try { this.bc.postMessage(msg); } catch {}
   }
 
-  _sendPeer(targetCode, msg) {
+  _sendPeerById(peerId, msg) {
     return new Promise((resolve) => {
-      if (!this.peer || !this.onlineReady || !targetCode) { resolve(false); return; }
+      if (!this.peer || !this.onlineReady || !peerId) { resolve(false); return; }
       try {
-        const conn = this.peer.connect(`${PEER_PREFIX}${cleanPeerKey(targetCode)}`, { reliable: true });
+        const conn = this.peer.connect(peerId, { reliable: true });
         let done = false;
         const finish = (ok) => {
           if (done) return;
@@ -344,6 +390,10 @@ export class FriendsService {
     });
   }
 
+  _sendPeer(targetCode, msg) {
+    return this._sendPeerById(`${PEER_PREFIX}${cleanPeerKey(targetCode)}`, msg);
+  }
+
   async _sendTo(targetCode, msg) {
     const payload = { ...msg, toCode: targetCode, fromCode: this.myCode, fromName: this.myName, ts: Date.now() };
     this._broadcastLocal(payload);
@@ -357,6 +407,62 @@ export class FriendsService {
       });
     }
     return { sentLocal: !!this.bc, sentOnline: peerOk };
+  }
+
+  sendFriendRequestByName(rawName) {
+    const targetName = String(rawName || "").trim().slice(0, 16);
+    if (targetName.length < 2) return { ok: false, error: "Escribe el nombre exacto del jugador (mín. 2 letras)." };
+    if (targetName === this.myName) return { ok: false, error: "No puedes enviarte una solicitud a ti mismo." };
+    if (this.friends.some((f) => f.name === targetName)) {
+      return { ok: false, error: `${targetName} ya está en tu lista de amigos.` };
+    }
+    // Si ya te envió solicitud con ese nombre exacto, acéptala directamente
+    const incoming = this.requests.find((r) => r.name === targetName);
+    if (incoming) {
+      this.acceptRequest(incoming.code);
+      return { ok: true, accepted: true, name: targetName };
+    }
+    const existingOut = this.outgoing.find((o) => o.name === targetName);
+    if (!existingOut) {
+      this.outgoing.push({ name: targetName, ts: Date.now() });
+    } else {
+      existingOut.ts = Date.now();
+    }
+    this._persist();
+    this._emitChange();
+    const payload = {
+      type: "friend_req_by_name",
+      targetName,
+      fromCode: this.myCode,
+      fromName: this.myName,
+      ...this.presence,
+      ts: Date.now()
+    };
+    this._broadcastLocal(payload);
+    const targetPeerId = nameToPeerId(targetName);
+    if (targetPeerId) {
+      if (this.peer && this.onlineReady) {
+        this._sendPeerById(targetPeerId, payload).catch(() => {});
+      } else {
+        this.connectOnline().then((ok) => {
+          if (ok) this._sendPeerById(targetPeerId, payload).catch(() => {});
+        });
+      }
+    }
+    this.onToast(`📨 Solicitud enviada a ${targetName}`);
+    return { ok: true, sent: true, name: targetName };
+  }
+
+  cancelOutgoingRequest(rawName) {
+    const targetName = String(rawName || "").trim();
+    const before = this.outgoing.length;
+    this.outgoing = this.outgoing.filter((o) => o.name !== targetName);
+    if (this.outgoing.length !== before) {
+      this._persist();
+      this._emitChange();
+      return true;
+    }
+    return false;
   }
 
   addFriendByCode(rawCode, optionalAlias = "") {
@@ -375,7 +481,6 @@ export class FriendsService {
       return { ok: true, already: true, friend: existing };
     }
 
-    // Si había una solicitud pendiente de ese mismo código, acéptala automáticamente
     const reqIdx = this.requests.findIndex((r) => r.code === code);
     if (reqIdx >= 0) {
       const req = this.requests[reqIdx];
@@ -419,6 +524,7 @@ export class FriendsService {
     if (idx < 0) return false;
     const req = this.requests[idx];
     this.requests.splice(idx, 1);
+    this.outgoing = this.outgoing.filter((o) => o.name !== req.name);
     if (!this.friends.some((f) => f.code === code)) {
       this.friends.push({
         code,
@@ -441,9 +547,11 @@ export class FriendsService {
     const code = normalizeFriendCode(rawCode);
     const idx = this.requests.findIndex((r) => r.code === code);
     if (idx < 0) return false;
+    const req = this.requests[idx];
     this.requests.splice(idx, 1);
     this._persist();
     this._emitChange();
+    this._sendTo(code, { type: "friend_reject", targetName: req.name });
     return true;
   }
 
@@ -521,7 +629,11 @@ export class FriendsService {
       return;
     }
 
-    if (data.type === "friend_req") {
+    if (data.type === "friend_req" || data.type === "friend_req_by_name") {
+      if (data.type === "friend_req_by_name") {
+        const target = String(data.targetName || "").trim();
+        if (!target || target !== this.myName) return;
+      }
       const existing = this.friends.find((f) => f.code === fromCode);
       if (existing) {
         existing.name = fromName;
@@ -533,16 +645,26 @@ export class FriendsService {
         return;
       }
       if (!this.requests.some((r) => r.code === fromCode)) {
-        this.requests.push({ code: fromCode, name: fromName, ts: Date.now() });
+        const reqObj = { code: fromCode, name: fromName, ts: Date.now() };
+        this.requests.push(reqObj);
         this._persist();
         this._emitChange();
+        this.onRequest(reqObj);
         this.onToast(`👥 Solicitud de amistad de ${fromName}`);
       }
       return;
     }
 
+    if (data.type === "friend_reject") {
+      this.outgoing = this.outgoing.filter((o) => o.name !== fromName);
+      this._persist();
+      this._emitChange();
+      return;
+    }
+
     if (data.type === "friend_accept") {
       this.requests = this.requests.filter((r) => r.code !== fromCode);
+      this.outgoing = this.outgoing.filter((o) => o.name !== fromName);
       const fr = this.friends.find((f) => f.code === fromCode);
       if (fr) {
         fr.name = fromName;

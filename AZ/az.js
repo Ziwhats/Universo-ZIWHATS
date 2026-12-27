@@ -5,18 +5,18 @@
 // campana+zumbido + número romano en fuego que viaja a la esquina inferior izquierda,
 // sin botiquín en multijugador (reanimación por compañero sin que ninguno dispare) y marcador final "Aceptar el fin".
 
-import { buildAllSprites, DIRS_8, PAL } from "./az_sprites.js?v=20261227c";
+import { buildAllSprites, DIRS_8, PAL } from "./az_sprites.js?v=20261227d";
 import {
   WORLD_W, WORLD_H, AV_AREQUIPA, PARQUE_KENNEDY, CALLE_PIZZAS,
   LAMP_POSTS, PARK_TREES,
   createMirafloresBuildings, createPoliceBodies, createWorldWeapons, MirafloresChunkRenderer, drawBuildingRoof
-} from "./az_map.js?v=20261227c";
+} from "./az_map.js?v=20261227d";
 import {
   ROUNDS_W, ROUNDS_H, MALL_W, MALL_H, PATIO_RECT, MP_MAPS, WEAPON_CATALOG,
   createRoundsHouse, buildRoundsHouseCanvas, createMallMap, buildMallFloorCanvas, drawHologramWeapon, drawAmmoCrate
-} from "./az_rounds.js?v=20261227c";
-import { GreenLabLobby } from "./az_lobby.js?v=20261227c";
-import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227c";
+} from "./az_rounds.js?v=20261227d";
+import { GreenLabLobby } from "./az_lobby.js?v=20261227d";
+import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227d";
 
 const VIEW_W = 1280;
 const VIEW_H = 720;
@@ -176,6 +176,7 @@ const elTbtnAds = document.getElementById("tbtn-ads");
 
 const elBleedVignette = document.getElementById("az-bleed-vignette");
 const elLobbyMusic = document.getElementById("az-lobby-music");
+const elRoundsMusic = document.getElementById("az-rounds-music");
 const elBtnLobbyMusic = document.getElementById("btn-lobby-music");
 const elJoySliders = document.getElementById("az-joy-sliders");
 const elKeybindsPanel = document.getElementById("az-keybinds-panel");
@@ -514,13 +515,40 @@ function stopLobbyMusic() {
   if (!elLobbyMusic) return;
   try { elLobbyMusic.pause(); elLobbyMusic.currentTime = 0; } catch {}
 }
+
+// ---- MÚSICA "Ambiente_rondas" AL ENTRAR A PARTIDA POR RONDAS ----
+const ROUNDS_MUSIC_CANDIDATES = ["audio/Ambiente_rondas.mp3", "Ambiente_rondas.mp3", "audio/Ambiente_rondas.ogg", "Ambiente_rondas.ogg"];
+let roundsMusicIdx = 0;
+if (elRoundsMusic) {
+  elRoundsMusic.volume = 0.36;
+  elRoundsMusic.src = ROUNDS_MUSIC_CANDIDATES[0];
+  elRoundsMusic.addEventListener("error", () => {
+    roundsMusicIdx++;
+    if (roundsMusicIdx < ROUNDS_MUSIC_CANDIDATES.length) {
+      elRoundsMusic.src = ROUNDS_MUSIC_CANDIDATES[roundsMusicIdx];
+      if (gameMode === "rounds" && !lobbyMusicMuted) elRoundsMusic.play().catch(() => {});
+    }
+  });
+}
+function startRoundsMusic() {
+  if (!elRoundsMusic || lobbyMusicMuted || roundsMusicIdx >= ROUNDS_MUSIC_CANDIDATES.length) return;
+  try {
+    if (elRoundsMusic.paused) elRoundsMusic.play().catch(() => {});
+  } catch {}
+}
+function stopRoundsMusic() {
+  if (!elRoundsMusic) return;
+  try { elRoundsMusic.pause(); elRoundsMusic.currentTime = 0; } catch {}
+}
+
 if (elBtnLobbyMusic) {
   elBtnLobbyMusic.addEventListener("click", () => {
     lobbyMusicMuted = !lobbyMusicMuted;
     try { localStorage.setItem(STORAGE_LOBBY_MUSIC, lobbyMusicMuted ? "0" : "1"); } catch {}
     syncLobbyMusicBtn();
-    if (lobbyMusicMuted) stopLobbyMusic();
+    if (lobbyMusicMuted) { stopLobbyMusic(); stopRoundsMusic(); }
     else if (gameMode === "lobby") startLobbyMusic();
+    else if (gameMode === "rounds") startRoundsMusic();
   });
 }
 syncLobbyMusicBtn();
@@ -1663,6 +1691,31 @@ function queueRound(n) {
   }
   syncHUD();
 }
+function getUnlockedRoundsRooms() {
+  const unlockedRooms = new Set();
+  if (!roundsHouse) return unlockedRooms;
+  const links = roundsHouse.doorLinks || {};
+  const openDoors = (roundsHouse.doors || []).filter((d) => d.open && links[d.id]);
+  const seeds = roundsHouse.mapId === "mall"
+    ? ["plaza", "gallery2", "arcade", "elec"]
+    : ["central"];
+  const queue = [...seeds];
+  seeds.forEach((s) => unlockedRooms.add(s));
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    for (let i = 0; i < openDoors.length; i++) {
+      const pair = links[openDoors[i].id];
+      if (!pair) continue;
+      const [a, b] = pair;
+      const nxt = a === cur ? b : (b === cur ? a : null);
+      if (nxt && !unlockedRooms.has(nxt)) {
+        unlockedRooms.add(nxt);
+        queue.push(nxt);
+      }
+    }
+  }
+  return unlockedRooms;
+}
 function spawnRoundZombie(type) {
   const cfg = ZOMBIE_TYPES[type];
   const hpMult = 1 + (roundNum - 1) * 0.35;
@@ -1673,17 +1726,31 @@ function spawnRoundZombie(type) {
   // ¡Velocidad discreta: SOLO caminan o corren!
   const fixedSpeed = isRunner ? (cfg.mpRun || 112) : (cfg.mpWalk || 50);
 
-  // Todos los zombies (normales, especiales y coloso) entran desde las ventanas exteriores
+  // SOLO habitaciones desbloqueadas y las ventanas exteriores más cercanas a jugadores activos!
   const allWins = (roundsHouse && roundsHouse.windows) ? roundsHouse.windows : [];
-  const activeFloors = new Set([player.floor || 0, ...Object.values(remotePeers).map((p) => p.floor || 0)]);
-  let winPool = allWins.filter((w) => activeFloors.has(w.floor || 0));
+  const unlockedRooms = getUnlockedRoundsRooms();
+  const activePlayers = [player, ...Object.values(remotePeers).filter((p) => !p.dead)].filter((p) => p && !p.dead);
+  const refPlayers = activePlayers.length > 0 ? activePlayers : [player];
+  const activeFloors = new Set(refPlayers.map((p) => p.floor || 0));
+
+  let winPool = allWins.filter((w) => (!w.room || unlockedRooms.has(w.room)) && activeFloors.has(w.floor || 0));
+  if (!winPool.length) winPool = allWins.filter((w) => !w.room || unlockedRooms.has(w.room));
   if (!winPool.length) winPool = allWins;
-  // Preferir ventanas cercanas al área accesible de los jugadores (evita salas cerradas en R1)
-  const nearPool = winPool.filter((w) => Math.hypot(w.inX - player.x, w.inY - player.y) < 920);
-  if (nearPool.length && Math.random() < 0.72) winPool = nearPool;
 
   if (winPool.length > 0) {
-    const wn = winPool[Math.floor(Math.random() * winPool.length)];
+    // Ordenar por distancia mínima a cualquiera de los jugadores activos y elegir entre las más cercanas
+    const scored = winPool.map((w) => {
+      let bestD = Infinity;
+      for (let i = 0; i < refPlayers.length; i++) {
+        const rp = refPlayers[i];
+        const floorPen = ((w.floor || 0) === (rp.floor || 0)) ? 0 : 900;
+        const d = Math.hypot(w.inX - rp.x, w.inY - rp.y) + floorPen;
+        if (d < bestD) bestD = d;
+      }
+      return { w, d: bestD };
+    }).sort((a, b) => a.d - b.d);
+    const pickCount = Math.min(scored.length, Math.max(2, Math.min(4, activePlayers.length + 1)));
+    const wn = scored[Math.floor(Math.random() * pickCount)].w;
     const entryAng = Math.atan2(wn.inY - wn.outY, wn.inX - wn.outX);
     zombies.push({
       uid: `z_${nextZombieUid++}`,
@@ -1994,6 +2061,7 @@ function hideAllScreens() {
 }
 function goToStartScreen() {
   stopLobbyMusic();
+  stopRoundsMusic();
   clearLoadingBarrierTimers();
   loadBarrierActive = false; loadCompleteCb = null;
   if (lobby) lobby.leave();
@@ -2102,6 +2170,8 @@ function startSoloGame() {
 
 function startRoundsGame(withWakeBlink = false) {
   gameMode = "rounds";
+  stopLobbyMusic();
+  startRoundsMusic();
   loadRoundsMap(selectedMpMap);
   const spawnX = roundsHouse.mapId === "mall" ? 1200 : 1140;
   const spawnY = roundsHouse.mapId === "mall" ? 1080 : 1080;
@@ -3535,7 +3605,7 @@ function update(dt) {
     const wantsRun = runInput && player.moving && !player.exhausted;
     player.running = wantsRun;
     if (wantsRun) {
-      player.stamina = Math.max(0, player.stamina - dt * 28);
+      player.stamina = Math.max(0, player.stamina - dt * 21.8);
       if (player.stamina <= 0 && !player.exhausted) {
         player.exhausted = true;
         exhaustStartTime = performance.now();
@@ -4850,22 +4920,15 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-// ---- SISTEMA DE AMIGOS E INVITACIONES DIRECTAS (SIN CÓDIGO DE SALA) ----
+// ---- INVITAR AMIGOS DEL PORTAL (SIN AGREGAR EN AZ · EN LÍNEA / TODOS) ----
 const elBtnLobbyFriends = document.getElementById("btn-lobby-friends");
 const elAzFriendsBadge = document.getElementById("az-friends-badge");
 const elPauseFriendsBtn = document.getElementById("az-pause-friends-btn");
 const elAzFriendsModal = document.getElementById("az-friends-modal");
 const elBtnAzFriendsClose = document.getElementById("btn-az-friends-close");
 const elBtnAzFriendsCloseX = document.getElementById("btn-az-friends-close-x");
-const elAzFriendsMyCode = document.getElementById("az-friends-my-code");
-const elBtnAzCopyFriendCode = document.getElementById("btn-az-copy-friend-code");
-const elAzFriendsAddForm = document.getElementById("az-friends-add-form");
-const elAzFriendsAddCode = document.getElementById("az-friends-add-code");
-const elAzFriendsAddAlias = document.getElementById("az-friends-add-alias");
-const elAzFriendsAddErr = document.getElementById("az-friends-add-err");
-const elAzFriendsReqHead = document.getElementById("az-friends-req-head");
-const elAzFriendsReqCount = document.getElementById("az-friends-req-count");
-const elAzFriendsReqList = document.getElementById("az-friends-req-list");
+const elAzFriendsOnlineCount = document.getElementById("az-friends-online-count");
+const elAzFriendsOnlineList = document.getElementById("az-friends-online-list");
 const elAzFriendsListCount = document.getElementById("az-friends-list-count");
 const elAzFriendsList = document.getElementById("az-friends-list");
 const elAzFriendsNetStatus = document.getElementById("az-friends-net-status");
@@ -4874,6 +4937,18 @@ const elAzInviteToast = document.getElementById("az-invite-toast");
 const elAzInviteToastMsg = document.getElementById("az-invite-toast-msg");
 const elBtnAzInviteAccept = document.getElementById("btn-az-invite-accept");
 const elBtnAzInviteIgnore = document.getElementById("btn-az-invite-ignore");
+
+const SAD_ZOMBIE_SVG = `<svg class="az-sad-zombie-ico" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <rect x="3" y="2" width="10" height="10" rx="1" fill="#4ade80" stroke="#14532d" stroke-width="1"/>
+  <rect x="3" y="1" width="10" height="3" fill="#166534"/>
+  <rect x="5" y="6" width="2" height="2" fill="#0f172a"/>
+  <rect x="9" y="6" width="2" height="2" fill="#0f172a"/>
+  <rect x="5" y="8" width="1" height="2" fill="#7dd3fc"/>
+  <rect x="6" y="10" width="4" height="1" fill="#14532d"/>
+  <rect x="5" y="11" width="1" height="1" fill="#14532d"/>
+  <rect x="10" y="11" width="1" height="1" fill="#14532d"/>
+  <rect x="4" y="12" width="8" height="3" fill="#334155" stroke="#0f172a" stroke-width="0.6"/>
+</svg>`;
 
 let pendingAzInvite = null;
 function showAzInviteToast(inv) {
@@ -4902,6 +4977,7 @@ function joinInvitedRoomDirect(roomCode, mapId) {
   if (elLobbyMapLbl) elLobbyMapLbl.textContent = cleanMap === "mall" ? "Centro comercial" : "La mansión";
   document.querySelectorAll("[data-mp-map]").forEach((b) => b.classList.toggle("active", b.dataset.mpMap === cleanMap));
   if (elLobbyScreen) elLobbyScreen.classList.remove("hidden", "cinematic");
+  stopRoundsMusic();
   startLobbyMusic();
   if (lobby) {
     lobby.setMap(cleanMap);
@@ -4910,11 +4986,42 @@ function joinInvitedRoomDirect(roomCode, mapId) {
   azFriends.setPresence({ status: "lobby", roomCode: cleanRoom, mapId: cleanMap });
 }
 
+function buildAzFriendRow(f) {
+  const li = document.createElement("li");
+  li.className = "az-friends-row";
+  const stLabel = f.status === "lobby"
+    ? (f.roomCode ? "En sala A-Z" : "En lobby")
+    : f.status === "playing"
+      ? "En partida"
+      : f.status === "online"
+        ? "En línea"
+        : "Desconectado";
+  const joinBtn = (f.roomCode && f.roomCode.length === 7 && f.roomCode !== currentRoomCode)
+    ? `<button type="button" class="az-fr-btn" data-az-fr-join="${escapeHtml(f.roomCode)}" data-az-fr-map="${escapeHtml(f.mapId || "mansion")}">Unirse</button>`
+    : "";
+  li.innerHTML = `
+    <div class="az-fr-info">
+      <span class="az-fr-dot ${escapeHtml(f.status)}"></span>
+      <div class="az-fr-txt">
+        <strong>${escapeHtml(f.name)}</strong>
+        <span>${stLabel}</span>
+      </div>
+    </div>
+    <div class="az-fr-actions">
+      ${joinBtn}
+      <button type="button" class="az-fr-btn ok" data-az-fr-invite="${escapeHtml(f.code)}">Invitar</button>
+    </div>`;
+  return li;
+}
+
 function renderAzFriendsUI(state) {
-  if (elAzFriendsMyCode) elAzFriendsMyCode.textContent = state.myCode;
+  const onlineArr = Array.isArray(state.onlineFriends)
+    ? state.onlineFriends
+    : state.friends.filter((f) => f.status !== "offline");
+
   if (elAzFriendsBadge) {
-    elAzFriendsBadge.textContent = String(state.pendingCount || 0);
-    elAzFriendsBadge.classList.toggle("hidden", !state.pendingCount);
+    elAzFriendsBadge.textContent = String(onlineArr.length);
+    elAzFriendsBadge.classList.toggle("hidden", onlineArr.length === 0);
   }
   if (elAzFriendsNetStatus) {
     if (state.onlineReady) elAzFriendsNetStatus.textContent = "🟢 Online + local activo";
@@ -4926,66 +5033,24 @@ function renderAzFriendsUI(state) {
     elBtnAzFriendsOnline.disabled = !!state.peerConnecting;
   }
 
-  if (elAzFriendsReqHead && elAzFriendsReqList && elAzFriendsReqCount) {
-    const hasReqs = state.requests.length > 0;
-    elAzFriendsReqHead.classList.toggle("hidden", !hasReqs);
-    elAzFriendsReqList.classList.toggle("hidden", !hasReqs);
-    elAzFriendsReqCount.textContent = String(state.requests.length);
-    elAzFriendsReqList.innerHTML = "";
-    state.requests.forEach((r) => {
-      const li = document.createElement("li");
-      li.className = "az-friends-row";
-      li.innerHTML = `
-        <div class="az-fr-info">
-          <span class="az-fr-dot online"></span>
-          <div class="az-fr-txt">
-            <strong>${escapeHtml(r.name)}</strong>
-            <span>${escapeHtml(r.code)}</span>
-          </div>
-        </div>
-        <div class="az-fr-actions">
-          <button type="button" class="az-fr-btn ok" data-az-req-accept="${escapeHtml(r.code)}">Aceptar</button>
-          <button type="button" class="az-fr-btn danger" data-az-req-reject="${escapeHtml(r.code)}">✕</button>
-        </div>`;
-      elAzFriendsReqList.appendChild(li);
-    });
+  if (elAzFriendsOnlineList && elAzFriendsOnlineCount) {
+    elAzFriendsOnlineCount.textContent = String(onlineArr.length);
+    elAzFriendsOnlineList.innerHTML = "";
+    if (!onlineArr.length) {
+      elAzFriendsOnlineList.innerHTML = `<li class="az-friends-empty az-sad-zombie-empty">${SAD_ZOMBIE_SVG}<span>lo sentimos, no hay sobrevivientes ahora</span></li>`;
+    } else {
+      onlineArr.forEach((f) => elAzFriendsOnlineList.appendChild(buildAzFriendRow(f)));
+    }
   }
 
   if (elAzFriendsList && elAzFriendsListCount) {
     elAzFriendsListCount.textContent = String(state.friends.length);
     elAzFriendsList.innerHTML = "";
     if (!state.friends.length) {
-      elAzFriendsList.innerHTML = `<li class="az-friends-empty">Añade el código <strong>ZW-XXXXX</strong> de tus amigos para invitarlos con un clic.</li>`;
+      elAzFriendsList.innerHTML = `<li class="az-friends-empty">Aún no tienes amigos en tu lista del portal.</li>`;
       return;
     }
-    state.friends.forEach((f) => {
-      const li = document.createElement("li");
-      li.className = "az-friends-row";
-      const stLabel = f.status === "lobby"
-        ? (f.roomCode ? "En sala A-Z" : "En lobby")
-        : f.status === "playing"
-          ? "En partida"
-          : f.status === "online"
-            ? "En línea"
-            : "Desconectado";
-      const joinBtn = (f.roomCode && f.roomCode.length === 7 && f.roomCode !== currentRoomCode)
-        ? `<button type="button" class="az-fr-btn" data-az-fr-join="${escapeHtml(f.roomCode)}" data-az-fr-map="${escapeHtml(f.mapId || "mansion")}">Unirse</button>`
-        : "";
-      li.innerHTML = `
-        <div class="az-fr-info">
-          <span class="az-fr-dot ${escapeHtml(f.status)}"></span>
-          <div class="az-fr-txt">
-            <strong>${escapeHtml(f.name)}</strong>
-            <span>${escapeHtml(f.code)} · ${stLabel}</span>
-          </div>
-        </div>
-        <div class="az-fr-actions">
-          ${joinBtn}
-          <button type="button" class="az-fr-btn ok" data-az-fr-invite="${escapeHtml(f.code)}">Invitar</button>
-          <button type="button" class="az-fr-btn danger" data-az-fr-remove="${escapeHtml(f.code)}" title="Eliminar">✕</button>
-        </div>`;
-      elAzFriendsList.appendChild(li);
-    });
+    state.friends.forEach((f) => elAzFriendsList.appendChild(buildAzFriendRow(f)));
   }
 }
 
@@ -5007,7 +5072,6 @@ function openAzFriendsModal(open) {
   if (!elAzFriendsModal) return;
   elAzFriendsModal.classList.toggle("hidden", !open);
   if (open) {
-    if (elAzFriendsAddErr) elAzFriendsAddErr.textContent = "";
     azFriends.setName((elLobbyNameInput ? elLobbyNameInput.value : "").trim() || survivorName || "Superviviente");
     renderAzFriendsUI(azFriends.getState());
     azFriends.connectOnline().catch(() => {});
@@ -5030,51 +5094,21 @@ async function inviteFriendDirect(friendCode) {
   syncFriendsPresence();
 }
 
+function handleAzFriendListClick(e) {
+  const inv = e.target.closest("[data-az-fr-invite]");
+  const jn = e.target.closest("[data-az-fr-join]");
+  if (inv) inviteFriendDirect(inv.dataset.azFrInvite);
+  else if (jn) { openAzFriendsModal(false); joinInvitedRoomDirect(jn.dataset.azFrJoin, jn.dataset.azFrMap); }
+}
+
 if (elBtnLobbyFriends) elBtnLobbyFriends.addEventListener("click", () => openAzFriendsModal(true));
 if (elPauseFriendsBtn) elPauseFriendsBtn.addEventListener("click", () => openAzFriendsModal(true));
 if (elBtnAzFriendsClose) elBtnAzFriendsClose.addEventListener("click", () => openAzFriendsModal(false));
 if (elBtnAzFriendsCloseX) elBtnAzFriendsCloseX.addEventListener("click", () => openAzFriendsModal(false));
 if (elAzFriendsModal) elAzFriendsModal.addEventListener("click", (e) => { if (e.target === elAzFriendsModal) openAzFriendsModal(false); });
-if (elBtnAzCopyFriendCode) {
-  elBtnAzCopyFriendCode.addEventListener("click", () => {
-    const code = azFriends.myCode;
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).catch(() => {});
-    elBtnAzCopyFriendCode.textContent = "¡Copiado!";
-    setTimeout(() => { if (elBtnAzCopyFriendCode) elBtnAzCopyFriendCode.textContent = "Copiar"; }, 1400);
-  });
-}
 if (elBtnAzFriendsOnline) elBtnAzFriendsOnline.addEventListener("click", () => azFriends.connectOnline());
-if (elAzFriendsAddForm) {
-  elAzFriendsAddForm.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const res = azFriends.addFriendByCode(elAzFriendsAddCode ? elAzFriendsAddCode.value : "", elAzFriendsAddAlias ? elAzFriendsAddAlias.value : "");
-    if (!res.ok) {
-      if (elAzFriendsAddErr) elAzFriendsAddErr.textContent = res.error;
-      return;
-    }
-    if (elAzFriendsAddErr) elAzFriendsAddErr.textContent = "";
-    if (elAzFriendsAddCode) elAzFriendsAddCode.value = "";
-    if (elAzFriendsAddAlias) elAzFriendsAddAlias.value = "";
-  });
-}
-if (elAzFriendsReqList) {
-  elAzFriendsReqList.addEventListener("click", (e) => {
-    const acc = e.target.closest("[data-az-req-accept]");
-    const rej = e.target.closest("[data-az-req-reject]");
-    if (acc) azFriends.acceptRequest(acc.dataset.azReqAccept);
-    else if (rej) azFriends.rejectRequest(rej.dataset.azReqReject);
-  });
-}
-if (elAzFriendsList) {
-  elAzFriendsList.addEventListener("click", (e) => {
-    const inv = e.target.closest("[data-az-fr-invite]");
-    const jn = e.target.closest("[data-az-fr-join]");
-    const rm = e.target.closest("[data-az-fr-remove]");
-    if (inv) inviteFriendDirect(inv.dataset.azFrInvite);
-    else if (jn) { openAzFriendsModal(false); joinInvitedRoomDirect(jn.dataset.azFrJoin, jn.dataset.azFrMap); }
-    else if (rm) azFriends.removeFriend(rm.dataset.azFrRemove);
-  });
-}
+if (elAzFriendsOnlineList) elAzFriendsOnlineList.addEventListener("click", handleAzFriendListClick);
+if (elAzFriendsList) elAzFriendsList.addEventListener("click", handleAzFriendListClick);
 if (elBtnAzInviteAccept) {
   elBtnAzInviteAccept.addEventListener("click", () => {
     if (!pendingAzInvite) return;

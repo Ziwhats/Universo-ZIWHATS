@@ -8,7 +8,7 @@
   <meta name="description" content="Portal web de juegos y minijuegos de Universo Ziwhats. Elige un juego para entrar con carga independiente." />
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
-  <link rel="stylesheet" href="PalitosWar/styles.css?v=20261227a" />
+  <link rel="stylesheet" href="PalitosWar/styles.css?v=20261227d" />
 </head>
 <body>
   <header>
@@ -294,24 +294,29 @@
 
       <div class="friends-my-code-box">
         <div class="friends-my-code-meta">
-          <span class="settings-label">Tu código de amigo</span>
-          <strong class="friends-my-code-val" id="friends-my-code">ZW-00000</strong>
+          <span class="settings-label">Tu nombre exacto en el portal</span>
+          <strong class="friends-my-code-val" id="friends-my-code">Jugador</strong>
         </div>
         <button type="button" class="friends-mini-btn ok" id="btn-copy-friend-code">Copiar</button>
       </div>
 
-      <form class="friends-add-form" id="friends-add-form" autocomplete="off">
-        <input type="text" class="arena-input" id="friends-add-code" maxlength="8" placeholder="ZW-XXXXX" required />
-        <input type="text" class="arena-input" id="friends-add-alias" maxlength="16" placeholder="Apodo (opcional)" />
-        <button type="submit" class="friends-mini-btn ok">Añadir</button>
+      <form class="friends-add-form friends-name-search-form" id="friends-add-form" autocomplete="off">
+        <input type="text" class="arena-input" id="friends-add-code" maxlength="16" placeholder="Nombre exacto del jugador" required />
+        <button type="submit" class="friends-mini-btn ok">Enviar solicitud</button>
       </form>
       <p class="name-modal-err" id="friends-add-err"></p>
 
       <div class="friends-section-head hidden" id="friends-req-head">
-        <span>Solicitudes pendientes</span>
+        <span>Solicitudes recibidas</span>
         <span id="friends-req-count">0</span>
       </div>
       <ul class="friends-list hidden" id="friends-req-list"></ul>
+
+      <div class="friends-section-head hidden" id="friends-out-head">
+        <span>Solicitudes enviadas</span>
+        <span id="friends-out-count">0</span>
+      </div>
+      <ul class="friends-list hidden" id="friends-out-list"></ul>
 
       <div class="friends-section-head">
         <span>Tu lista de amigos</span>
@@ -323,6 +328,16 @@
         <span id="friends-net-status">Canal local activo</span>
         <button type="button" class="friends-mini-btn" id="btn-friends-online">Conectar online</button>
       </div>
+    </div>
+  </div>
+
+  <!-- FRIEND REQUEST TOAST (VISIBLE EN INDEX) -->
+  <div class="invite-toast hidden" id="friend-req-toast" role="alertdialog" aria-live="assertive">
+    <span class="invite-toast-kicker">Solicitud de amistad · Portal</span>
+    <p class="invite-toast-msg" id="friend-req-toast-msg">Un jugador quiere ser tu amigo.</p>
+    <div class="invite-toast-actions">
+      <button type="button" class="friends-mini-btn ok" id="btn-req-toast-accept">Aceptar</button>
+      <button type="button" class="friends-mini-btn danger" id="btn-req-toast-reject">Rechazar</button>
     </div>
   </div>
 
@@ -381,6 +396,6 @@
       }, 3500);
     })();
   </script>
-  <script type="module" src="PalitosWar/render_js/portal.js?v=20261227a"></script>
+  <script type="module" src="PalitosWar/render_js/portal.js?v=20261227d"></script>
 </body>
 </html>

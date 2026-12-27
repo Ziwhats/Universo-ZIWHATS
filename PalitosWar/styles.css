@@ -4597,6 +4597,9 @@ header {
   grid-template-columns: 1fr 1fr auto;
   gap: 8px;
 }
+.friends-add-form.friends-name-search-form {
+  grid-template-columns: 1fr auto;
+}
 .friends-add-form .arena-input {
   min-width: 0;
   padding: 8px 10px;

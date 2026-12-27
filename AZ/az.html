@@ -7,10 +7,11 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23121427' stroke='%23438594' stroke-width='4'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='28' font-weight='700' text-anchor='middle' fill='%23bfe8eb'%3EAZ%3C/text%3E%3C/svg%3E" />
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
-  <link rel="stylesheet" href="az.css?v=20261227c" />
+  <link rel="stylesheet" href="az.css?v=20261227d" />
 </head>
 <body>
   <audio id="az-lobby-music" loop preload="auto"></audio>
+  <audio id="az-rounds-music" loop preload="none"></audio>
   <main class="az-stage" aria-label="A-Z">
     <canvas id="az-canvas" width="1280" height="720"></canvas>
 
@@ -461,40 +462,27 @@
         </div>
       </div>
     </div>
-    <!-- FRIENDS & DIRECT INVITES MODAL -->
+    <!-- INVITE FRIENDS MODAL (AMIGOS DEL PORTAL: EN LÍNEA / TODOS) -->
     <div class="az-overlay az-friends-overlay hidden" id="az-friends-modal" role="dialog" aria-modal="true" aria-labelledby="az-friends-title">
       <div class="az-card az-friends-card">
         <div class="az-card-head">
           <div>
-            <span class="az-kicker green">Invitación directa · Sin código</span>
-            <h2 id="az-friends-title">Amigos</h2>
+            <span class="az-kicker green">Lista del portal · Invitación directa</span>
+            <h2 id="az-friends-title">Invitar amigos</h2>
           </div>
           <button type="button" class="az-mini-close" id="btn-az-friends-close-x" aria-label="Cerrar">✕</button>
         </div>
 
-        <div class="az-friends-code-box">
-          <div>
-            <span class="az-muted" style="font-size:10px;display:block;">Tu código de amigo</span>
-            <strong class="az-friends-code-val" id="az-friends-my-code">ZW-00000</strong>
-          </div>
-          <button type="button" class="az-fr-btn ok" id="btn-az-copy-friend-code">Copiar</button>
-        </div>
-
-        <form class="az-friends-add-form" id="az-friends-add-form" autocomplete="off">
-          <input type="text" class="az-input" id="az-friends-add-code" maxlength="8" placeholder="ZW-XXXXX" required />
-          <input type="text" class="az-input" id="az-friends-add-alias" maxlength="16" placeholder="Apodo (opcional)" />
-          <button type="submit" class="az-fr-btn ok">Añadir</button>
-        </form>
-        <p class="az-err" id="az-friends-add-err"></p>
-
-        <div class="az-friends-sec-head hidden" id="az-friends-req-head">
-          <span>Solicitudes</span>
-          <span id="az-friends-req-count">0</span>
-        </div>
-        <ul class="az-friends-list hidden" id="az-friends-req-list"></ul>
+        <p class="az-muted" style="font-size:11px;margin:0;">Para agregar nuevos amigos, envía una solicitud por nombre exacto desde el portal.</p>
 
         <div class="az-friends-sec-head">
-          <span>Tus amigos (1 clic para invitar)</span>
+          <span>🟢 En línea</span>
+          <span id="az-friends-online-count">0</span>
+        </div>
+        <ul class="az-friends-list" id="az-friends-online-list"></ul>
+
+        <div class="az-friends-sec-head">
+          <span>Todos</span>
           <span id="az-friends-list-count">0</span>
         </div>
         <ul class="az-friends-list" id="az-friends-list"></ul>
@@ -564,6 +552,6 @@
       }, 3500);
     })();
   </script>
-  <script type="module" src="az.js?v=20261227c"></script>
+  <script type="module" src="az.js?v=20261227d"></script>
 </body>
 </html>
