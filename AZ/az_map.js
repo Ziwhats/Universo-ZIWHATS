@@ -97,9 +97,44 @@ export function createMirafloresBuildings() {
       foundAny: (s.items || []).length > 0
     }));
 
+    // Auto-generar ventanas exteriores en tramos largos de pared (lejos de puertas y esquinas)
+    const windows = [];
+    const winLen = 58;
+    const minWallForWin = 128;
+    walls.forEach((wl) => {
+      const isH = wl.h <= wt + 1 && wl.w >= minWallForWin;
+      const isV = wl.w <= wt + 1 && wl.h >= minWallForWin;
+      if (!isH && !isV) return;
+      if (isH) {
+        const side = Math.abs(wl.y - y) <= 2 ? "north" : (Math.abs(wl.y - (y + h - wt)) <= 2 ? "south" : null);
+        if (!side) return;
+        const count = wl.w >= 340 ? 2 : 1;
+        for (let k = 0; k < count; k++) {
+          const cxWin = wl.x + ((k + 1) / (count + 1)) * wl.w;
+          windows.push({
+            side, x: Math.round(cxWin - winLen / 2), y: wl.y, w: winLen, h: wl.h,
+            nx: 0, ny: side === "north" ? -1 : 1
+          });
+        }
+      } else {
+        const side = Math.abs(wl.x - x) <= 2 ? "west" : (Math.abs(wl.x - (x + w - wt)) <= 2 ? "east" : null);
+        if (!side) return;
+        const count = wl.h >= 340 ? 2 : 1;
+        for (let k = 0; k < count; k++) {
+          const cyWin = wl.y + ((k + 1) / (count + 1)) * wl.h;
+          windows.push({
+            side, x: wl.x, y: Math.round(cyWin - winLen / 2), w: wl.w, h: winLen,
+            nx: side === "west" ? -1 : 1, ny: 0
+          });
+        }
+      }
+    });
+
     return {
       id, name, x, y, w, h, wt, floorStyle, style,
-      roofAlpha: 1, walls, doors: doorObjs, furniture, shelves: shelfObjs,
+      roofAlpha: 1, walls, doors: doorObjs, windows,
+      breaches: [], wallStress: {},
+      furniture, shelves: shelfObjs,
       loot: loot.map((l, i) => ({ id: `${id}_l${i}`, taken: false, ...l }))
     };
   };
@@ -590,6 +625,17 @@ export class MirafloresChunkRenderer {
   clear() {
     this.chunks.clear();
   }
+  invalidateArea(x, y, w, h) {
+    const minCx = Math.max(0, Math.floor((x - 16) / CHUNK_W));
+    const maxCx = Math.min(Math.ceil(WORLD_W / CHUNK_W) - 1, Math.floor((x + w + 16) / CHUNK_W));
+    const minCy = Math.max(0, Math.floor((y - 16) / CHUNK_H));
+    const maxCy = Math.min(Math.ceil(WORLD_H / CHUNK_H) - 1, Math.floor((y + h + 16) / CHUNK_H));
+    for (let cy = minCy; cy <= maxCy; cy++) {
+      for (let cx = minCx; cx <= maxCx; cx++) {
+        this.chunks.delete(`${cx}_${cy}`);
+      }
+    }
+  }
   drawVisible(ctx, camX, camY, viewW, viewH) {
     const minCx = Math.max(0, Math.floor(camX / CHUNK_W));
     const maxCx = Math.min(Math.ceil(WORLD_W / CHUNK_W) - 1, Math.floor((camX + viewW) / CHUNK_W));
@@ -779,6 +825,26 @@ export class MirafloresChunkRenderer {
         R(g, w.x + 2, w.y + 2, w.w - 4, w.h - 4, b.style === "police" ? "#2e4a73" : (b.style === "church" ? PAL.churchStone : (b.style === "pizza" ? PAL.pizzaBrickHi : PAL.wallMid)));
         R(g, w.x + 2, w.y + 2, w.w - 4, 3, b.style === "police" ? "#60a5fa" : PAL.wallHi);
       });
+      if (b.windows) {
+        b.windows.forEach((wn) => {
+          R(g, wn.x, wn.y, wn.w, wn.h, "#0f172a");
+          R(g, wn.x + 3, wn.y + 3, wn.w - 6, wn.h - 6, "#38bdf8");
+          R(g, wn.x + 5, wn.y + 5, wn.w - 10, wn.h - 10, "#bae6fd");
+          // Travesaño de ventana
+          if (wn.w > wn.h) R(g, wn.x + Math.floor(wn.w / 2) - 1, wn.y + 2, 2, wn.h - 4, "#0f172a");
+          else R(g, wn.x + 2, wn.y + Math.floor(wn.h / 2) - 1, wn.w - 4, 2, "#0f172a");
+        });
+      }
+      if (b.breaches) {
+        b.breaches.forEach((br) => {
+          // Escombros de concreto en la abertura rota
+          for (let i = 0; i < 16; i++) {
+            const rx = br.x - 10 + ((i * 29) % (br.w + 20));
+            const ry = br.y - 10 + ((i * 19) % (br.h + 20));
+            R(g, rx, ry, 6 + (i % 6), 5 + (i % 4), i % 2 === 0 ? "#475569" : "#334155");
+          }
+        });
+      }
     });
 
     // 9. Pozos cálidos/fríos de faroles

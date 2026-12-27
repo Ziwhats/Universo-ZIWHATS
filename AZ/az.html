@@ -5,16 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>A-Z · Miraflores · Universo Ziwhats</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23121427' stroke='%23438594' stroke-width='4'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='28' font-weight='700' text-anchor='middle' fill='%23bfe8eb'%3EAZ%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="az.css?v=20261226m" />
-  <audio id="bg-music" src="audio/Start_AZ.mp3" loop preload="auto"></audio>
+  <link rel="stylesheet" href="az.css?v=20261226q" />
 </head>
 <body>
   <main class="az-stage" aria-label="A-Z">
     <canvas id="az-canvas" width="1280" height="720"></canvas>
 
-    <!-- TOP-LEFT: BODY HOLOGRAM HUD -->
+    <!-- TOP-LEFT: BODY HOLOGRAM HUD (solo aparece al dañarte o agotarte) -->
     <div class="az-holo-panel hidden" id="az-holo-panel" aria-live="polite">
-      <div class="az-holo-body-wrap">
+      <div class="az-holo-body-wrap" id="az-holo-body-wrap">
         <svg class="az-holo-svg" viewBox="0 0 64 112" width="54" height="94" aria-label="Holograma corporal">
           <defs>
             <linearGradient id="holoScan" x1="0" y1="0" x2="0" y2="1">
@@ -26,6 +25,11 @@
           <rect x="0" y="0" width="64" height="112" fill="url(#holoScan)" opacity="0.28"/>
           <circle id="holo-head" class="holo-zone" cx="32" cy="16" r="10"/>
           <path id="holo-torso" class="holo-zone" d="M21 30 L43 30 L45 64 L19 64 Z"/>
+          <g id="holo-lungs" class="holo-lungs" aria-hidden="true">
+            <path class="holo-lung-trachea" d="M32 29 L32 37 M32 36 L28 39 M32 36 L36 39"/>
+            <path class="holo-lung-lobe" d="M30 35 C25 35 22 39 22 45 C22 50 25 53 28 52 C30 51 30.8 48 30.8 43 Z"/>
+            <path class="holo-lung-lobe" d="M34 35 C39 35 42 39 42 45 C42 50 39 53 36 52 C34 51 33.2 48 33.2 43 Z"/>
+          </g>
           <g id="holo-arms" class="holo-zone">
             <path d="M11 32 L19 32 L17 64 L9 64 Z"/>
             <path d="M45 32 L53 32 L55 64 L47 64 Z"/>
@@ -56,6 +60,7 @@
     <!-- TOP-RIGHT: ZONE / POINTS, KILLS, QUICK CONTROLS, BAG & PAUSE -->
     <div class="az-topright hidden" id="az-topright">
       <div class="az-points-pill hidden" id="az-points-pill">◈ 0 pts</div>
+      <div class="az-floor-pill hidden" id="az-floor-pill">PISO 1</div>
       <div class="az-time-pill day" id="az-time-pill" title="Ciclo día/noche (5 min)">☀ 08:48 · DÍA</div>
       <div class="az-zone-pill" id="az-zone-pill">Parque Kennedy</div>
       <div class="az-kills" id="az-kills" title="Eliminados">☠ 0</div>
@@ -120,8 +125,6 @@
         <button type="button" class="az-tbtn" id="tbtn-reload" title="Recargar">R</button>
       </div>
 
-      <button type="button" class="az-tbtn fire" id="tbtn-fire" title="Disparar / Golpear" aria-label="Disparar">●</button>
-
       <button type="button" class="az-tbtn ads" id="tbtn-ads" aria-pressed="false" title="Modo mira (mayor alcance y precisión)">⊕ MIRA</button>
 
       <div class="az-joy-zone right" id="touch-aim-joy">
@@ -162,6 +165,7 @@
           <button type="button" class="az-menu-btn primary" id="btn-start-solo">Supervivencia</button>
           <button type="button" class="az-menu-btn mp" id="btn-start-mp">Multijugador</button>
           <button type="button" class="az-menu-btn" id="btn-start-ctrl">Controles: <span id="start-ctrl-val">Teclado</span></button>
+          <button type="button" class="az-menu-btn" id="btn-start-joy-cfg">⚙ Ajustes de joystick</button>
           <a href="../index.html" class="az-menu-btn back" id="az-start-portal">← Volver al Portal</a>
         </nav>
       </div>
@@ -173,7 +177,7 @@
         <header class="az-lobby-head">
           <div>
             <span class="az-kicker green">Sector Subterráneo · Bio-Lab 04</span>
-            <h2 id="az-lobby-title">La mansión · <span id="az-lobby-room-lbl">Sin sala</span></h2>
+            <h2 id="az-lobby-title"><span id="az-lobby-map-lbl">La mansión</span> · <span id="az-lobby-room-lbl">Sin sala</span></h2>
           </div>
           <div class="az-lobby-count" id="az-lobby-count">1 / 4 CÁPSULAS</div>
         </header>
@@ -181,7 +185,13 @@
         <div class="az-lobby-grid">
           <aside class="az-lobby-panel left">
             <div class="az-info-list">
-              <div class="az-info-row"><span>Mapa</span><strong>La mansión</strong></div>
+              <div class="az-info-row">
+                <span>Mapa</span>
+                <div class="az-map-picker" id="az-lobby-map-picker" role="radiogroup" aria-label="Elegir mapa multijugador">
+                  <button type="button" class="az-map-opt active" data-mp-map="mansion">La mansión</button>
+                  <button type="button" class="az-map-opt" data-mp-map="mall">C. comercial (2P)</button>
+                </div>
+              </div>
               <div class="az-info-row"><span>Modo</span><strong>Zombies rondas infinitas</strong></div>
               <div class="az-info-row"><span>Dificultad</span><strong>Normal</strong></div>
               <div class="az-info-row"><span>Mods</span><strong>Ninguno</strong></div>
@@ -250,8 +260,8 @@
       </div>
     </div>
 
-    <!-- BACKPACK MODAL (MOCHILA) -->
-    <div class="az-overlay hidden" id="az-bag-modal" role="dialog" aria-modal="true" aria-labelledby="az-bag-title">
+    <!-- BACKPACK SIDE DRAWER (MOCHILA NO BLOQUEANTE) -->
+    <aside class="az-side-drawer hidden" id="az-bag-modal" role="region" aria-label="Mochila">
       <div class="az-card az-bag-card">
         <div class="az-card-head">
           <div>
@@ -263,17 +273,18 @@
         <div class="az-bag-weapon">
           <div>
             <strong id="az-bag-wep-name">Pistola 9mm</strong>
-            <span class="az-muted" id="az-bag-wep-desc">8 balas / cartuchos infinitos · R recargar</span>
+            <span class="az-muted" id="az-bag-wep-desc">Balas finitas · R recargar</span>
           </div>
-          <span class="az-wep-ammo" id="az-bag-ammo">8 / ∞</span>
+          <span class="az-wep-ammo" id="az-bag-ammo">4 / 4</span>
         </div>
+        <div class="az-bag-weapons hidden" id="az-bag-weapons"></div>
         <div class="az-bag-grid" id="az-bag-grid"></div>
-        <p class="az-card-desc az-bag-note" id="az-bag-note">En multijugador no hay botiquines: tu equipo debe reanimarte con [E].</p>
+        <p class="az-card-desc az-bag-note" id="az-bag-note">Puedes moverte y recoger objetos con la mochila abierta.</p>
         <div class="az-actions">
           <button type="button" class="az-btn primary" id="az-bag-resume">Cerrar [I]</button>
         </div>
       </div>
-    </div>
+    </aside>
 
     <!-- SHELF LOOT MODAL (ESTANTE REVISADO) -->
     <div class="az-overlay hidden" id="az-shelf-modal" role="dialog" aria-modal="true" aria-labelledby="az-shelf-title">
@@ -294,11 +305,11 @@
       </div>
     </div>
 
-    <!-- PAUSE MENU (ESC) WITH CONTROLS TOGGLE -->
-    <div class="az-overlay hidden" id="az-pause-modal" role="dialog" aria-modal="true" aria-labelledby="az-pause-title">
+    <!-- PAUSE MENU (ESC) WITH CONTROLS TOGGLE (el juego sigue corriendo!) -->
+    <div class="az-overlay az-pause-overlay hidden" id="az-pause-modal" role="dialog" aria-modal="true" aria-labelledby="az-pause-title">
       <div class="az-card az-pause-card">
         <span class="az-kicker cyan" id="az-pause-kicker">Miraflores · Lima</span>
-        <h2 id="az-pause-title">En pausa</h2>
+        <h2 id="az-pause-title">Menú · En vivo</h2>
         <p class="az-card-desc" id="az-pause-stats">Eliminados: 0 · Estado: Óptimo</p>
 
         <div class="az-ctrl-setting">
@@ -311,11 +322,62 @@
 
         <div class="az-pause-actions">
           <button type="button" class="az-btn primary" id="az-resume-btn">Continuar [ESC]</button>
+          <button type="button" class="az-btn" id="az-pause-joy-btn">⚙ Personalizar joystick</button>
           <button type="button" class="az-btn" id="az-pause-fs-btn">⛶ Pantalla completa [F]</button>
           <button type="button" class="az-btn" id="az-pause-bag-btn">🎒 Abrir Mochila [I]</button>
           <button type="button" class="az-btn" id="az-pause-restart-btn">↻ Reiniciar partida</button>
           <button type="button" class="az-btn" id="az-pause-menu-btn">☰ Menú principal</button>
           <a href="../index.html" class="az-btn danger" id="az-pause-portal-btn">← Volver al Portal</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- JOYSTICK CUSTOMIZATION MODAL (tamaño y posición) -->
+    <div class="az-overlay az-joy-modal-overlay hidden" id="az-joy-modal" role="dialog" aria-modal="true" aria-labelledby="az-joy-title">
+      <div class="az-card az-joy-card">
+        <div class="az-card-head">
+          <div>
+            <span class="az-kicker cyan">Controles táctiles</span>
+            <h2 id="az-joy-title">Ajustar Joystick</h2>
+          </div>
+          <button type="button" class="az-mini-close" id="btn-joy-close-x" aria-label="Cerrar">✕</button>
+        </div>
+
+        <div class="az-ctrl-setting">
+          <span class="az-muted">Modo activo</span>
+          <div class="az-ctrl-row" role="radiogroup" aria-label="Modo de controles">
+            <button type="button" class="az-ctrl-opt active" data-ctrl="keyboard">⌨ Teclado</button>
+            <button type="button" class="az-ctrl-opt" data-ctrl="joystick">🕹 Joystick</button>
+          </div>
+        </div>
+
+        <div class="az-joy-sliders">
+          <label class="az-joy-slider-row">
+            <span>Tamaño general <strong id="joy-size-val">100%</strong></span>
+            <input type="range" id="joy-size-range" min="70" max="140" step="5" value="100" />
+          </label>
+          <label class="az-joy-slider-row">
+            <span>Mover (Izq) · Lateral <strong id="joy-lx-val">26px</strong></span>
+            <input type="range" id="joy-lx-range" min="8" max="180" step="2" value="26" />
+          </label>
+          <label class="az-joy-slider-row">
+            <span>Mover (Izq) · Altura <strong id="joy-ly-val">24px</strong></span>
+            <input type="range" id="joy-ly-range" min="8" max="220" step="2" value="24" />
+          </label>
+          <label class="az-joy-slider-row">
+            <span>Apuntar (Der) · Lateral <strong id="joy-rx-val">26px</strong></span>
+            <input type="range" id="joy-rx-range" min="8" max="180" step="2" value="26" />
+          </label>
+          <label class="az-joy-slider-row">
+            <span>Apuntar (Der) · Altura <strong id="joy-ry-val">24px</strong></span>
+            <input type="range" id="joy-ry-range" min="8" max="220" step="2" value="24" />
+          </label>
+        </div>
+
+        <p class="az-card-desc">Los cambios se ven al instante y se guardan para Supervivencia y Multijugador.</p>
+        <div class="az-actions">
+          <button type="button" class="az-btn" id="btn-joy-reset">Restablecer</button>
+          <button type="button" class="az-btn primary" id="btn-joy-close">Listo</button>
         </div>
       </div>
     </div>
@@ -371,6 +433,6 @@
     </div>
   </main>
 
-  <script type="module" src="az.js?v=20261226l"></script>
+  <script type="module" src="az.js?v=20261226q"></script>
 </body>
 </html>

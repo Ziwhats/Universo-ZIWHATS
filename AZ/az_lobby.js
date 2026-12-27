@@ -56,6 +56,7 @@ export class GreenLabLobby {
     this.roomCode = "";
     this.inRoom = false;
     this.isHost = false;
+    this.selectedMap = "mansion";
     this.netStatus = "Crea o únete a una sala";
     this.eyesOpen = false;
     this.shuttingDown = false;
@@ -169,7 +170,7 @@ export class GreenLabLobby {
         }
         this.guestConns.set(conn.peer, conn);
         conn.on("open", () => {
-          conn.send({ type: "roster", id: this.localId, players: this._publicRoster() });
+          conn.send({ type: "roster", id: this.localId, mapId: this.selectedMap, players: this._publicRoster() });
         });
         conn.on("data", (data) => this.handleNet(data, "peer", conn));
         conn.on("close", () => {
@@ -177,7 +178,7 @@ export class GreenLabLobby {
           if (conn._playerId) {
             this.players = this.players.filter((p) => p.id !== conn._playerId);
             this.addChat("Un superviviente salió");
-            this.broadcast({ type: "roster", id: this.localId, players: this._publicRoster() });
+            this.broadcast({ type: "roster", id: this.localId, mapId: this.selectedMap, players: this._publicRoster() });
             this.syncUI();
           }
         });
@@ -310,7 +311,7 @@ export class GreenLabLobby {
     me.ready = !me.ready;
     this.addChat(me.ready ? `${me.name} está listo` : `${me.name} canceló listo`);
     this.broadcast({ type: "ready", id: this.localId, name: this.localName, ready: me.ready });
-    if (this.isHost) this.broadcast({ type: "roster", id: this.localId, players: this._publicRoster() });
+    if (this.isHost) this.broadcast({ type: "roster", id: this.localId, mapId: this.selectedMap, players: this._publicRoster() });
     this.syncUI();
     return me.ready;
   }
@@ -321,6 +322,15 @@ export class GreenLabLobby {
     const me = this.players.find((p) => p.isLocal);
     if (me) me.name = clean;
     if (this.inRoom) this.broadcast({ type: "rename", id: this.localId, name: clean });
+    this.syncUI();
+  }
+
+  setMap(mapId) {
+    const next = mapId === "mall" ? "mall" : "mansion";
+    if (this.selectedMap === next) return;
+    this.selectedMap = next;
+    this.addChat(`Mapa: ${next === "mall" ? "Centro comercial (2 pisos)" : "La mansión (8 zonas)"}`);
+    if (this.inRoom) this.broadcast({ type: "map", id: this.localId, mapId: next });
     this.syncUI();
   }
 
@@ -366,6 +376,7 @@ export class GreenLabLobby {
       this.broadcast({
         type: "start_match",
         id: this.localId,
+        mapId: this.selectedMap,
         players: this._publicRoster()
       });
     }
@@ -411,6 +422,7 @@ export class GreenLabLobby {
       return;
     }
     if (msg.type === "roster") {
+      if (msg.mapId) this.selectedMap = msg.mapId === "mall" ? "mall" : "mansion";
       this._applyRoster(msg.players);
       return;
     }
@@ -429,7 +441,7 @@ export class GreenLabLobby {
           this.addChat(`${msg.name} se conectó`);
         }
         if (this.isHost) {
-          this.broadcast({ type: "roster", id: this.localId, players: this._publicRoster() });
+          this.broadcast({ type: "roster", id: this.localId, mapId: this.selectedMap, players: this._publicRoster() });
         } else if (source === "bc") {
           const me = this.players.find((p) => p.isLocal);
           this.broadcast({ type: "ping", id: this.localId, name: this.localName, ready: !!me?.ready });
@@ -444,28 +456,34 @@ export class GreenLabLobby {
       if (p) {
         p.ready = !!msg.ready;
         this.addChat(p.ready ? `${p.name} está listo` : `${p.name} canceló listo`);
-        if (this.isHost) this.broadcast({ type: "roster", id: this.localId, players: this._publicRoster() });
+        if (this.isHost) this.broadcast({ type: "roster", id: this.localId, mapId: this.selectedMap, players: this._publicRoster() });
         this.syncUI();
       }
     } else if (msg.type === "rename") {
       const p = this.players.find((item) => item.id === msg.id);
       if (p) {
         p.name = msg.name;
-        if (this.isHost) this.broadcast({ type: "roster", id: this.localId, players: this._publicRoster() });
+        if (this.isHost) this.broadcast({ type: "roster", id: this.localId, mapId: this.selectedMap, players: this._publicRoster() });
         this.syncUI();
       }
     } else if (msg.type === "leave") {
       this.players = this.players.filter((p) => p.id !== msg.id);
       this.addChat("Un superviviente salió");
-      if (this.isHost) this.broadcast({ type: "roster", id: this.localId, players: this._publicRoster() });
+      if (this.isHost) this.broadcast({ type: "roster", id: this.localId, mapId: this.selectedMap, players: this._publicRoster() });
       this.syncUI();
     } else if (msg.type === "chat") {
       this.addChat(`${msg.name}: ${msg.text}`);
       this.syncUI();
+    } else if (msg.type === "map") {
+      const next = msg.mapId === "mall" ? "mall" : "mansion";
+      this.selectedMap = next;
+      this.addChat(`Mapa: ${next === "mall" ? "Centro comercial (2 pisos)" : "La mansión (8 zonas)"}`);
+      this.syncUI();
     } else if (msg.type === "start_match" && this.callbacks.onRemoteStart) {
+      if (msg.mapId) this.selectedMap = msg.mapId === "mall" ? "mall" : "mansion";
       if (Array.isArray(msg.players)) this._applyRoster(msg.players);
       this.eyesOpen = true;
-      this.callbacks.onRemoteStart(this.players);
+      this.callbacks.onRemoteStart(this.players, this.selectedMap);
     }
   }
 
@@ -475,6 +493,7 @@ export class GreenLabLobby {
         inRoom: this.inRoom,
         roomCode: this.roomCode,
         netStatus: this.netStatus,
+        mapId: this.selectedMap,
         players: this.players,
         chatLog: this.chatLog
       });
