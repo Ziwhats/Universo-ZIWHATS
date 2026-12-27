@@ -5,23 +5,23 @@
 // campana+zumbido + número romano en fuego que viaja a la esquina inferior izquierda,
 // sin botiquín en multijugador (reanimación por compañero sin que ninguno dispare) y marcador final "Aceptar el fin".
 
-import { buildAllSprites, DIRS_8, PAL } from "./az_sprites.js?v=20261227k";
+import { buildAllSprites, DIRS_8, PAL } from "./az_sprites.js?v=20261227m";
 import {
   WORLD_W, WORLD_H, AV_AREQUIPA, PARQUE_KENNEDY, CALLE_PIZZAS,
   LAMP_POSTS, PARK_TREES,
   createMirafloresBuildings, createPoliceBodies, createWorldWeapons, MirafloresChunkRenderer, drawBuildingRoof
-} from "./az_map.js?v=20261227k";
+} from "./az_map.js?v=20261227m";
 import {
   ROUNDS_W, ROUNDS_H, MALL_W, MALL_H, PATIO_RECT, MP_MAPS, WEAPON_CATALOG,
   createRoundsHouse, buildRoundsHouseCanvas, createMallMap, buildMallFloorCanvas,
-  drawHologramWeapon, drawAmmoCrate, drawRoundsFurnitureItem
-} from "./az_rounds.js?v=20261227k";
-import { GreenLabLobby } from "./az_lobby.js?v=20261227k";
-import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227k";
+  drawHologramWeapon, drawAmmoCrate, drawRoundsFurnitureItem, drawRubblePile
+} from "./az_rounds.js?v=20261227m";
+import { GreenLabLobby } from "./az_lobby.js?v=20261227m";
+import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227m";
 import {
   buildCulledOccluders, computeVisibilityPolygon, hasLightLineOfSight, renderDarkwoodLighting
-} from "./az_lighting.js?v=20261227k";
-import { AzAudioEngine } from "./az_audio.js?v=20261227k";
+} from "./az_lighting.js?v=20261227m";
+import { AzAudioEngine } from "./az_audio.js?v=20261227m";
 
 const VIEW_W = 1280;
 const VIEW_H = 720;
@@ -48,19 +48,19 @@ const CORPSE_LIFE = 3.0;
 const REVIVE_SOLO_DURATION = 2.6;
 const REVIVE_MP_DURATION = 3.0;
 const BLEED_OUT_DURATION = 12.0; // 12s invisibles (solo pantalla progresivamente más roja)
-const SLIDE_DURATION = 0.42;
-const SLIDE_COOLDOWN = 0.85;
+const HEAL_PEER_DURATION = 2.0;    // Ayudar a compañero herido: 2s sin moverse ni atacar
+const RUBBLE_DIG_DURATION = 5.0;   // Excavar escombros: 5s solo · 2.5s en equipo
 
 const BASE_CONE_RANGE = 370;
 const CONE_HALF_ANGLE = 0.42;
 const ADS_CONE_HALF_ANGLE = 0.105; // Cono mucho más estrecho (~12° total)
-const ADS_WINDUP_SEC = 1.30;       // Debuff: 1.30s para colocar la mira
+const ADS_WINDUP_SEC = 0.70;       // Tiempo de mira reducido a 0.70s (+0.30s si hay brazo fracturado)
 const FEET_LIGHT_R = 58;
-const POWERUP_DROP_CHANCE = 0.085; // Probabilidad de soltar un buff al matar
+const POWERUP_DROP_CHANCE = 0.07055; // Exactamente la mitad de Max Ammo sin alterar los otros buffs
 const POWERUP_LIFE = 20.0;
 const INSTA_KILL_DURATION = 15.0;
 const POWERUP_DEFS = {
-  max_ammo:   { id: "max_ammo",   name: "MUNICIÓN MÁXIMA",       icon: "📦", color: "#38bdf8", weight: 0.34 },
+  max_ammo:   { id: "max_ammo",   name: "MUNICIÓN MÁXIMA",       icon: "📦", color: "#38bdf8", weight: 0.17 },
   insta_kill: { id: "insta_kill", name: "INSTA-KILL · 15s",      icon: "☠",  color: "#facc15", weight: 0.34 },
   nuke:       { id: "nuke",       name: "ANIQUILACIÓN TOTAL",    icon: "☢",  color: "#fb923c", weight: 0.25 },
   full_heal:  { id: "full_heal",  name: "CURACIÓN INSTANTÁNEA",  icon: "✚",  color: "#4ade80", weight: 0.07 }
@@ -92,7 +92,7 @@ const ZOMBIE_TYPES = {
   horned:  { name: "Infectado Astado",  hp: 8,  speed: [54, 66], mpWalk: 52, mpRun: 102, dmg: 20, radius: 15, drawSize: DRAW_SPECIAL, footOff: 100, headOffY: 66, headR: 18, bounty: 10, isSpecial: true  },
   flayed:  { name: "Coloso Desollado",  hp: 14, speed: [42, 50], mpWalk: 42, mpRun: 88,  dmg: 24, radius: 18, drawSize: DRAW_SPECIAL, footOff: 102, headOffY: 68, headR: 20, bounty: 10, isSpecial: true  },
   hulk:    { name: "Bruto Musgoso",     hp: 20, speed: [34, 42], mpWalk: 36, mpRun: 68,  dmg: 28, radius: 22, drawSize: 122,          footOff: 112, headOffY: 78, headR: 24, bounty: 32, isSpecial: true  },
-  demon:   { name: "Demonio Errático",  hp: 1,  speed: [96, 114], mpWalk: 224, mpRun: 224, dmg: 14, radius: 13, drawSize: 112,        footOff: 96,  headOffY: 54, headR: 16, bounty: 12, isSpecial: true  }
+  demon:   { name: "Demonio Errático",  hp: 1,  speed: [96, 114], mpWalk: 224, mpRun: 224, dmg: 14, radius: 10, drawSize: 56,         footOff: 48,  headOffY: 27, headR: 10, bounty: 12, isSpecial: true  }
 };
 
 const ITEM_DEFS = {
@@ -102,11 +102,23 @@ const ITEM_DEFS = {
   ammo:    { name: "Munición 9mm", icon: "📦", desc: "Balas para tu pistola" }
 };
 const INJURY_META = {
-  head:  { label: "Cabeza",  name: "Conmoción",  effect: "Visión inestable" },
-  torso: { label: "Torso",   name: "Hemorragia", effect: "Pierdes sangre" },
-  arms:  { label: "Brazos",  name: "Esguince",   effect: "Recarga lenta" },
-  legs:  { label: "Piernas", name: "Cojera",     effect: "-22% velocidad" }
+  head:  { label: "Cabeza",    name: "Conmoción",         effect: "Puntería imprecisa" },
+  torso: { label: "Torso",     name: "Costilla rota",     effect: "Pierdes sangre" },
+  armL:  { label: "Brazo Izq", name: "Fractura izq.",     effect: "Mira/recarga lenta" },
+  armR:  { label: "Brazo Der", name: "Fractura der.",     effect: "Mira/recarga lenta" },
+  legL:  { label: "Pierna Izq",name: "Pierna izq. rota",  effect: "Cojera (-24% vel.)" },
+  legR:  { label: "Pierna Der",name: "Pierna der. rota",  effect: "Cojera (-24% vel.)" }
 };
+function emptyInjuries() { return { head: false, torso: false, armL: false, armR: false, legL: false, legR: false }; }
+function emptyHurtFlash() { return { head: 0, torso: 0, armL: 0, armR: 0, legL: 0, legR: 0 }; }
+function getFracturedArmCount() { return (player.injuries.armL ? 1 : 0) + (player.injuries.armR ? 1 : 0); }
+function getFracturedLegCount() { return (player.injuries.legL ? 1 : 0) + (player.injuries.legR ? 1 : 0); }
+function getInjuryCount() { return Object.values(player.injuries).filter(Boolean).length; }
+function getEffectiveAdsWindup() { return ADS_WINDUP_SEC + (getFracturedArmCount() >= 1 ? 0.30 : 0); }
+function triggerHoloZoom(zone) {
+  holoZoomZone = zone || null;
+  holoZoomTimer = zone ? 2.8 : 0;
+}
 const BADGE_COLORS = ["#38bdf8", "#f472b6", "#fbbf24", "#4ade80"];
 
 // Números romanos para las rondas
@@ -133,8 +145,18 @@ const elHoloBodyWrap = document.getElementById("az-holo-body-wrap");
 const elHoloZones = {
   head: document.getElementById("holo-head"),
   torso: document.getElementById("holo-torso"),
-  arms: document.getElementById("holo-arms"),
-  legs: document.getElementById("holo-legs")
+  armL: document.getElementById("holo-arm-l"),
+  armR: document.getElementById("holo-arm-r"),
+  legL: document.getElementById("holo-leg-l"),
+  legR: document.getElementById("holo-leg-r")
+};
+const elHoloXrays = {
+  head: document.getElementById("holo-xray-head"),
+  torso: document.getElementById("holo-xray-torso"),
+  armL: document.getElementById("holo-xray-arm-l"),
+  armR: document.getElementById("holo-xray-arm-r"),
+  legL: document.getElementById("holo-xray-leg-l"),
+  legR: document.getElementById("holo-xray-leg-r")
 };
 const elHpVal = document.getElementById("az-hp-val");
 const elHpFill = document.getElementById("az-hp-fill");
@@ -184,7 +206,6 @@ const elMoveKnob = document.getElementById("touch-move-knob");
 const elAimJoy = document.getElementById("touch-aim-joy");
 const elAimKnob = document.getElementById("touch-aim-knob");
 const elTbtnRun = document.getElementById("tbtn-run");
-const elTbtnSlide = document.getElementById("tbtn-slide");
 const elTbtnDoor = document.getElementById("tbtn-door");
 const elTbtnReload = document.getElementById("tbtn-reload");
 const elTbtnSwap = document.getElementById("tbtn-swap");
@@ -353,7 +374,6 @@ const playDoorSfx = (broken) => playTone(broken ? "sawtooth" : "triangle", broke
 const playBuySfx = () => { playTone("triangle", 520, 760, 0.24, 0.10); setTimeout(() => playTone("triangle", 760, 1080, 0.26, 0.09), 90); };
 const playReloadSfx = () => { playTone("sawtooth", 380, 180, 0.24, 0.05); setTimeout(() => playTone("sawtooth", 640, 940, 0.24, 0.06), 360); };
 const playLootSfx = () => playTone("triangle", 520, 860, 0.24, 0.08);
-const playSlideSfx = () => playTone("sine", 240, 95, 0.28, 0.08);
 const playHitSfx = (dead, spec, headshot) => {
   if (headshot && !dead) return;
   playTone(spec ? "sawtooth" : "triangle", dead ? 170 : 260, dead ? 45 : 100, dead ? 0.26 : 0.24, dead ? 0.13 : 0.08);
@@ -466,7 +486,7 @@ window.addEventListener("keydown", unlockAudioOnce, { once: true, passive: true 
 // ---- TECLAS REASIGNABLES (APARTADO TECLADO EN AJUSTES) ----
 const DEFAULT_KEYBINDS = {
   up: "w", down: "s", left: "a", right: "d",
-  run: "shift", slide: "control", interact: "e",
+  run: "shift", interact: "e",
   reload: "r", swap: "q", bag: "i", fullscreen: "f"
 };
 let keybinds = { ...DEFAULT_KEYBINDS };
@@ -599,21 +619,23 @@ let buildings = createMirafloresBuildings();
 let policeBodies = createPoliceBodies(buildings);
 let worldWeapons = createWorldWeapons(buildings);
 let chunkRenderer = new MirafloresChunkRenderer(buildings);
-let roundsHouse = createRoundsHouse();
+let currentMapSeed = Math.floor(Math.random() * 999999) + 1;
+let roundsHouse = createRoundsHouse(currentMapSeed);
 let roundsCanvas = buildRoundsHouseCanvas(roundsHouse);
 let mallFloorCanvases = [null, null];
 let selectedMpMap = "mansion";
-function loadRoundsMap(mapId = selectedMpMap) {
+function loadRoundsMap(mapId = selectedMpMap, seed = null) {
   selectedMpMap = mapId === "mall" ? "mall" : "mansion";
+  if (typeof seed === "number" && seed > 0) currentMapSeed = Math.floor(seed);
   if (selectedMpMap === "mall") {
-    roundsHouse = createMallMap();
+    roundsHouse = createMallMap(currentMapSeed);
     mallFloorCanvases = [
       buildMallFloorCanvas(roundsHouse, 0),
       buildMallFloorCanvas(roundsHouse, 1)
     ];
     roundsCanvas = mallFloorCanvases[0];
   } else {
-    roundsHouse = createRoundsHouse();
+    roundsHouse = createRoundsHouse(currentMapSeed);
     mallFloorCanvases = [null, null];
     roundsCanvas = buildRoundsHouseCanvas(roundsHouse);
   }
@@ -653,9 +675,12 @@ function isSoloMelee() {
   }
   return false;
 }
+let holoZoomZone = null, holoZoomTimer = 0;
+let helpingPeerId = null, helpProgress = 0;
+let diggingRubbleId = null, rubbleSyncTimer = 0;
 function wantsADS() {
   if (isSoloMelee()) return false;
-  if (paused || shelfModalOpen || player.downed || player.dead || player.reloading || isSearchingShelf() || isLocalReviving() || isBeingRevivedByPeer()) return false;
+  if (paused || shelfModalOpen || player.downed || player.dead || player.reloading || isSearchingShelf() || isLocalReviving() || isBeingRevivedByPeer() || helpingPeerId || diggingRubbleId) return false;
   return controlMode === "joystick" ? touchAdsToggle : adsHeld;
 }
 function isAimingADS() {
@@ -684,7 +709,6 @@ const player = {
   x: 2780, y: 2220, floor: 0, floorCd: 0,
   hp: 100, maxHp: 100, stamina: 100, maxStamina: 100, exhausted: false,
   hurtTimer: 0, timeSinceDamage: 0, regenHudTimer: 0, knockVx: 0, knockVy: 0,
-  slideTimer: 0, slideCd: 0, slideVx: 0, slideVy: 0,
   downed: false, dead: false, downCount: 0, reviveTimer: 0, bleedOutTimer: 0,
   dir: "down", aimAngle: -Math.PI / 2, moving: false, running: false,
   walkTime: 0, idleTime: 0, baseWalk: 122, baseRun: 192,
@@ -694,9 +718,9 @@ const player = {
   fireCd: 0, recoil: 0, muzzleTimer: 0,
   weaponId: "pistol", ownedWeapons: {},
   kills: 0, insideBuilding: null,
-  hurtFlash: { head: 0, torso: 0, arms: 0, legs: 0 },
-  injuries: { head: false, torso: false, arms: false, legs: false },
-  bag: { bandage: 2, medkit: 2, energy: 2 }
+  hurtFlash: emptyHurtFlash(),
+  injuries: emptyInjuries(),
+  bag: { bandage: 0, medkit: 0, energy: 0 }
 };
 
 let zombies = [], corpses = [], tracers = [], particles = [], noiseRings = [], popups = [], quotes = [];
@@ -890,8 +914,8 @@ function applyPowerupEffect(kind, pickerId, pickerName = "Aliado") {
   } else if (kind === "full_heal") {
     if (isLocalPicker) {
       player.hp = player.maxHp;
-      player.injuries = { head: false, torso: false, arms: false, legs: false };
-      player.hurtFlash = { head: 0, torso: 0, arms: 0, legs: 0 };
+      player.injuries = emptyInjuries();
+      player.hurtFlash = emptyHurtFlash();
       player.timeSinceDamage = 0;
       playTone("sine", 480, 960, 0.28, 0.14);
       showSpecialAlert("✚ ¡CURACIÓN INSTANTÁNEA!", 2.4);
@@ -955,6 +979,8 @@ function handleGamePacket(msg) {
       walkTime: msg.walkTime || 0, running: !!msg.running, moving: !!msg.moving,
       downed: nowDown, dead: !!msg.dead, revivingId: msg.revivingId || null,
       reviveProg: msg.reviveProg || 0,
+      injCount: msg.injCount || 0,
+      diggingId: msg.diggingId || null,
       muzzleTimer: existing?.muzzleTimer || 0,
       points: msg.points ?? existing?.points ?? 0,
       kills: msg.kills ?? existing?.kills ?? 0,
@@ -994,6 +1020,15 @@ function handleGamePacket(msg) {
       roundNum = msg.r;
       if (elRoundCornerNum) elRoundCornerNum.textContent = toRoman(roundNum);
       syncHUD();
+    }
+    if (typeof msg.s === "number" && msg.s > 0 && msg.s !== currentMapSeed) {
+      loadRoundsMap(selectedMpMap, msg.s);
+    }
+    if (msg.rp && typeof msg.rp === "object" && roundsHouse && roundsHouse.doors) {
+      Object.entries(msg.rp).forEach(([did, val]) => {
+        const d = roundsHouse.doors.find((item) => item.id === did);
+        if (d && !d.open && d.kind === "rubble") d.digProg = Math.max(d.digProg || 0, Number(val) || 0);
+      });
     }
     if (Array.isArray(msg.d)) {
       msg.d.forEach((did) => {
@@ -1057,6 +1092,21 @@ function handleGamePacket(msg) {
   } else if (msg.ev === "z_dead") {
     const z = zombies.find((item) => item.uid === msg.uid);
     if (z) applyZombieDeathFx(z, msg.killerId, msg.bounty || 8);
+  } else if (msg.ev === "heal_debuffs_complete" && msg.targetId === lobby?.localId) {
+    player.injuries = emptyInjuries();
+    player.hurtFlash = emptyHurtFlash();
+    player.exhausted = false; exhaustStartTime = 0;
+    holoZoomZone = null; holoZoomTimer = 0;
+    playReviveSfx();
+    showSpecialAlert(`✚ ${msg.name || "Aliado"} curó tus fracturas`, 2.6);
+    syncHUD();
+  } else if (msg.ev === "rubble_prog" && roundsHouse && roundsHouse.doors) {
+    const d = roundsHouse.doors.find((item) => item.id === msg.doorId);
+    if (d && !d.open && d.kind === "rubble") {
+      d.digProg = Math.max(d.digProg || 0, Math.min(1, Number(msg.prog) || 0));
+    }
+  } else if (msg.ev === "map_seed" && !isMpHost() && typeof msg.seed === "number" && msg.seed !== currentMapSeed) {
+    loadRoundsMap(msg.mapId || selectedMpMap, msg.seed);
   } else if (msg.ev === "revive_complete" && msg.targetId === lobby?.localId) {
     completeLocalMpRevive(msg.name);
   } else if (msg.ev === "quote") {
@@ -1096,7 +1146,7 @@ function getCurrentMagSize() {
 }
 function getCurrentReloadTime() {
   const base = getActiveWeaponDef().reloadTime || BASE_RELOAD_TIME;
-  return base * (player.injuries.arms ? 1.45 : 1);
+  return base + (getFracturedArmCount() >= 1 ? 0.20 : 0);
 }
 function getSavedPlayerName() {
   try { return localStorage.getItem(STORAGE_SURV) || localStorage.getItem("ziwhats_player_name") || ""; }
@@ -1205,7 +1255,7 @@ function syncDoorCosts() {
   const currentCost = DOOR_PRICE_STEPS[Math.min(openedCount, DOOR_PRICE_STEPS.length - 1)];
   for (let i = 0; i < roundsHouse.doors.length; i++) {
     const d = roundsHouse.doors[i];
-    if (!d.open) d.cost = currentCost;
+    if (!d.open && d.kind !== "rubble") d.cost = currentCost;
   }
 }
 
@@ -2149,12 +2199,21 @@ function syncHUD() {
   }
   if (elHoloBodyWrap) {
     const zoomChest = !!player.exhausted && exhaustStartTime > 0 && (performance.now() - exhaustStartTime) >= 420;
-    elHoloBodyWrap.classList.toggle("zoom-chest", zoomChest);
+    const zClassMap = { head: "zoom-head", torso: "zoom-torso", armL: "zoom-arm-l", armR: "zoom-arm-r", legL: "zoom-leg-l", legR: "zoom-leg-r" };
+    Object.values(zClassMap).forEach((c) => elHoloBodyWrap.classList.remove(c));
+    elHoloBodyWrap.classList.toggle("zoom-chest", zoomChest && !holoZoomZone);
+    if (holoZoomZone && zClassMap[holoZoomZone]) {
+      elHoloBodyWrap.classList.add(zClassMap[holoZoomZone]);
+    }
   }
   Object.keys(elHoloZones).forEach((z) => {
     const el = elHoloZones[z]; if (!el) return;
     el.classList.toggle("injured", !!player.injuries[z] || (z === "torso" && !!player.exhausted));
-    el.classList.toggle("hurt", player.hurtFlash[z] > 0);
+    el.classList.toggle("hurt", (player.hurtFlash[z] || 0) > 0);
+  });
+  Object.keys(elHoloXrays).forEach((z) => {
+    const xr = elHoloXrays[z]; if (!xr) return;
+    xr.classList.toggle("active", !!player.injuries[z] || (player.hurtFlash[z] || 0) > 0);
   });
   if (elHoloStatus) {
     if (player.downed) { elHoloStatus.textContent = "CAÍDO · ESPERANDO AYUDA"; elHoloStatus.className = "az-holo-status warn"; }
@@ -2284,7 +2343,8 @@ function useItem(id) {
     if (inj) player.injuries[inj] = false;
   } else if (id === "medkit") {
     player.bag.medkit--; player.hp = Math.min(player.maxHp, player.hp + 65);
-    player.injuries = { head: false, torso: false, arms: false, legs: false };
+    player.injuries = emptyInjuries();
+    holoZoomZone = null; holoZoomTimer = 0;
   } else if (id === "energy") {
     player.bag.energy--; player.stamina = player.maxStamina; player.exhausted = false; exhaustStartTime = 0;
   }
@@ -2619,23 +2679,25 @@ function resetPlayerCommon(x, y, isMp) {
   player.timeSinceDamage = 0; player.regenHudTimer = 0;
   azAudio.updateFootsteps({ moving: false, disabled: true });
   if (elHoloPanel) elHoloPanel.classList.remove("exhausted");
-  if (elHoloBodyWrap) elHoloBodyWrap.classList.remove("zoom-chest");
+  if (elHoloBodyWrap) elHoloBodyWrap.classList.remove("zoom-chest", "zoom-head", "zoom-torso", "zoom-arm-l", "zoom-arm-r", "zoom-leg-l", "zoom-leg-r");
+  holoZoomZone = null; holoZoomTimer = 0;
   if (elBleedVignette) { elBleedVignette.classList.add("hidden"); elBleedVignette.style.opacity = "0"; }
   if (elDownedOverlay) elDownedOverlay.classList.remove("dead-banner");
   player.hurtTimer = 0; player.knockVx = 0; player.knockVy = 0;
-  player.slideTimer = 0; player.slideCd = 0; player.slideVx = 0; player.slideVy = 0;
   player.downed = false; player.dead = false; player.downCount = 0; player.reviveTimer = 0; player.bleedOutTimer = 0;
   player.reloading = false; player.reloadTimer = 0;
   player.fireCd = 0; player.recoil = 0; player.muzzleTimer = 0; player.kills = 0;
   player.insideBuilding = null;
-  player.hurtFlash = { head: 0, torso: 0, arms: 0, legs: 0 };
-  player.injuries = { head: false, torso: false, arms: false, legs: false };
-  // ¡En multijugador NO hay botiquín! Solo tus compañeros pueden reanimarte.
-  player.bag = isMp ? { bandage: 1, medkit: 0, energy: 1 } : { bandage: 2, medkit: 2, energy: 2 };
+  player.hurtFlash = emptyHurtFlash();
+  player.injuries = emptyInjuries();
+  // ¡Inventario inicial completamente vacío!
+  player.bag = { bandage: 0, medkit: 0, energy: 0 };
   tracers = []; particles = []; noiseRings = []; corpses = []; popups = []; quotes = [];
   powerups = []; instaKillTimer = 0; nukeFlash = 0; nextPowerupUid = 1;
   paused = false; bagOpen = false; shelfModalOpen = false; joyModalOpen = false; gameOver = false; alertTimer = 0; shake = 0;
   revivingTargetId = null; reviveProgress = 0;
+  helpingPeerId = null; helpProgress = 0;
+  diggingRubbleId = null; rubbleSyncTimer = 0;
   activeDoor = null; activeWallWeapon = null;
   activeShelf = null; searchingShelf = null; searchTimer = 0; openShelf = null;
   activeAmmoCrate = null; searchingCrate = null; crateSearchTimer = 0;
@@ -2674,7 +2736,11 @@ function startRoundsGame(withWakeBlink = false) {
   gameMode = "rounds";
   stopLobbyMusic();
   startRoundsMusic();
-  loadRoundsMap(selectedMpMap);
+  if (isMpHost()) {
+    currentMapSeed = Math.floor(Math.random() * 999999) + 1;
+    if (lobby && lobby.inRoom) lobby.sendGamePacket({ ev: "map_seed", mapId: selectedMpMap, seed: currentMapSeed });
+  }
+  loadRoundsMap(selectedMpMap, currentMapSeed);
   const spawnX = roundsHouse.mapId === "mall" ? 1200 : 1140;
   const spawnY = roundsHouse.mapId === "mall" ? 1080 : 1080;
   resetPlayerCommon(spawnX, spawnY, true);
@@ -2990,6 +3056,16 @@ function findNearestDownedPeer() {
   });
   return best;
 }
+function findNearestInjuredPeer() {
+  if (gameMode !== "rounds" || player.downed || player.dead) return null;
+  let best = null, bestD = 72;
+  Object.values(remotePeers).forEach((p) => {
+    if (p.downed || p.dead || !(p.injCount > 0) || (p.floor || 0) !== (player.floor || 0)) return;
+    const d = Math.hypot(player.x - p.x, player.y - p.y);
+    if (d < bestD) { bestD = d; best = p; }
+  });
+  return best;
+}
 function switchWeapon(wId) {
   if (gameMode !== "rounds" || !player.ownedWeapons[wId] || player.weaponId === wId) return;
   const curDef = WEAPON_CATALOG[player.weaponId];
@@ -3145,6 +3221,7 @@ function interactAction() {
     }
     const d = findNearestDoor();
     if (d && !d.open) {
+      if (d.kind === "rubble") { showSpecialAlert("Mantén [E] para excavar escombros (5s · 2.5s en equipo)", 2.2); return; }
       if (points < d.cost) { playDryClick(); showSpecialAlert(`Necesitas ${d.cost} pts`); return; }
       points -= d.cost;
       onRoundsDoorOpened(d);
@@ -3197,30 +3274,6 @@ function interactAction() {
   if (!d || d.broken) return;
   if (d.locked) { playDryClick(); showSpecialAlert("Puerta cerrada · ¡Dispárale!"); return; }
   d.open = !d.open; playDoorSfx(false); emitNoise(d.x + d.w / 2, d.y + d.h / 2, 110);
-}
-
-// ---- DESLIZAMIENTO TÁCTICO ----
-function triggerSlide() {
-  if ((gameMode !== "solo" && gameMode !== "rounds") || gameOver || paused || shelfModalOpen || player.downed || player.dead || isLocalReviving() || isSearchingShelf()) return;
-  if (player.slideTimer > 0 || player.slideCd > 0 || player.exhausted || player.stamina < 14) return;
-  let sx = 0, sy = 0;
-  if (controlMode === "joystick" && touchMove.active) { sx = touchMove.dx; sy = touchMove.dy; }
-  else {
-    if (keys.has(keybinds.left) || keys.has("arrowleft")) sx -= 1;
-    if (keys.has(keybinds.right) || keys.has("arrowright")) sx += 1;
-    if (keys.has(keybinds.up) || keys.has("arrowup")) sy -= 1;
-    if (keys.has(keybinds.down) || keys.has("arrowdown")) sy += 1;
-  }
-  const len = Math.hypot(sx, sy);
-  if (len < 0.15) { sx = Math.cos(player.aimAngle); sy = Math.sin(player.aimAngle); }
-  else { sx /= len; sy /= len; }
-  player.slideVx = sx * 335; player.slideVy = sy * 335;
-  player.slideTimer = SLIDE_DURATION; player.slideCd = SLIDE_COOLDOWN;
-  player.stamina = Math.max(0, player.stamina - 16);
-  playSlideSfx();
-  for (let k = 0; k < 8; k++) {
-    particles.push({ x: player.x, y: player.y - 6, vx: -sx * (30 + Math.random() * 50) + (Math.random() - 0.5) * 40, vy: -sy * (30 + Math.random() * 40) - 10, g: 45, life: 0.38, color: "#cbd5e1", size: 3 });
-  }
 }
 
 // ---- CADÁVERES (3 SEGUNDOS) ----
@@ -3327,6 +3380,11 @@ function meleeAttack() {
   const range = wDef.range || MELEE_RANGE;
   const dmg = wDef.dmg || 1.5;
   const kb = wDef.kb || 24;
+  player.stamina = Math.max(0, player.stamina - player.maxStamina * 0.10);
+  if (player.stamina <= 0 && !player.exhausted) {
+    player.exhausted = true;
+    exhaustStartTime = performance.now();
+  }
   player.fireCd = wDef.fireCd || 0.36;
   player.recoil = wDef.id === "bat" ? 5 : 3;
   meleeSwingTimer = wDef.id === "bat" ? 0.24 : 0.2;
@@ -3351,13 +3409,14 @@ function meleeAttack() {
 
 function shoot() {
   // ¡Ni el reanimado, ni el reanimante, ni quien revisa un estante pueden disparar! (Con mochila abierta SÍ!)
-  if ((gameMode !== "solo" && gameMode !== "rounds") || gameOver || paused || shelfModalOpen || player.downed || player.dead || isLocalReviving() || isBeingRevivedByPeer() || isSearchingShelf() || player.reloading || player.fireCd > 0) return;
+  if ((gameMode !== "solo" && gameMode !== "rounds") || gameOver || paused || shelfModalOpen || player.downed || player.dead || isLocalReviving() || isBeingRevivedByPeer() || isSearchingShelf() || helpingPeerId || diggingRubbleId || player.reloading || player.fireCd > 0) return;
   if (isSoloMelee()) { meleeAttack(); return; }
   if (player.ammo <= 0) { player.fireCd = 0.2; playDryClick(); syncHUD(); return; }
 
   const ads = isAimingADS();
   const wDef = getActiveWeaponDef();
-  const cd = wDef.fireCd || FIRE_COOLDOWN;
+  const baseCd = wDef.fireCd || FIRE_COOLDOWN;
+  const cd = getFracturedArmCount() >= 2 ? baseCd * 2.0 : baseCd;
   player.ammo--;
   if (gameMode === "rounds" && player.ownedWeapons[player.weaponId]) player.ownedWeapons[player.weaponId].ammo = player.ammo;
   else if (gameMode === "solo") player.soloOwned[player.soloWeapon] = player.ammo;
@@ -3368,9 +3427,10 @@ function shoot() {
 
   const pellets = wDef.pellets || 1;
   // ¡En modo mira la bala va MUCHO más recta!
-  const spread = ads
+  const headPenalty = player.injuries.head ? 0.13 : 0;
+  const spread = (ads
     ? (wDef.adsSpread ?? (wDef.spread * 0.15))
-    : (wDef.spread ?? 0.068);
+    : (wDef.spread ?? 0.068)) + headPenalty;
   const baseDmg = (wDef.dmg || 1) * (gameMode === "solo" && ads ? 1.25 : 1);
   const kbPerPellet = wDef.kb ? (pellets > 1 ? Math.round(wDef.kb / 2.2) : wDef.kb) : 9;
   const baseRange = getBaseConeRange();
@@ -3533,7 +3593,6 @@ window.addEventListener("keydown", (e) => {
   if (k === keybinds.reload) startReload();
   if (k === keybinds.interact) interactAction();
   if (k === keybinds.swap) toggleSoloWeapon();
-  if (k === keybinds.slide) triggerSlide();
   if (gameMode === "solo") {
     const owned = SOLO_WEAPON_ORDER.filter((id) => Object.prototype.hasOwnProperty.call(player.soloOwned, id));
     const idx = parseInt(k, 10) - 1;
@@ -3622,7 +3681,6 @@ if (elTbtnRun) {
     elTbtnRun.setAttribute("aria-pressed", String(touchRunToggle));
   });
 }
-if (elTbtnSlide) elTbtnSlide.addEventListener("click", () => { ensureAudio(); triggerSlide(); });
 if (elTbtnDoor) elTbtnDoor.addEventListener("click", () => { ensureAudio(); interactAction(); });
 if (elTbtnReload) elTbtnReload.addEventListener("click", () => { ensureAudio(); startReload(); });
 if (elTbtnSwap) elTbtnSwap.addEventListener("click", () => { ensureAudio(); toggleSoloWeapon(); });
@@ -3879,7 +3937,7 @@ function respawnLocalForNextRound() {
   player.stamina = player.maxStamina;
   player.exhausted = false;
   player.hurtTimer = 2.0;
-  player.injuries = { head: false, torso: false, arms: false, legs: false };
+  player.injuries = emptyInjuries();
   player.floor = 0;
   player.x = spawnX;
   player.y = spawnY;
@@ -3907,7 +3965,7 @@ function completeLocalMpRevive(helperName) {
   player.bleedOutTimer = 0;
   player.hp = Math.round(player.maxHp * 0.5);
   player.hurtTimer = 2.0;
-  player.injuries = { head: false, torso: false, arms: false, legs: false };
+  player.injuries = emptyInjuries();
   if (elBleedVignette) { elBleedVignette.classList.add("hidden"); elBleedVignette.style.opacity = "0"; }
   if (elDownedOverlay) { elDownedOverlay.classList.add("hidden"); elDownedOverlay.classList.remove("dead-banner"); }
   playReviveSfx();
@@ -3940,12 +3998,14 @@ function applyZombieHit(z, cfg) {
     showSpecialAlert("¡EL BRUTO TE LANZÓ!");
   } else shake = cfg.isSpecial ? 9 : 6;
 
-  const zones = ["head", "torso", "arms", "legs"];
+  const zones = ["head", "torso", "armL", "armR", "legL", "legR"];
   const hitZone = zones[Math.floor(Math.random() * zones.length)];
-  player.hurtFlash[hitZone] = 1.1;
-  if (Math.random() < (cfg.isSpecial ? 0.58 : 0.26)) {
+  player.hurtFlash[hitZone] = 1.35;
+  triggerHoloZoom(hitZone);
+  // ¡El doble de difícil sufrir una fractura!
+  if (Math.random() < (cfg.isSpecial ? 0.29 : 0.13)) {
     player.injuries[hitZone] = true;
-    if (z.type !== "hulk") showSpecialAlert(`LESIÓN: ${INJURY_META[hitZone].name}`);
+    if (z.type !== "hulk") showSpecialAlert(`FRACTURA: ${INJURY_META[hitZone].name}`);
   }
 
   if (player.hp <= 0) {
@@ -3987,11 +4047,15 @@ function update(dt) {
   }
   if (wakeTimer > 0) wakeTimer = Math.max(0, wakeTimer - dt);
 
-  // ---- DEBUFF MIRA (ADS): tarda 1.30s en colocarse ----
+  // ---- MIRA (ADS): 0.70s (+0.30s con brazo fracturado) ----
   if (wantsADS()) {
-    adsProgress = Math.min(1, adsProgress + dt / ADS_WINDUP_SEC);
+    adsProgress = Math.min(1, adsProgress + dt / getEffectiveAdsWindup());
   } else {
     adsProgress = Math.max(0, adsProgress - dt / 0.25);
+  }
+  if (holoZoomTimer > 0) {
+    holoZoomTimer = Math.max(0, holoZoomTimer - dt);
+    if (holoZoomTimer === 0 && holoZoomZone) { holoZoomZone = null; syncHUD(); }
   }
 
   // ---- BUFFS TEMPORALES (INSTA-KILL / FLASH NUKE / PICKUPS) ----
@@ -4103,7 +4167,7 @@ function update(dt) {
     if (elReviveFill) elReviveFill.style.width = `${Math.round(prog * 100)}%`;
     if (player.reviveTimer <= 0) {
       player.downed = false; player.downCount++; player.hp = Math.round(player.maxHp * 0.5);
-      player.hurtTimer = 2.0; player.injuries = { head: false, torso: false, arms: false, legs: false };
+      player.hurtTimer = 2.0; player.injuries = emptyInjuries();
       if (elDownedOverlay) elDownedOverlay.classList.add("hidden");
       playReviveSfx(); showSpecialAlert("¡REANIMADO! (50% HP)"); syncHUD();
     }
@@ -4129,11 +4193,15 @@ function update(dt) {
     }
   }
 
-  // Reanimando a un compañero caído (mantener tecla interactuar cerca; ¡ninguno puede disparar!)
-  if (gameMode === "rounds" && !player.downed && !player.dead) {
+  // Reanimar compañero caído / curar fracturas (2s) / excavar escombros (5s solo, 2.5s con apoyo)
+  if (gameMode === "rounds" && !player.downed && !player.dead && !isSearchingShelf()) {
     const downedPeer = findNearestDownedPeer();
-    if (downedPeer && keys.has(keybinds.interact)) {
+    const injuredPeer = !downedPeer ? findNearestInjuredPeer() : null;
+    const holdingInteract = keys.has(keybinds.interact);
+    if (downedPeer && holdingInteract) {
       revivingTargetId = downedPeer.id;
+      helpingPeerId = null; helpProgress = 0;
+      diggingRubbleId = null;
       reviveProgress += dt / REVIVE_MP_DURATION;
       mouse.down = false;
       if (reviveProgress >= 1) {
@@ -4145,7 +4213,57 @@ function update(dt) {
       }
     } else {
       revivingTargetId = null; reviveProgress = 0;
+      if (injuredPeer && holdingInteract) {
+        helpingPeerId = injuredPeer.id;
+        diggingRubbleId = null;
+        helpProgress += dt / HEAL_PEER_DURATION;
+        mouse.down = false;
+        resetADS();
+        if (helpProgress >= 1) {
+          if (lobby) lobby.sendGamePacket({ ev: "heal_debuffs_complete", targetId: injuredPeer.id, name: survivorName });
+          injuredPeer.injCount = 0;
+          showSpecialAlert(`✚ Curaste todas las fracturas de ${injuredPeer.name}!`, 2.4);
+          playReviveSfx();
+          helpingPeerId = null; helpProgress = 0;
+        }
+      } else {
+        helpingPeerId = null; helpProgress = 0;
+        const nearRubble = (activeDoor && !activeDoor.open && activeDoor.kind === "rubble") ? activeDoor : null;
+        if (nearRubble && holdingInteract) {
+          diggingRubbleId = nearRubble.id;
+          mouse.down = false;
+          resetADS();
+          const helpers = Object.values(remotePeers).filter((rp) => rp.diggingId === nearRubble.id).length;
+          const dur = helpers > 0 ? RUBBLE_DIG_DURATION * 0.5 : RUBBLE_DIG_DURATION;
+          nearRubble.digProg = Math.min(1, (nearRubble.digProg || 0) + dt / dur);
+          if (Math.random() < 0.35) {
+            particles.push({
+              x: nearRubble.x + Math.random() * nearRubble.w,
+              y: nearRubble.y + Math.random() * nearRubble.h,
+              vx: (Math.random() - 0.5) * 44, vy: -22 - Math.random() * 20,
+              g: 120, life: 0.35, color: Math.random() < 0.5 ? "#78716c" : "#a8a29e", size: 3
+            });
+          }
+          rubbleSyncTimer -= dt;
+          if (rubbleSyncTimer <= 0 && lobby && lobby.inRoom) {
+            rubbleSyncTimer = 0.16;
+            lobby.sendGamePacket({ ev: "rubble_prog", doorId: nearRubble.id, prog: Number(nearRubble.digProg.toFixed(2)) });
+          }
+          if (nearRubble.digProg >= 1) {
+            onRoundsDoorOpened(nearRubble);
+            zombieSyncTimer = 0;
+            playDoorSfx(true);
+            showSpecialAlert(`${nearRubble.name} despejados`, 2.2);
+            if (lobby && lobby.inRoom) lobby.sendGamePacket({ ev: "door_open", doorId: nearRubble.id });
+            diggingRubbleId = null;
+          }
+        } else {
+          diggingRubbleId = null;
+        }
+      }
     }
+  } else {
+    helpingPeerId = null; helpProgress = 0; diggingRubbleId = null;
   }
 
   if (Math.hypot(player.knockVx, player.knockVy) > 8) {
@@ -4153,16 +4271,8 @@ function update(dt) {
     player.knockVx *= Math.pow(0.08, dt * 3); player.knockVy *= Math.pow(0.08, dt * 3);
   } else { player.knockVx = 0; player.knockVy = 0; }
 
-  if (player.slideCd > 0) player.slideCd = Math.max(0, player.slideCd - dt);
-  if (player.slideTimer > 0) {
-    player.slideTimer -= dt;
-    moveWithCollision(player, player.slideVx * dt, player.slideVy * dt, PLAYER_R);
-    player.slideVx *= Math.pow(0.28, dt * 2.5); player.slideVy *= Math.pow(0.28, dt * 2.5);
-    if (Math.random() < 0.6) particles.push({ x: player.x, y: player.y - 4, vx: (Math.random() - 0.5) * 28, vy: -8, g: 30, life: 0.28, color: "#94a3b8", size: 2 });
-  }
-
   let mx = 0, my = 0;
-  if (!player.downed && !player.dead && !isLocalReviving() && !isSearchingShelf() && player.slideTimer <= 0) {
+  if (!player.downed && !player.dead && !isLocalReviving() && !isSearchingShelf() && !helpingPeerId && !diggingRubbleId) {
     if (controlMode === "joystick" && touchMove.active) { mx = touchMove.dx; my = touchMove.dy; }
     else {
       if (keys.has(keybinds.left) || keys.has("arrowleft")) mx -= 1;
@@ -4173,7 +4283,8 @@ function update(dt) {
     const mLen = Math.hypot(mx, my);
     player.moving = mLen > 0.12;
     const runInput = controlMode === "joystick" ? (touchRunToggle || mLen > 0.88) : keys.has(keybinds.run);
-    const wantsRun = runInput && player.moving && !player.exhausted;
+    const legFrac = getFracturedLegCount();
+    const wantsRun = runInput && player.moving && !player.exhausted && legFrac < 2;
     player.running = wantsRun;
     if (wantsRun) {
       player.stamina = Math.max(0, player.stamina - dt * 21.8);
@@ -4187,7 +4298,8 @@ function update(dt) {
       stepNoiseTimer -= dt;
       if (stepNoiseTimer <= 0) { stepNoiseTimer = 0.45; emitNoise(player.x, player.y, 165); }
     } else {
-      player.stamina = Math.min(player.maxStamina, player.stamina + dt * (player.moving ? 14 : 24));
+      // Recuperación de estamina +30% más rápida
+      player.stamina = Math.min(player.maxStamina, player.stamina + dt * (player.moving ? 18.2 : 31.2));
       if (player.exhausted && player.stamina >= 28) {
         player.exhausted = false;
         exhaustStartTime = 0;
@@ -4200,7 +4312,8 @@ function update(dt) {
     if (player.moving) {
       const scale = Math.min(1, mLen);
       mx = (mx / mLen) * scale; my = (my / mLen) * scale;
-      const spd = (wantsRun ? player.baseRun : player.baseWalk) * (player.injuries.legs ? 0.78 : 1) * (player.exhausted ? 0.74 : 1);
+      const legMult = legFrac >= 2 ? 0.36 : (legFrac === 1 ? 0.76 : 1);
+      const spd = (wantsRun ? player.baseRun : player.baseWalk) * legMult * (player.exhausted ? 0.74 : 1);
       moveWithCollision(player, mx * spd * dt, my * spd * dt, PLAYER_R);
       player.walkTime += dt * (wantsRun ? 11.2 : 7.0);
     } else { player.idleTime += dt; player.walkTime = 0; }
@@ -4316,13 +4429,15 @@ function update(dt) {
       if (zombieSyncTimer <= 0 && lobby && lobby.inRoom) {
         zombieSyncTimer = 0.1;
         const openDoors = roundsHouse.doors.filter((d) => d.open).map((d) => d.id);
+        const rp = {};
+        roundsHouse.doors.forEach((d) => { if (d.kind === "rubble" && !d.open && d.digProg > 0) rp[d.id] = Number(d.digProg.toFixed(2)); });
         const list = zombies.map((z) => [
           z.uid, z.type, Math.round(z.x), Math.round(z.y),
           Math.ceil(z.hp), z.maxHp, z.dir, z.isRunner ? 1 : 0,
           z.attackTimer > 0 ? 1 : 0, Math.round(z.walkTime * 10), z.floor || 0,
           z.state === "entering_window" ? 1 : 0
         ]);
-        lobby.sendGamePacket({ ev: "z_sync", r: roundNum, d: openDoors, ct: Number(dayTime.toFixed(1)), list });
+        lobby.sendGamePacket({ ev: "z_sync", s: currentMapSeed, r: roundNum, d: openDoors, rp, ct: Number(dayTime.toFixed(1)), list });
       }
     }
 
@@ -4337,6 +4452,7 @@ function update(dt) {
         walkTime: Number(player.walkTime.toFixed(1)), running: player.running, moving: player.moving,
         downed: player.downed, dead: player.dead, revivingId: revivingTargetId,
         reviveProg: Number(reviveProgress.toFixed(2)),
+        injCount: getInjuryCount(), diggingId: diggingRubbleId || null,
         points, kills: player.kills
       });
     }
@@ -4372,7 +4488,7 @@ function update(dt) {
     moving: player.moving,
     running: player.running,
     locationKey: stepLoc,
-    disabled: player.downed || player.dead || gameOver || isSearchingShelf() || player.slideTimer > 0
+    disabled: player.downed || player.dead || gameOver || isSearchingShelf() || !!helpingPeerId || !!diggingRubbleId
   });
 
   // Timers
@@ -4785,11 +4901,33 @@ function drawWeapon(g, px, py, ang, muzzle, wColor, isReloading, reloadProg, isL
     return;
   }
   const activeId = isLocal ? (gameMode === "solo" ? player.soloWeapon : player.weaponId) : "pistol";
-  const isLong = activeId === "shotgun" || activeId === "rifle";
-  const barrelLen = isLong ? 20 : (activeId === "smg" ? 16 : 13);
-  const dist = 14 - (ang === player.aimAngle ? player.recoil : 0);
+  const isLong = activeId === "shotgun" || activeId === "rifle" || activeId === "sniper" || activeId === "lmg" || activeId === "burst";
+  const barrelLen = isLong ? 21 : (activeId === "smg" ? 16 : 13);
+  const ap = isLocal ? adsProgress : 0;
+  const dist = (13 + ap * 7) - (ang === player.aimAngle ? player.recoil * (1 - ap * 0.45) : 0);
+  const shoulderY = py - 40 - ap * 4;
+  // Brazos levantándose y extendiéndose hacia donde apuntas al colocar la mira!
+  if (isLocal && !isReloading) {
+    const gx = Math.round(px + Math.cos(ang) * (dist - 1));
+    const gy = Math.round(shoulderY + Math.sin(ang) * ((dist - 1) * 0.74));
+    const perpX = -Math.sin(ang), perpY = Math.cos(ang);
+    const drawArm = (shOffX, gripBack) => {
+      const sx = px + perpX * shOffX;
+      const sy = py - 42 + perpY * (shOffX * 0.45) - ap * 2;
+      const hx = gx - Math.cos(ang) * gripBack;
+      const hy = gy - Math.sin(ang) * (gripBack * 0.74);
+      g.strokeStyle = PAL.jacketM;
+      g.lineWidth = 4;
+      g.lineCap = "round";
+      g.beginPath(); g.moveTo(sx, sy); g.lineTo(hx, hy); g.stroke();
+      g.fillStyle = PAL.skinL;
+      g.fillRect(Math.round(hx - 2), Math.round(hy - 2), 4, 4);
+    };
+    drawArm(-6, isLong ? 1 : 0);
+    drawArm(6, isLong ? -5 : 2);
+  }
   g.save();
-  g.translate(Math.round(px + Math.cos(ang) * dist), Math.round(py - 40 + Math.sin(ang) * (dist * 0.72)));
+  g.translate(Math.round(px + Math.cos(ang) * dist), Math.round(shoulderY + Math.sin(ang) * (dist * 0.74)));
   // ¡ANIMACIÓN DE RECARGA DEL ARMA!
   let tilt = 0;
   if (isReloading) {
@@ -4904,7 +5042,9 @@ function render(now) {
       if (d.open || (d.floor || 0) !== fl) return;
       if (!isPointInVision(d.x + d.w * 0.5, d.y + d.h * 0.5, Math.max(d.w, d.h) * 0.55 + 10)) return;
       const dx = Math.round(d.x - cx), dy = Math.round(d.y - cy);
-      if (d.kind === "barricade") {
+      if (d.kind === "rubble") {
+        drawRubblePile(ctx, d, dx, dy, now);
+      } else if (d.kind === "barricade") {
         R(ctx, dx, dy, d.w, d.h, "#271c15");
         R(ctx, dx + 2, dy + 2, d.w - 4, d.h - 4, "#78350f");
         // Franjas de precaución amarillo/negro estilo barricada de centro comercial
@@ -5258,11 +5398,21 @@ function render(now) {
       ctx.translate(psx, psy - 10 * lieFactor);
       ctx.rotate(-1.32 * lieFactor);
       ctx.drawImage(frame, -DRAW_PLAYER / 2, -72 - (1 - lieFactor) * 13, DRAW_PLAYER, DRAW_PLAYER);
-    } else if (player.slideTimer > 0) {
-      ctx.translate(psx, psy - 4);
-      ctx.rotate(player.slideVx >= 0 ? -0.45 : 0.45);
-      ctx.scale(1, 0.78);
-      ctx.drawImage(frame, -DRAW_PLAYER / 2, -82, DRAW_PLAYER, DRAW_PLAYER);
+    } else if (getFracturedLegCount() >= 2) {
+      // ¡2 piernas fracturadas: se arrastra por el suelo!
+      const crawlOsc = player.moving ? Math.sin(player.walkTime * 0.85) * 0.1 : 0;
+      ctx.translate(psx, psy - 10);
+      ctx.rotate((player.aimAngle >= -Math.PI / 2 && player.aimAngle <= Math.PI / 2 ? 1.05 : -1.05) + crawlOsc);
+      ctx.scale(1, 0.82);
+      ctx.drawImage(frame, -DRAW_PLAYER / 2, -74, DRAW_PLAYER, DRAW_PLAYER);
+    } else if (getFracturedLegCount() === 1 && player.moving) {
+      // ¡1 pierna fracturada: animación de cojera!
+      const limpPhase = Math.sin(player.walkTime * 1.15);
+      const limpTilt = limpPhase * 0.12;
+      const limpDip = Math.max(0, limpPhase) * 5;
+      ctx.translate(psx, psy + limpDip);
+      ctx.rotate(limpTilt);
+      ctx.drawImage(frame, -DRAW_PLAYER / 2, -85, DRAW_PLAYER, DRAW_PLAYER);
     } else {
       ctx.drawImage(frame, psx - DRAW_PLAYER / 2, psy - 85, DRAW_PLAYER, DRAW_PLAYER);
     }
@@ -5296,7 +5446,7 @@ function render(now) {
   const oy = player.y - 24;
   const ads = isAimingADS();
   const range = getConeRange();
-  const cAng = player.aimAngle + (player.injuries.head ? Math.sin(now * 0.008) * 0.07 : 0);
+  const cAng = player.aimAngle + (player.injuries.head ? Math.sin(now * 0.009) * 0.095 : 0);
   const baseFeet = gameMode === "rounds"
     ? (player.downed ? 190 : (player.dead ? 390 : 185))
     : (player.downed ? 140 : FEET_LIGHT_R + 18);
@@ -5572,9 +5722,13 @@ function render(now) {
   if (!paused && !shelfModalOpen && !isSearchingShelf() && !player.downed && !player.dead) {
     const eLbl = formatKeyLabel(keybinds.interact);
     const downedPeer = findNearestDownedPeer();
+    const injuredPeer = !downedPeer ? findNearestInjuredPeer() : null;
     if (gameMode === "rounds" && downedPeer) {
       const txt = revivingTargetId ? `Reanimando ${Math.round(reviveProgress * 100)}%` : `Mantén [${eLbl}] Reanimar a ${downedPeer.name}`;
       drawPromptBox(ctx, Math.round(downedPeer.x - cx), Math.round(downedPeer.y - cy - 38), txt, "#4ade80", "#dcfce7");
+    } else if (gameMode === "rounds" && injuredPeer) {
+      const txt = helpingPeerId ? `Curando fracturas ${Math.round(helpProgress * 100)}%` : `Mantén [${eLbl}] Curar a ${injuredPeer.name} (2s)`;
+      drawPromptBox(ctx, Math.round(injuredPeer.x - cx), Math.round(injuredPeer.y - cy - 42), txt, "#38bdf8", "#e0f2fe");
     } else if (gameMode === "rounds" && activeWallWeapon) {
       const def = WEAPON_CATALOG[activeWallWeapon.weaponId];
       const owned = player.ownedWeapons[activeWallWeapon.weaponId];
@@ -5613,8 +5767,17 @@ function render(now) {
     } else if (activeDoor && !activeDoor.broken) {
       const pxD = Math.round(activeDoor.x + activeDoor.w / 2 - cx), pyD = Math.round(activeDoor.y - cy - 12);
       if (gameMode === "rounds") {
-        const prefix = activeDoor.kind === "barricade" ? "Despejar " : "";
-        drawPromptBox(ctx, pxD, pyD, `[${eLbl}] ${prefix}${activeDoor.name} · ${activeDoor.cost} pts`, activeDoor.kind === "barricade" ? "#facc15" : "#4ade80", "#fef9c3");
+        if (activeDoor.kind === "rubble") {
+          const helpers = Object.values(remotePeers).filter((rp) => rp.diggingId === activeDoor.id).length;
+          const pct = Math.round((activeDoor.digProg || 0) * 100);
+          const lbl = diggingRubbleId === activeDoor.id
+            ? `Excavando ${pct}% ${helpers > 0 ? "(x2 equipo)" : "(5s)"}`
+            : `Mantén [${eLbl}] Excavar ${activeDoor.name} (${helpers > 0 ? "2.5s" : "5s"})`;
+          drawPromptBox(ctx, pxD, pyD, lbl, "#f59e0b", "#fef3c7");
+        } else {
+          const prefix = activeDoor.kind === "barricade" ? "Despejar " : "";
+          drawPromptBox(ctx, pxD, pyD, `[${eLbl}] ${prefix}${activeDoor.name} · ${activeDoor.cost} pts`, activeDoor.kind === "barricade" ? "#facc15" : "#4ade80", "#fef9c3");
+        }
       }
       else {
         const txt = activeDoor.locked ? "🔒 Cerrada · Dispárale" : (activeDoor.open ? `[${eLbl}] Cerrar` : `[${eLbl}] Abrir`);

@@ -100,7 +100,32 @@ body {
 }
 
 .az-holo-body-wrap.zoom-chest .az-holo-svg {
+  transform-origin: 50% 42%;
   transform: scale(2.25) translateY(-1px);
+}
+.az-holo-body-wrap.zoom-head .az-holo-svg {
+  transform-origin: 50% 14%;
+  transform: scale(2.45);
+}
+.az-holo-body-wrap.zoom-torso .az-holo-svg {
+  transform-origin: 50% 42%;
+  transform: scale(2.25);
+}
+.az-holo-body-wrap.zoom-arm-l .az-holo-svg {
+  transform-origin: 20% 44%;
+  transform: scale(2.45);
+}
+.az-holo-body-wrap.zoom-arm-r .az-holo-svg {
+  transform-origin: 80% 44%;
+  transform: scale(2.45);
+}
+.az-holo-body-wrap.zoom-leg-l .az-holo-svg {
+  transform-origin: 36% 78%;
+  transform: scale(2.35);
+}
+.az-holo-body-wrap.zoom-leg-r .az-holo-svg {
+  transform-origin: 64% 78%;
+  transform: scale(2.35);
 }
 
 .holo-zone {
@@ -122,10 +147,28 @@ body {
   animation: holoRedPulse 0.9s ease-in-out infinite alternate;
 }
 
-.holo-lungs {
+.holo-lungs,
+.holo-xray {
   opacity: 0;
   pointer-events: none;
-  transition: opacity 320ms ease;
+  transition: opacity 260ms ease;
+}
+
+.holo-bone {
+  fill: none;
+  stroke: #e2f5ff;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.92;
+}
+
+.holo-crack {
+  fill: none;
+  stroke: #ff4d4d;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px rgba(255, 60, 60, 0.95));
 }
 
 .holo-lung-trachea {
@@ -144,6 +187,17 @@ body {
 
 .az-holo-panel.exhausted .holo-lungs,
 .az-holo-body-wrap.zoom-chest .holo-lungs {
+  opacity: 1;
+  animation: lungsPulse 0.65s ease-in-out infinite alternate;
+}
+
+.az-holo-body-wrap.zoom-head .xray-head,
+.az-holo-body-wrap.zoom-torso .xray-torso,
+.az-holo-body-wrap.zoom-arm-l .xray-arm-l,
+.az-holo-body-wrap.zoom-arm-r .xray-arm-r,
+.az-holo-body-wrap.zoom-leg-l .xray-leg-l,
+.az-holo-body-wrap.zoom-leg-r .xray-leg-r,
+.holo-xray.active {
   opacity: 1;
   animation: lungsPulse 0.65s ease-in-out infinite alternate;
 }
@@ -1205,12 +1259,6 @@ body.mode-joystick .az-topright .az-icon-btn {
 .az-shells {
   flex-wrap: wrap;
   max-width: 170px;
-}
-
-/* ---- SLIDE TOUCH BUTTON ---- */
-.az-tbtn.slide {
-  border-color: rgba(134, 239, 172, 0.65);
-  background: rgba(12, 42, 28, 0.85);
 }
 
 /* ---- LIVE PAUSE & JOYSTICK CUSTOMIZATION OVERLAYS ---- */
