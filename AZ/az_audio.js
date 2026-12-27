@@ -17,8 +17,6 @@
 
 export const MIN_FADE = 0.12;          // >= 0.1s fade-in y fade-out garantizado
 export const FOOTSTEP_VOLUME = 0.3125; // 25% base + 25% = 31.25%
-export const FOOTSTEP_RATE_WALK = 1.0; // Sin ralentización: tal cual el audio
-export const FOOTSTEP_RATE_RUN = 1.0;
 export const SHOTGUN_VOLUME = 0.338;   // 0.52 - 35% = 0.338
 export const SHOTGUN_REVERB = 0.12;    // Reverb muy sutil (antes 0.48)
 export const MENU_START_OFFSET = 3.0;  // Omite los 3 primeros segundos de Menu start en AZ.mp3

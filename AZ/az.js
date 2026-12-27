@@ -12,7 +12,7 @@ import {
   createMirafloresBuildings, createPoliceBodies, createWorldWeapons, MirafloresChunkRenderer, drawBuildingRoof
 } from "./az_map.js?v=20261227m";
 import {
-  ROUNDS_W, ROUNDS_H, MALL_W, MALL_H, PATIO_RECT, MP_MAPS, WEAPON_CATALOG,
+  ROUNDS_W, ROUNDS_H, PATIO_RECT, WEAPON_CATALOG,
   createRoundsHouse, buildRoundsHouseCanvas, createMallMap, buildMallFloorCanvas,
   drawHologramWeapon, drawAmmoCrate, drawRoundsFurnitureItem, drawRubblePile
 } from "./az_rounds.js?v=20261227m";
@@ -21,7 +21,7 @@ import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227m";
 import {
   buildCulledOccluders, computeVisibilityPolygon, hasLightLineOfSight, renderDarkwoodLighting
 } from "./az_lighting.js?v=20261227m";
-import { AzAudioEngine } from "./az_audio.js?v=20261227s";
+import { AzAudioEngine } from "./az_audio.js?v=20261227w";
 
 const VIEW_W = 1280;
 const VIEW_H = 720;
@@ -2935,6 +2935,11 @@ function togglePause(force) {
     if (elPauseModal) elPauseModal.classList.remove("hidden");
   } else if (elPauseModal) elPauseModal.classList.add("hidden");
   mouse.down = false;
+  if (paused) {
+    touchInteractHeld = false;
+    touchInteractPointerId = null;
+    if (elTbtnDoor) elTbtnDoor.classList.remove("active");
+  }
   // ¡El juego NO se detiene al abrir el menú de pausa ni la mochila!
 }
 
@@ -3491,14 +3496,10 @@ function interactAction() {
     }
     const d = findNearestDoor();
     if (d && !d.open) {
-<<<<<<< HEAD
       if (d.kind === "rubble") {
         if (!touchInteractHeld) showSpecialAlert(controlMode === "joystick" ? "Mantén el botón E para excavar escombros (5s · 2.5s en equipo)" : "Mantén [E] para excavar escombros (5s · 2.5s en equipo)", 2.2);
         return;
       }
-=======
-      if (d.kind === "rubble") { showSpecialAlert("Mantén [E] para excavar escombros (5s · 2.5s en equipo)", 2.2); return; }
->>>>>>> d7d10f04faf81cb600aca4621226403d7baf827f
       if (points < d.cost) { playDryClick(); showSpecialAlert(`Necesitas ${d.cost} pts`); return; }
       points -= d.cost;
       onRoundsDoorOpened(d);
@@ -3932,7 +3933,6 @@ window.addEventListener("keydown", (e) => {
     });
     keybinds[rebindAction] = k;
     saveKeybinds();
-    const doneAct = rebindAction;
     rebindAction = null;
     if (elKeybindNote) elKeybindNote.textContent = `✓ Tecla asignada: ${formatKeyLabel(k)}`;
     renderKeybindsUI();
@@ -3978,15 +3978,11 @@ window.addEventListener("keydown", (e) => {
   }
 });
 window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
-<<<<<<< HEAD
 window.addEventListener("blur", () => {
   keys.clear(); mouse.down = false; adsHeld = false; adsProgress = 0; touchFireHeld = false; canvasAimPointerId = null;
   touchInteractHeld = false; touchInteractPointerId = null;
   if (elTbtnDoor) elTbtnDoor.classList.remove("active");
 });
-=======
-window.addEventListener("blur", () => { keys.clear(); mouse.down = false; adsHeld = false; adsProgress = 0; touchFireHeld = false; canvasAimPointerId = null; });
->>>>>>> d7d10f04faf81cb600aca4621226403d7baf827f
 
 function updateMousePos(e) {
   const r = canvas.getBoundingClientRect();
@@ -4064,7 +4060,6 @@ if (elTbtnRun) {
     elTbtnRun.setAttribute("aria-pressed", String(touchRunToggle));
   });
 }
-<<<<<<< HEAD
 if (elTbtnDoor) {
   const releaseDoorHold = (e) => {
     if (e && touchInteractPointerId !== null && e.pointerId !== touchInteractPointerId) return;
@@ -4104,9 +4099,6 @@ if (elTbtnDoor) {
     interactAction();
   });
 }
-=======
-if (elTbtnDoor) elTbtnDoor.addEventListener("click", () => { ensureAudio(); interactAction(); });
->>>>>>> d7d10f04faf81cb600aca4621226403d7baf827f
 if (elTbtnGrenade) elTbtnGrenade.addEventListener("click", () => { ensureAudio(); throwGrenade(); });
 if (elTbtnReload) elTbtnReload.addEventListener("click", () => { ensureAudio(); startReload(); });
 if (elTbtnSwap) elTbtnSwap.addEventListener("click", () => { ensureAudio(); toggleSoloWeapon(); });
@@ -4659,11 +4651,7 @@ function update(dt) {
   if (gameMode === "rounds" && !player.downed && !player.dead && !isSearchingShelf()) {
     const downedPeer = findNearestDownedPeer();
     const injuredPeer = !downedPeer ? findNearestInjuredPeer() : null;
-<<<<<<< HEAD
     const holdingInteract = keys.has(keybinds.interact) || touchInteractHeld;
-=======
-    const holdingInteract = keys.has(keybinds.interact);
->>>>>>> d7d10f04faf81cb600aca4621226403d7baf827f
     if (downedPeer && holdingInteract) {
       revivingTargetId = downedPeer.id;
       helpingPeerId = null; helpProgress = 0;
@@ -5982,7 +5970,6 @@ function render(now) {
   const fx = psx, fy = psy - 38;
   const ox = player.x;
   const oy = player.y - 24;
-  const ads = isAimingADS();
   const range = getConeRange();
   const cAng = player.aimAngle + (player.injuries.head ? Math.sin(now * 0.009) * 0.095 : 0);
   const baseFeet = gameMode === "rounds"
