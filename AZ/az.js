@@ -194,6 +194,8 @@ const elFadeBlack = document.getElementById("az-fade-black");
 const elBlinkOverlay = document.getElementById("az-blink-overlay");
 
 const elStartScreen = document.getElementById("az-start-screen");
+const elTvStaticCanvas = document.getElementById("az-tv-static-canvas");
+const elInjuryTutOverlay = document.getElementById("az-injury-tut-overlay");
 const elBtnStartSolo = document.getElementById("btn-start-solo");
 const elBtnStartMp = document.getElementById("btn-start-mp");
 const elBtnStartCtrl = document.getElementById("btn-start-ctrl");
@@ -340,7 +342,7 @@ const playReloadSfx = () => { playTone("sawtooth", 380, 180, 0.24, 0.05); setTim
 const playLootSfx = () => playTone("triangle", 520, 860, 0.24, 0.08);
 const playSlideSfx = () => playTone("sine", 240, 95, 0.28, 0.08);
 const playHitSfx = (dead, spec, headshot) => {
-  if (headshot) playTone("sine", 1180, 560, 0.24, 0.11);
+  if (headshot && !dead) return;
   playTone(spec ? "sawtooth" : "triangle", dead ? 170 : 260, dead ? 45 : 100, dead ? 0.26 : 0.24, dead ? 0.13 : 0.08);
 };
 const playHurtSfx = () => playTone("sawtooth", 140, 44, 0.28, 0.13);
@@ -1180,41 +1182,192 @@ function findNearestOpenDoorway(building, fx, fy, maxDist = 260) {
   return best;
 }
 
-// Navegación suave para zombies y Coloso con sondeo multiángulo, histéresis y distancia mínima
+// Verifica si el segmento (ax,ay)->(bx,by) cruza un rectángulo expandido por pad
+function segmentHitsRect(ax, ay, bx, by, r, pad = 0) {
+  const minX = r.x - pad, maxX = r.x + r.w + pad;
+  const minY = r.y - pad, maxY = r.y + r.h + pad;
+  const dx = bx - ax, dy = by - ay;
+  let t0 = 0, t1 = 1;
+  const checks = [[-dx, ax - minX], [dx, maxX - ax], [-dy, ay - minY], [dy, maxY - ay]];
+  for (let i = 0; i < 4; i++) {
+    const [p, q] = checks[i];
+    if (Math.abs(p) < 1e-8) {
+      if (q < 0) return -1;
+    } else {
+      const t = q / p;
+      if (p < 0) { if (t > t1) return -1; if (t > t0) t0 = t; }
+      else { if (t < t0) return -1; if (t < t1) t1 = t; }
+    }
+  }
+  return t0 >= 0 && t0 <= 1 ? t0 : -1;
+}
+
+// Encuentra el obstáculo más cercano (mostrador, mueble, pared o puerta cerrada) entre zombie y objetivo
+function findBlockingObstacle(ax, ay, bx, by, r, floor = 0) {
+  let best = null, bestT = Infinity;
+  const test = (rect) => {
+    const t = segmentHitsRect(ax, ay, bx, by, rect, Math.max(2, r - 2));
+    if (t >= 0 && t < bestT) { bestT = t; best = rect; }
+  };
+  if (gameMode === "rounds" && roundsHouse) {
+    const fl = floor || 0;
+    const furn = getRoundFurniture(fl);
+    for (let i = 0; i < furn.length; i++) test(furn[i]);
+    const walls = getRoundWalls(fl);
+    for (let i = 0; i < walls.length; i++) test(walls[i]);
+    const doors = roundsHouse.doors || [];
+    for (let i = 0; i < doors.length; i++) {
+      const d = doors[i];
+      if ((d.floor || 0) === fl && !d.open) test(d);
+    }
+  } else {
+    const minX = Math.min(ax, bx) - r - 12, maxX = Math.max(ax, bx) + r + 12;
+    const minY = Math.min(ay, by) - r - 12, maxY = Math.max(ay, by) + r + 12;
+    for (let i = 0; i < buildings.length; i++) {
+      const b = buildings[i];
+      if (b.x > maxX || b.x + b.w < minX || b.y > maxY || b.y + b.h < minY) continue;
+      for (let j = 0; j < b.furniture.length; j++) test(b.furniture[j]);
+      if (b.shelves) for (let j = 0; j < b.shelves.length; j++) test(b.shelves[j]);
+      for (let j = 0; j < b.walls.length; j++) test(b.walls[j]);
+      for (let j = 0; j < b.doors.length; j++) {
+        const d = b.doors[j];
+        if (!d.open && !d.broken) test(d);
+      }
+    }
+  }
+  return best;
+}
+
+// Pathfinder local BFS ligero (anclado a la posición exacta del zombie; evita bucles en muebles dobles como sofá + mesa!)
+let navBfsBudget = 4;
+function findLocalNavPath(sx, sy, tx, ty, r, floor = 0) {
+  const cell = 36;
+  const key = (ix, iy) => `${ix},${iy}`;
+  const q = [{ ix: 0, iy: 0 }];
+  const parent = new Map([["0,0", null]]);
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+  let bestNode = null;
+  let bestD = Math.hypot(tx - sx, ty - sy);
+  let iter = 0;
+
+  while (q.length > 0 && iter < 180) {
+    iter++;
+    const cur = q.shift();
+    const wx = sx + cur.ix * cell;
+    const wy = sy + cur.iy * cell;
+    const dGoal = Math.hypot(tx - wx, ty - wy);
+    if (dGoal < bestD) { bestD = dGoal; bestNode = cur; }
+    if (dGoal <= cell * 0.9) { bestNode = cur; break; }
+
+    for (let i = 0; i < 8; i++) {
+      const nix = cur.ix + dirs[i][0];
+      const niy = cur.iy + dirs[i][1];
+      if (Math.abs(nix) > 10 || Math.abs(niy) > 10) continue;
+      const nk = key(nix, niy);
+      if (parent.has(nk)) continue;
+      const nwx = sx + nix * cell;
+      const nwy = sy + niy * cell;
+      if (pointHitsWorld(nwx, nwy, r, true, floor)) continue;
+      // No cortar esquinas en diagonal a través de muebles o paredes
+      if (i >= 4 && (pointHitsWorld(nwx, wy, r, true, floor) || pointHitsWorld(wx, nwy, r, true, floor))) continue;
+      parent.set(nk, cur);
+      q.push({ ix: nix, iy: niy });
+    }
+  }
+  if (!bestNode || (bestNode.ix === 0 && bestNode.iy === 0)) return null;
+  const path = [];
+  let c = bestNode;
+  while (c) {
+    path.push({ x: sx + c.ix * cell, y: sy + c.iy * cell });
+    c = parent.get(key(c.ix, c.iy));
+  }
+  path.reverse();
+  return path.length > 1 ? path.slice(1) : null;
+}
+
+// Navegación suave para zombies y Coloso con rodeo BFS real de barreras/mostradores y control de atasco
 function moveZombieToward(z, tx, ty, spd, dt, r, stopDist = 10) {
   const dx = tx - z.x, dy = ty - z.y, d = Math.hypot(dx, dy);
   if (d <= stopDist) {
     z.stuckTime = 0;
+    z.navPath = null;
+    z.navPathTimer = 0;
     z.dir = angleToDir8(Math.atan2(dy, dx));
     return false;
   }
+  const fl = z.floor || 0;
+  let steerX = tx, steerY = ty;
+  let steerStop = stopDist;
+
+  const directBlocked = d > stopDist + 14 && !!findBlockingObstacle(z.x, z.y, tx, ty, r, fl);
+  if (!directBlocked) {
+    z.navPath = null;
+    z.navPathTimer = 0;
+  } else {
+    if (z.navPathTimer > 0) z.navPathTimer -= dt;
+    if (z.navPath && z.navPath.length) {
+      while (z.navPath.length && Math.hypot(z.navPath[0].x - z.x, z.navPath[0].y - z.y) < 16) z.navPath.shift();
+    }
+    const targetMovedFar = Math.hypot((z.navGoalX ?? tx) - tx, (z.navGoalY ?? ty) - ty) > 64;
+    if ((!z.navPath || !z.navPath.length || z.navPathTimer <= 0 || targetMovedFar) && navBfsBudget > 0) {
+      navBfsBudget--;
+      const found = findLocalNavPath(z.x, z.y, tx, ty, r, fl);
+      z.navPath = found;
+      z.navGoalX = tx; z.navGoalY = ty;
+      z.navPathTimer = found ? 0.95 : 0.45;
+    }
+    if (z.navPath && z.navPath.length) {
+      steerX = z.navPath[0].x;
+      steerY = z.navPath[0].y;
+      steerStop = 4;
+    }
+  }
+
+  const sdx = steerX - z.x, sdy = steerY - z.y;
+  const sd = Math.hypot(sdx, sdy);
+  const baseAng = Math.atan2(sdy, sdx);
+  const step = Math.min(spd * dt, Math.max(0, sd - steerStop));
   const startX = z.x, startY = z.y;
-  const baseAng = Math.atan2(dy, dx);
-  const step = Math.min(spd * dt, Math.max(0, d - stopDist));
-  let movedOk = moveWithCollision(z, Math.cos(baseAng) * step, Math.sin(baseAng) * step, r);
-  if (!movedOk) {
+
+  if (step > 0.05) {
+    moveWithCollision(z, Math.cos(baseAng) * step, Math.sin(baseAng) * step, r);
+  }
+  let moved = Math.hypot(z.x - startX, z.y - startY);
+
+  // Comprobar desplazamiento REAL (evita falso positivo de 0.08px caminando contra una barrera!)
+  if (moved < step * 0.50) {
+    z.x = startX; z.y = startY;
     if (!z.slideSign) z.slideSign = ((String(z.uid || "").charCodeAt(2) || Math.floor(z.x)) & 1) === 0 ? 1 : -1;
     if ((z.steerHold || 0) > 0) z.steerHold -= dt;
     const s = z.slideSign;
-    const probes = [0.66 * s, -0.66 * s, 1.28 * s, -1.28 * s, 1.88 * s, -1.88 * s];
+    const probes = [0.78 * s, -0.78 * s, 1.38 * s, -1.38 * s, 1.88 * s, -1.88 * s];
     for (let pi = 0; pi < probes.length; pi++) {
       const ang = baseAng + probes[pi];
-      if (moveWithCollision(z, Math.cos(ang) * step * 0.92, Math.sin(ang) * step * 0.92, r)) {
-        if (pi === 1 || pi === 3 || pi === 5) {
-          if ((z.steerHold || 0) <= 0) { z.slideSign = -s; z.steerHold = 0.7; }
-        } else {
-          z.steerHold = 0.45;
+      if (moveWithCollision(z, Math.cos(ang) * step * 0.94, Math.sin(ang) * step * 0.94, r)) {
+        const tryMoved = Math.hypot(z.x - startX, z.y - startY);
+        if (tryMoved >= step * 0.35) {
+          if (pi === 1 || pi === 3 || pi === 5) {
+            if ((z.steerHold || 0) <= 0) { z.slideSign = -s; z.steerHold = 0.7; }
+          } else {
+            z.steerHold = 0.45;
+          }
+          moved = tryMoved;
+          z.dir = angleToDir8(ang);
+          break;
         }
-        movedOk = true;
-        break;
+        z.x = startX; z.y = startY;
       }
     }
+    if (moved < step * 0.35) {
+      z.dir = angleToDir8(baseAng);
+    }
+  } else {
+    z.dir = angleToDir8(baseAng);
   }
-  const moved = Math.hypot(z.x - startX, z.y - startY);
+
   if (moved < step * 0.25 && d > stopDist + 6) z.stuckTime = (z.stuckTime || 0) + dt;
   else z.stuckTime = Math.max(0, (z.stuckTime || 0) - dt * 2.5);
-  z.dir = angleToDir8(baseAng);
-  return moved > 0.2;
+  return moved > 0.25;
 }
 
 // Separación dura zombie-zombie y zombie-jugador (evita que se enganchen o apilen encima del jugador en móvil!)
@@ -2046,8 +2199,193 @@ function hideAllScreens() {
   if (elLobbyScreen) elLobbyScreen.classList.remove("cinematic");
   joyModalOpen = false;
 }
+// ---- TELE RAYADA (ESTÁTICA CRT DETRÁS DEL MENÚ START) ----
+let tvStaticCtx = null;
+let tvStaticImg = null;
+let tvStaticLastMs = 0;
+let tvRollY = 0;
+function renderTvStatic(now) {
+  if (!elTvStaticCanvas) return;
+  if (now - tvStaticLastMs < 46) return; // ~22 FPS auténtico de TV analógica, muy ligero!
+  tvStaticLastMs = now;
+  if (!tvStaticCtx) {
+    tvStaticCtx = elTvStaticCanvas.getContext("2d");
+    tvStaticImg = tvStaticCtx.createImageData(elTvStaticCanvas.width, elTvStaticCanvas.height);
+  }
+  const w = elTvStaticCanvas.width;
+  const h = elTvStaticCanvas.height;
+  const d = tvStaticImg.data;
+  tvRollY = (tvRollY + 3.2) % h;
+  const tearRow = Math.random() < 0.28 ? Math.floor(Math.random() * h) : -99;
+  const tearH = 6 + Math.floor(Math.random() * 16);
+  const glitchStripe = Math.random() < 0.16 ? Math.floor(Math.random() * h) : -99;
+
+  for (let y = 0; y < h; y++) {
+    const rollDist = Math.abs(y - tvRollY);
+    const barBoost = rollDist < 16 ? (1 - rollDist / 16) * 52 : 0;
+    const hBand = Math.sin(y * 0.42 + now * 0.012) * 14;
+    const inTear = y >= tearRow && y < tearRow + tearH;
+    const inGlitch = y >= glitchStripe && y < glitchStripe + 3;
+    const rowShift = inTear ? (Math.random() > 0.5 ? 28 : -28) : 0;
+    for (let x = 0; x < w; x++) {
+      const idx = (y * w + x) * 4;
+      let v = (Math.random() * 92) + 18 + barBoost + hBand + (inTear ? 40 : 0);
+      if (inGlitch) v = 165 + Math.random() * 75;
+      else if (((x + rowShift) & 15) === 0 && Math.random() < 0.12) v += 38;
+      v = Math.max(4, Math.min(255, v));
+      // Tinte frío verde-azulado característico de A-Z
+      d[idx]     = Math.round(v * 0.68);
+      d[idx + 1] = Math.round(v * 0.96);
+      d[idx + 2] = Math.round(v * 0.84);
+      d[idx + 3] = 255;
+    }
+  }
+  tvStaticCtx.putImageData(tvStaticImg, 0, 0);
+}
+
+// ---- ESCENA INICIAL EN SOLO + CONGELACIÓN POR AUTO-DIÁLOGO ----
+// Estados soloIntro: "lying_1" | "lying_2" | "standup" | "look_around" | "injury_tut"
+let soloIntro = null;
+let selfDialogue = null;
+const isSelfFrozen = () => !!(soloIntro || selfDialogue);
+
+function clearSoloIntroUI() {
+  soloIntro = null;
+  selfDialogue = null;
+  if (elInjuryTutOverlay) elInjuryTutOverlay.classList.add("hidden");
+  if (elHoloPanel) elHoloPanel.classList.remove("tut-spotlight");
+}
+function getSoloIntroLieFactor() {
+  if (!soloIntro) return 0;
+  if (soloIntro.phase === "lying_1" || soloIntro.phase === "lying_2") return 1;
+  if (soloIntro.phase === "standup") {
+    const t = Math.max(0, Math.min(1, soloIntro.t / 0.85));
+    return 1 - t * t * (3 - 2 * t);
+  }
+  return 0;
+}
+function setPlayerSelfBubble(text, dur = 4.0) {
+  quotes = quotes.filter((q) => q.ownerId !== "local");
+  if (text) addQuote(player.x, player.y - 78, text, "#e0f2fe", "local", dur);
+}
+function startSelfDialogue(lines, onDone = null) {
+  if (!Array.isArray(lines) || !lines.length) { if (onDone) onDone(); return; }
+  keys.clear(); mouse.down = false; touchFireHeld = false;
+  player.moving = false; player.running = false;
+  azAudio.updateFootsteps({ moving: false, disabled: true });
+  selfDialogue = { lines: lines.slice(), idx: 0, t: 0, onDone };
+  setPlayerSelfBubble(selfDialogue.lines[0], 99);
+}
+function startSoloIntro() {
+  clearSoloIntroUI();
+  keys.clear(); mouse.down = false; touchFireHeld = false;
+  player.moving = false; player.running = false;
+  player.aimAngle = Math.PI * 0.5;
+  player.dir = "down";
+  soloIntro = { phase: "lying_1", t: 0 };
+  setPlayerSelfBubble("d-dónde...", 99);
+}
+function enterInjuryTutorialPhase() {
+  if (!soloIntro) return;
+  soloIntro.phase = "injury_tut";
+  soloIntro.t = 0;
+  setPlayerSelfBubble("", 0);
+  // Aplicar lesión de cabeza (Conmoción) para mostrar el holograma y el foco tutorial
+  player.injuries.head = true;
+  player.hurtFlash.head = 1.6;
+  player.hp = Math.min(player.hp, 92);
+  player.timeSinceDamage = 0;
+  syncHUD();
+  if (elHoloPanel) elHoloPanel.classList.add("tut-spotlight");
+  if (elInjuryTutOverlay) elInjuryTutOverlay.classList.remove("hidden");
+}
+function finishSoloIntro() {
+  clearSoloIntroUI();
+  setPlayerSelfBubble("", 0);
+  player.hurtFlash.head = 0;
+  syncHUD();
+}
+function advanceSoloIntro() {
+  if (selfDialogue) {
+    selfDialogue.idx++;
+    selfDialogue.t = 0;
+    if (selfDialogue.idx >= selfDialogue.lines.length) {
+      const done = selfDialogue.onDone;
+      selfDialogue = null;
+      setPlayerSelfBubble("", 0);
+      if (typeof done === "function") done();
+    } else {
+      setPlayerSelfBubble(selfDialogue.lines[selfDialogue.idx], 99);
+    }
+    return;
+  }
+  if (!soloIntro) return;
+  if (soloIntro.phase === "lying_1") {
+    soloIntro.phase = "lying_2";
+    soloIntro.t = 0;
+    setPlayerSelfBubble("¿dónde estoy?", 99);
+  } else if (soloIntro.phase === "lying_2") {
+    soloIntro.phase = "standup";
+    soloIntro.t = 0;
+    setPlayerSelfBubble("", 0);
+  } else if (soloIntro.phase === "injury_tut" && soloIntro.t >= 0.25) {
+    finishSoloIntro();
+  }
+}
+function updateSoloIntro(dt) {
+  player.moving = false;
+  player.running = false;
+  azAudio.updateFootsteps({ moving: false, disabled: true });
+  camX = Math.max(0, Math.min(WORLD_W - VIEW_W, player.x - VIEW_W / 2));
+  camY = Math.max(0, Math.min(WORLD_H - VIEW_H, player.y - VIEW_H / 2));
+  if (selfDialogue) {
+    selfDialogue.t += dt;
+    return;
+  }
+  if (!soloIntro) return;
+  soloIntro.t += dt;
+  if (soloIntro.phase === "lying_1") {
+    if (soloIntro.t >= 2.2) {
+      soloIntro.phase = "lying_2";
+      soloIntro.t = 0;
+      setPlayerSelfBubble("¿dónde estoy?", 99);
+    }
+  } else if (soloIntro.phase === "lying_2") {
+    if (soloIntro.t >= 2.3) {
+      soloIntro.phase = "standup";
+      soloIntro.t = 0;
+      setPlayerSelfBubble("", 0);
+    }
+  } else if (soloIntro.phase === "standup") {
+    if (soloIntro.t >= 0.85) {
+      soloIntro.phase = "look_around";
+      soloIntro.t = 0;
+    }
+  } else if (soloIntro.phase === "look_around") {
+    if (soloIntro.t < 0.65) {
+      player.aimAngle = Math.PI;
+      player.dir = "left";
+    } else if (soloIntro.t < 1.30) {
+      player.aimAngle = 0;
+      player.dir = "right";
+    } else if (soloIntro.t < 1.65) {
+      player.aimAngle = Math.PI * 0.5;
+      player.dir = "down";
+    } else {
+      enterInjuryTutorialPhase();
+    }
+  }
+}
+if (elInjuryTutOverlay) {
+  elInjuryTutOverlay.addEventListener("click", (e) => {
+    e.stopPropagation();
+    advanceSoloIntro();
+  });
+}
+
 function goToStartScreen() {
   stopRoundsMusic();
+  clearSoloIntroUI();
   azAudio.updateFootsteps({ moving: false, disabled: true });
   clearLoadingBarrierTimers();
   loadBarrierActive = false; loadCompleteCb = null;
@@ -2104,6 +2442,7 @@ function togglePause(force) {
 
 function resetPlayerCommon(x, y, isMp) {
   stopLobbyMusic();
+  clearSoloIntroUI();
   player.x = x; player.y = y; player.floor = 0; player.floorCd = 0;
   player.hp = player.maxHp; player.stamina = player.maxStamina; player.exhausted = false; exhaustStartTime = 0;
   player.timeSinceDamage = 0; player.regenHudTimer = 0;
@@ -2156,6 +2495,7 @@ function startSoloGame() {
   populateInitialZombies();
   buildShellsUI();
   syncHUD();
+  startSoloIntro();
 }
 
 function startRoundsGame(withWakeBlink = false) {
@@ -2977,6 +3317,11 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (gameMode !== "solo" && gameMode !== "rounds") return;
+  if (soloIntro || selfDialogue) {
+    e.preventDefault();
+    advanceSoloIntro();
+    return;
+  }
   const boundKeys = Object.values(keybinds);
   if (boundKeys.includes(k) || ["arrowup", "arrowdown", "arrowleft", "arrowright", " ", "tab", "escape"].includes(k)) e.preventDefault();
   if (k === "escape") {
@@ -3016,6 +3361,11 @@ function updateMousePos(e) {
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 canvas.addEventListener("mousemove", (e) => { if (controlMode === "keyboard") updateMousePos(e); });
 canvas.addEventListener("mousedown", (e) => {
+  if (soloIntro || selfDialogue) {
+    ensureAudio();
+    advanceSoloIntro();
+    return;
+  }
   if ((gameMode !== "solo" && gameMode !== "rounds") || paused || joyModalOpen || shelfModalOpen || isSearchingShelf() || gameOver || controlMode !== "keyboard") return;
   ensureAudio(); updateMousePos(e);
   if (e.button === 2) {
@@ -3436,6 +3786,10 @@ function applyZombieHit(z, cfg) {
 // ---- UPDATE ----
 function update(dt) {
   if ((gameMode !== "solo" && gameMode !== "rounds") || shelfModalOpen || gameOver) return;
+  if (soloIntro || selfDialogue) {
+    updateSoloIntro(dt);
+    return;
+  }
   if (wakeTimer > 0) wakeTimer = Math.max(0, wakeTimer - dt);
 
   // Revisando estante (3 segundos sin poder moverse ni disparar)
@@ -3852,6 +4206,7 @@ function update(dt) {
   }
 
   // IA zombies (Host simula y sincroniza; Invitado interpola suavemente!)
+  navBfsBudget = 4;
   const pHouse = player.insideBuilding;
   const wallGroups = pHouse ? new Map() : null;
   for (let i = 0; i < zombies.length; i++) {
@@ -4035,12 +4390,14 @@ function update(dt) {
       : ((gameMode === "rounds" || z.state === "chasing") ? (cfg.radius + PLAYER_R + 2) : 10);
     if (z.state === "chasing" || z.state === "alerted") {
       z.alertHold -= dt;
-      moveZombieToward(z, z.targetX, z.targetY, effSpeed, dt, cfg.radius, combatStop);
-      z.walkTime += dt * (z.isRunner ? 10.6 : (z.type === "crawler" ? 8.2 : 4.5)) * (gameMode === "rounds" ? 1 : (0.82 + cycle.nightFactor * 0.36));
+      const didMove = moveZombieToward(z, z.targetX, z.targetY, effSpeed, dt, cfg.radius, combatStop);
+      const paceScale = didMove ? 1 : 0.15;
+      z.walkTime += dt * (z.isRunner ? 10.6 : (z.type === "crawler" ? 8.2 : 4.5)) * (gameMode === "rounds" ? 1 : (0.82 + cycle.nightFactor * 0.36)) * paceScale;
       if (z.stuckTime > 1.0) {
         z.stuckTime = 0;
         z.slideSign = -(z.slideSign || 1);
         z.steerHold = 0.7;
+        z.navPath = null; z.navPathTimer = 0;
         if (!z.navigatingDoor) {
           const ang = Math.atan2(z.y - z.targetY, z.x - z.targetX) + (Math.random() - 0.5) * 1.8;
           z.targetX = Math.max(80, Math.min(ww - 80, z.x + Math.cos(ang) * 150));
@@ -4057,13 +4414,14 @@ function update(dt) {
       z.wanderTimer -= dt;
       if (z.wanderTimer <= 0 || z.stuckTime > 0.9) {
         z.stuckTime = 0;
+        z.navPath = null; z.navPathTimer = 0;
         const ang = Math.random() * Math.PI * 2;
         z.targetX = Math.max(100, Math.min(ww - 100, z.x + Math.cos(ang) * 160));
         z.targetY = Math.max(100, Math.min(wh - 100, z.y + Math.sin(ang) * 160));
         z.wanderTimer = 3 + Math.random() * 3;
       }
-      moveZombieToward(z, z.targetX, z.targetY, effSpeed * 0.48, dt, cfg.radius, 10);
-      z.walkTime += dt * 3.0 * (0.82 + cycle.nightFactor * 0.32);
+      const didWander = moveZombieToward(z, z.targetX, z.targetY, effSpeed * 0.48, dt, cfg.radius, 10);
+      z.walkTime += dt * 3.0 * (0.82 + cycle.nightFactor * 0.32) * (didWander ? 1 : 0.15);
     }
 
     if (sameFloor && z.type === "hulk" && dist < 440) {
@@ -4605,7 +4963,9 @@ function render(now) {
   drawables.push({ y: player.y, draw: () => {
     ctx.fillStyle = "rgba(6,5,16,0.58)"; ctx.fillRect(psx - 14, psy - 4, 28, 7);
     const facingUp = player.dir === "up" || player.dir === "up_left" || player.dir === "up_right";
-    if (facingUp && !player.downed && !player.dead) drawWeapon(ctx, psx, psy, player.aimAngle, player.muzzleTimer > 0, wCol, player.reloading, reloadProg, true);
+    const introLie = getSoloIntroLieFactor();
+    const introFrozenHideWep = introLie > 0.15;
+    if (facingUp && !player.downed && !player.dead && !introFrozenHideWep) drawWeapon(ctx, psx, psy, player.aimAngle, player.muzzleTimer > 0, wCol, player.reloading, reloadProg, true);
     const pSet = sprites.player[player.dir] || sprites.player.right;
     const frame = player.running
       ? pSet.run[Math.abs(Math.floor(player.walkTime)) % 4]
@@ -4614,10 +4974,11 @@ function render(now) {
     ctx.save();
     if (player.dead) ctx.globalAlpha = 0.42;
     else if (player.hurtTimer > 0 && Math.floor(now / 70) % 2 === 0) ctx.globalAlpha = 0.52;
-    if (player.downed || player.dead || wakeTimer > 0.6) {
-      ctx.translate(psx, psy - 10);
-      ctx.rotate(-1.25 * ((player.downed || player.dead) ? 1 : Math.min(1, (wakeTimer - 0.6) / 1.2)));
-      ctx.drawImage(frame, -DRAW_PLAYER / 2, -72, DRAW_PLAYER, DRAW_PLAYER);
+    if (player.downed || player.dead || wakeTimer > 0.6 || introLie > 0.01) {
+      const lieFactor = (player.downed || player.dead) ? 1 : Math.max(introLie, wakeTimer > 0.6 ? Math.min(1, (wakeTimer - 0.6) / 1.2) : 0);
+      ctx.translate(psx, psy - 10 * lieFactor);
+      ctx.rotate(-1.32 * lieFactor);
+      ctx.drawImage(frame, -DRAW_PLAYER / 2, -72 - (1 - lieFactor) * 13, DRAW_PLAYER, DRAW_PLAYER);
     } else if (player.slideTimer > 0) {
       ctx.translate(psx, psy - 4);
       ctx.rotate(player.slideVx >= 0 ? -0.45 : 0.45);
@@ -4627,7 +4988,7 @@ function render(now) {
       ctx.drawImage(frame, psx - DRAW_PLAYER / 2, psy - 85, DRAW_PLAYER, DRAW_PLAYER);
     }
     ctx.restore();
-    if (!facingUp && !player.downed && !player.dead) drawWeapon(ctx, psx, psy, player.aimAngle, player.muzzleTimer > 0, wCol, player.reloading, reloadProg, true);
+    if (!facingUp && !player.downed && !player.dead && !introFrozenHideWep) drawWeapon(ctx, psx, psy, player.aimAngle, player.muzzleTimer > 0, wCol, player.reloading, reloadProg, true);
   } });
 
   drawables.sort((a, b) => a.y - b.y);
@@ -4899,7 +5260,7 @@ function render(now) {
       }
     }
   }
-  if (!gameOver && !paused && !shelfModalOpen && !isSearchingShelf() && !player.downed && !player.dead) drawAimReticle(ctx, mouse.sx, mouse.sy);
+  if (!gameOver && !paused && !shelfModalOpen && !isSearchingShelf() && !player.downed && !player.dead && !isSelfFrozen()) drawAimReticle(ctx, mouse.sx, mouse.sy);
 }
 
 let lastTs = null, rafStarted = false;
@@ -4907,6 +5268,7 @@ function loop(now) {
   if (lastTs === null) lastTs = now;
   const dt = Math.max(0, Math.min(0.05, (now - lastTs) / 1000));
   lastTs = now;
+  if (gameMode === "menu") renderTvStatic(now);
   update(dt);
   render(now);
   requestAnimationFrame(loop);

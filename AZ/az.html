@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23121427' stroke='%23438594' stroke-width='4'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='28' font-weight='700' text-anchor='middle' fill='%23bfe8eb'%3EAZ%3C/text%3E%3C/svg%3E" />
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
-  <link rel="stylesheet" href="az.css?v=20261227h" />
+  <link rel="stylesheet" href="az.css?v=20261227i" />
 </head>
 <body>
   <audio id="az-lobby-music" loop preload="auto"></audio>
@@ -58,6 +58,18 @@
           <span class="az-fall-dot skull" id="fall-dot-3"></span>
         </div>
         <ul class="az-injuries-list" id="az-injuries-list"></ul>
+      </div>
+    </div>
+
+    <!-- SOLO INTRO: INJURY HOLOGRAM SPOTLIGHT TUTORIAL -->
+    <div class="az-injury-tut-overlay hidden" id="az-injury-tut-overlay" role="dialog" aria-modal="true" aria-label="Indicador de heridas">
+      <div class="az-injury-tut-callout" id="az-injury-tut-callout">
+        <span class="az-injury-tut-hand" aria-hidden="true">👈</span>
+        <div class="az-injury-tut-card">
+          <strong class="az-injury-tut-title">Indicador de heridas</strong>
+          <p class="az-injury-tut-txt">Aquí podrás visualizar cuando tu personaje sufra alguna herida o lesión.</p>
+          <span class="az-injury-tut-hint">Haz clic o pulsa cualquier tecla para continuar</span>
+        </div>
       </div>
     </div>
 
@@ -163,6 +175,8 @@
 
     <!-- START SCREEN (AFTER AZ LIMA AUTH) -->
     <div class="az-overlay az-start-screen hidden" id="az-start-screen" role="dialog" aria-modal="true" aria-labelledby="az-start-title">
+      <canvas id="az-tv-static-canvas" class="az-tv-static-canvas" width="320" height="180" aria-hidden="true"></canvas>
+      <div class="az-tv-scanlines" aria-hidden="true"></div>
       <button type="button" class="az-icon-btn az-fs-corner" id="az-start-fs-btn" title="Pantalla completa [F]" aria-label="Pantalla completa">⛶</button>
       <div class="az-start-wrap">
         <span class="az-kicker green">Universo Ziwhats · Lima, Perú</span>
@@ -550,6 +564,6 @@
       }, 3500);
     })();
   </script>
-  <script type="module" src="az.js?v=20261227h"></script>
+  <script type="module" src="az.js?v=20261227i"></script>
 </body>
 </html>

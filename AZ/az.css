@@ -1240,13 +1240,49 @@ body.mode-joystick .az-topright .az-icon-btn {
   cursor: pointer;
 }
 
-/* ---- START SCREEN ---- */
+/* ---- START SCREEN + TELE RAYADA (CRT ESTÁTICA) ---- */
 .az-kicker.green { color: #4ade80; }
 .az-start-screen {
-  background: radial-gradient(circle at 50% 35%, rgba(16, 48, 30, 0.72), rgba(4, 9, 14, 0.96) 72%);
-  backdrop-filter: blur(5px);
+  background: #030706;
+  overflow: hidden;
+}
+.az-tv-static-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  image-rendering: pixelated;
+  opacity: 0.72;
+  pointer-events: none;
+}
+.az-tv-scanlines {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.34) 0px,
+      rgba(0, 0, 0, 0.34) 2px,
+      rgba(255, 255, 255, 0.03) 2px,
+      rgba(255, 255, 255, 0.03) 4px
+    ),
+    radial-gradient(circle at 50% 45%, rgba(0, 0, 0, 0.08) 32%, rgba(0, 0, 0, 0.78) 100%);
+  animation: az-tv-flicker 0.22s steps(2, end) infinite;
+}
+@keyframes az-tv-flicker {
+  0% { opacity: 0.96; }
+  50% { opacity: 1; }
+  100% { opacity: 0.92; }
+}
+.az-start-screen .az-fs-corner {
+  z-index: 3;
 }
 .az-start-wrap {
+  position: relative;
+  z-index: 2;
   width: min(92vw, 390px);
   display: flex;
   flex-direction: column;
@@ -1254,10 +1290,99 @@ body.mode-joystick .az-topright .az-icon-btn {
   gap: 10px;
   padding: 28px 24px;
   border-radius: 14px;
-  border: 1px solid rgba(74, 222, 128, 0.35);
-  background: linear-gradient(180deg, rgba(8, 22, 15, 0.92), rgba(5, 10, 14, 0.96));
-  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.85), inset 0 0 36px rgba(34, 197, 94, 0.08);
+  border: 1px solid rgba(74, 222, 128, 0.42);
+  background: linear-gradient(180deg, rgba(6, 16, 12, 0.86), rgba(4, 9, 13, 0.90));
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.85), inset 0 0 36px rgba(34, 197, 94, 0.09);
+  backdrop-filter: blur(4px);
   text-align: center;
+}
+
+/* ---- SOLO INTRO: TUTORIAL DE HERIDAS (PANTALLA ATENUADA EXCEPTO HOLOGRAMA) ---- */
+.az-holo-panel.tut-spotlight {
+  z-index: 65 !important;
+  box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.85), 0 0 34px rgba(248, 113, 113, 0.55), 0 12px 32px rgba(0, 0, 0, 0.85) !important;
+  animation: az-holo-spot 1.3s ease-in-out infinite alternate;
+}
+@keyframes az-holo-spot {
+  from { box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.8), 0 0 24px rgba(248, 113, 113, 0.45); }
+  to   { box-shadow: 0 0 0 4px rgba(254, 202, 202, 0.95), 0 0 42px rgba(239, 68, 68, 0.72); }
+}
+.az-injury-tut-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  background: rgba(2, 5, 12, 0.66);
+  cursor: pointer;
+}
+.az-injury-tut-callout {
+  position: fixed;
+  top: 22px;
+  left: 256px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: min(360px, calc(100vw - 270px));
+  z-index: 66;
+}
+.az-injury-tut-hand {
+  font-size: 38px;
+  line-height: 1;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.85));
+  animation: az-hand-poke 0.82s ease-in-out infinite alternate;
+  user-select: none;
+}
+@keyframes az-hand-poke {
+  from { transform: translateX(0px); }
+  to   { transform: translateX(-11px); }
+}
+.az-injury-tut-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(248, 113, 113, 0.6);
+  background: linear-gradient(180deg, rgba(16, 20, 34, 0.96), rgba(9, 12, 22, 0.98));
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.82);
+  color: #f8fafc;
+}
+.az-injury-tut-title {
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fca5a5;
+}
+.az-injury-tut-txt {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #e2e8f0;
+}
+.az-injury-tut-hint {
+  margin-top: 4px;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: #7dd3fc;
+  opacity: 0.92;
+  animation: az-tv-flicker 1.2s ease-in-out infinite;
+}
+@media (max-width: 640px) {
+  .az-injury-tut-callout {
+    top: 134px;
+    left: 14px;
+    max-width: calc(100vw - 28px);
+    flex-direction: column;
+    gap: 4px;
+  }
+  .az-injury-tut-hand {
+    font-size: 30px;
+    transform: rotate(90deg);
+    animation: az-hand-poke-v 0.82s ease-in-out infinite alternate;
+  }
+  @keyframes az-hand-poke-v {
+    from { transform: rotate(90deg) translateX(0px); }
+    to   { transform: rotate(90deg) translateX(-9px); }
+  }
 }
 .az-start-title {
   font-size: 56px;

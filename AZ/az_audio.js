@@ -10,9 +10,11 @@
 //   * Ambiente_rondas.*     -> música ambiente en partida multijugador
 
 export const MIN_FADE = 0.12;          // >= 0.1s fade-in y fade-out garantizado
-export const FOOTSTEP_VOLUME = 0.25;   // 25% volumen solicitado
+export const FOOTSTEP_VOLUME = 0.3125; // 25% base + 25% = 31.25%
 export const FOOTSTEP_RATE_WALK = 0.62;
 export const FOOTSTEP_RATE_RUN = 1.0;
+export const SHOTGUN_VOLUME = 0.338;   // 0.52 - 35% = 0.338
+export const MENU_START_OFFSET = 3.0;  // Omite los 3 primeros segundos de Menu start en AZ.mp3
 export const MAX_PARALLEL_GROWLS = 2;
 export const GROWL_COOLDOWN_MIN = 3.2;
 export const GROWL_COOLDOWN_MAX = 5.2;
@@ -90,16 +92,36 @@ export class AzAudioEngine {
 
   _initMusicElement(el, list, getIdx, setIdx, key) {
     if (!el) return;
-    el.loop = true;
+    const isMenu = key === "menu";
+    const startOffset = isMenu ? MENU_START_OFFSET : 0;
+    el.loop = !isMenu; // En menú loopeamos manualmente desde 3.0s para nunca oír los 3 primeros segundos
     el.volume = 0;
     el.src = encodePath(list[0]);
+    if (isMenu) {
+      el.addEventListener("loadedmetadata", () => {
+        if (el.duration > startOffset + 0.5 && el.currentTime < startOffset) {
+          try { el.currentTime = startOffset; } catch {}
+        }
+      });
+      el.addEventListener("ended", () => {
+        if (this.activeTrack === "menu" && !this.musicMuted) {
+          try { el.currentTime = startOffset; } catch {}
+          this._playMusicWithFade(el, this.menuTargetVol, 0.25, startOffset);
+        }
+      });
+      el.addEventListener("timeupdate", () => {
+        if (el.duration > startOffset + 0.8 && el.currentTime >= el.duration - 0.14 && this.activeTrack === "menu" && !this.musicMuted) {
+          try { el.currentTime = startOffset; } catch {}
+        }
+      });
+    }
     el.addEventListener("error", () => {
       const next = getIdx() + 1;
       setIdx(next);
       if (next < list.length) {
         el.src = encodePath(list[next]);
         if (this.activeTrack === key && !this.musicMuted) {
-          this._playMusicWithFade(el, key === "menu" ? this.menuTargetVol : this.roundsTargetVol, 0.25);
+          this._playMusicWithFade(el, isMenu ? this.menuTargetVol : this.roundsTargetVol, 0.25, startOffset);
         }
       }
     });
@@ -125,14 +147,24 @@ export class AzAudioEngine {
     this.fadeTimers.set(el, requestAnimationFrame(tick));
   }
 
-  _playMusicWithFade(el, targetVol, fadeSec = 0.25) {
+  _playMusicWithFade(el, targetVol, fadeSec = 0.25, startOffset = 0) {
     if (!el || this.musicMuted) return;
     try {
+      if (startOffset > 0 && el.currentTime < startOffset) {
+        try {
+          if (!el.duration || el.duration > startOffset + 0.5) el.currentTime = startOffset;
+        } catch {}
+      }
       if (el.paused) {
         el.volume = 0;
         const p = el.play();
         if (p && typeof p.then === "function") {
-          p.then(() => this._fadeElementVolume(el, targetVol, Math.max(MIN_FADE, fadeSec))).catch(() => {});
+          p.then(() => {
+            if (startOffset > 0 && el.currentTime < startOffset && (!el.duration || el.duration > startOffset + 0.5)) {
+              try { el.currentTime = startOffset; } catch {}
+            }
+            this._fadeElementVolume(el, targetVol, Math.max(MIN_FADE, fadeSec));
+          }).catch(() => {});
         } else {
           this._fadeElementVolume(el, targetVol, Math.max(MIN_FADE, fadeSec));
         }
@@ -142,16 +174,16 @@ export class AzAudioEngine {
     } catch {}
   }
 
-  _stopMusicWithFade(el, resetTime = false, fadeSec = 0.2) {
+  _stopMusicWithFade(el, resetTime = false, fadeSec = 0.2, resetOffset = 0) {
     if (!el) return;
     if (el.paused) {
-      if (resetTime) { try { el.currentTime = 0; } catch {} }
+      if (resetTime) { try { el.currentTime = resetOffset; } catch {} }
       return;
     }
     this._fadeElementVolume(el, 0, Math.max(MIN_FADE, fadeSec), () => {
       try {
         el.pause();
-        if (resetTime) el.currentTime = 0;
+        if (resetTime) el.currentTime = resetOffset;
       } catch {}
     });
   }
@@ -159,8 +191,8 @@ export class AzAudioEngine {
   setMusicMuted(muted) {
     this.musicMuted = !!muted;
     if (this.musicMuted) {
-      this._stopMusicWithFade(this.menuEl, false, MIN_FADE);
-      this._stopMusicWithFade(this.roundsEl, false, MIN_FADE);
+      this._stopMusicWithFade(this.menuEl, false, MIN_FADE, MENU_START_OFFSET);
+      this._stopMusicWithFade(this.roundsEl, false, MIN_FADE, 0);
     } else if (this.activeTrack === "menu") {
       this.startMenuMusic();
     } else if (this.activeTrack === "rounds") {
@@ -170,26 +202,26 @@ export class AzAudioEngine {
 
   startMenuMusic() {
     this.activeTrack = "menu";
-    this._stopMusicWithFade(this.roundsEl, true, 0.2);
+    this._stopMusicWithFade(this.roundsEl, true, 0.2, 0);
     if (this.musicMuted || !this.menuEl || this.menuIdx >= MENU_MUSIC_CANDIDATES.length) return;
-    this._playMusicWithFade(this.menuEl, this.menuTargetVol, 0.35);
+    this._playMusicWithFade(this.menuEl, this.menuTargetVol, 0.35, MENU_START_OFFSET);
   }
 
   stopMenuMusic(resetTime = false) {
     if (this.activeTrack === "menu") this.activeTrack = null;
-    this._stopMusicWithFade(this.menuEl, resetTime, 0.22);
+    this._stopMusicWithFade(this.menuEl, resetTime, 0.22, MENU_START_OFFSET);
   }
 
   startRoundsMusic() {
     this.activeTrack = "rounds";
-    this._stopMusicWithFade(this.menuEl, false, 0.22);
+    this._stopMusicWithFade(this.menuEl, false, 0.22, MENU_START_OFFSET);
     if (this.musicMuted || !this.roundsEl || this.roundsIdx >= ROUNDS_MUSIC_CANDIDATES.length) return;
-    this._playMusicWithFade(this.roundsEl, this.roundsTargetVol, 0.35);
+    this._playMusicWithFade(this.roundsEl, this.roundsTargetVol, 0.35, 0);
   }
 
   stopRoundsMusic(resetTime = true) {
     if (this.activeTrack === "rounds") this.activeTrack = null;
-    this._stopMusicWithFade(this.roundsEl, resetTime, 0.22);
+    this._stopMusicWithFade(this.roundsEl, resetTime, 0.22, 0);
   }
 
   ensureContext() {
@@ -240,6 +272,30 @@ export class AzAudioEngine {
     Object.keys(SFX_CANDIDATES).forEach((k) => { this._fetchAndDecode(k).catch(() => {}); });
   }
 
+  _getShotgunReverbNode() {
+    const ctx = this.ctx;
+    if (!ctx) return null;
+    if (!this.shotgunReverbBuf) {
+      const sr = ctx.sampleRate;
+      const len = Math.floor(sr * 1.45);
+      const ir = ctx.createBuffer(2, len, sr);
+      for (let ch = 0; ch < 2; ch++) {
+        const data = ir.getChannelData(ch);
+        let lp = 0;
+        for (let i = 0; i < len; i++) {
+          const decay = Math.pow(1 - i / len, 2.75);
+          const n = (Math.random() * 2 - 1) * decay;
+          lp = lp * 0.58 + n * 0.42; // Cola cálida sin estridencia
+          data[i] = lp;
+        }
+      }
+      this.shotgunReverbBuf = ir;
+    }
+    const conv = ctx.createConvolver();
+    conv.buffer = this.shotgunReverbBuf;
+    return conv;
+  }
+
   // Reproducir cualquier AudioBuffer con fade-in y fade-out garantizados >= 0.12s
   _playBufferWithFades(buf, opts = {}) {
     const ctx = this.ctx;
@@ -263,13 +319,30 @@ export class AzAudioEngine {
     g.gain.setValueAtTime(vol, fadeOutStart);
     g.gain.linearRampToValueAtTime(0.0001, t + dur);
 
+    let chainOut = g;
     if (opts.lowpassHz) {
       const f = ctx.createBiquadFilter();
       f.type = "lowpass";
       f.frequency.setValueAtTime(opts.lowpassHz, t);
-      src.connect(f).connect(g).connect(ctx.destination);
+      src.connect(f).connect(g);
     } else {
-      src.connect(g).connect(ctx.destination);
+      src.connect(g);
+    }
+
+    if (opts.reverb && opts.reverb > 0) {
+      const conv = this._getShotgunReverbNode();
+      if (conv) {
+        const dryG = ctx.createGain();
+        const wetG = ctx.createGain();
+        dryG.gain.setValueAtTime(0.76, t);
+        wetG.gain.setValueAtTime(opts.reverb, t);
+        chainOut.connect(dryG).connect(ctx.destination);
+        chainOut.connect(conv).connect(wetG).connect(ctx.destination);
+      } else {
+        chainOut.connect(ctx.destination);
+      }
+    } else {
+      chainOut.connect(ctx.destination);
     }
 
     src.start(t);
@@ -314,24 +387,25 @@ export class AzAudioEngine {
 
     if (buf) {
       this.activeShots++;
-      const vol = isShotgun ? 0.52 : (isAuto ? 0.36 : 0.44);
+      const vol = isShotgun ? SHOTGUN_VOLUME : (isAuto ? 0.36 : 0.44);
       const rate = weaponId === "sniper" ? 0.80 : (weaponId === "revolver" ? 0.92 : (weaponId === "smg" ? 1.08 : 1.0));
-      const maxD = isAuto ? 0.42 : (isShotgun ? 0.95 : 0.65);
+      const maxD = isAuto ? 0.42 : (isShotgun ? 0.98 : 0.65);
       this._playBufferWithFades(buf, {
         volume: vol,
         playbackRate: rate,
         fadeIn: MIN_FADE,
         fadeOut: MIN_FADE,
         maxDuration: maxD,
+        reverb: isShotgun ? 0.48 : 0,
         onEnded: () => { this.activeShots = Math.max(0, this.activeShots - 1); }
       });
       return;
     }
     this._fetchAndDecode(key).catch(() => {});
 
-    // Respaldo sintético suave con fade-in/out >= 0.1s mientras carga el archivo
+    // Respaldo sintético suave con fade-in/out >= 0.1s (escopeta con -35% vol y reverb!)
     const t = ctx.currentTime;
-    const len = isShotgun ? 0.34 : (isAuto ? 0.28 : 0.30);
+    const len = isShotgun ? 0.36 : (isAuto ? 0.28 : 0.30);
     const nbuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * len), ctx.sampleRate);
     const d = nbuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.35));
@@ -340,9 +414,18 @@ export class AzAudioEngine {
     f.frequency.setValueAtTime(weaponId === "sniper" ? 480 : (isShotgun ? 640 : 1120), t);
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(isShotgun ? 0.28 : 0.20, t + 0.10);
+    g.gain.linearRampToValueAtTime(isShotgun ? 0.18 : 0.20, t + 0.10);
     g.gain.linearRampToValueAtTime(0.0001, t + len);
-    src.connect(f).connect(g).connect(ctx.destination);
+    src.connect(f).connect(g);
+    if (isShotgun) {
+      const conv = this._getShotgunReverbNode();
+      if (conv) {
+        const dryG = ctx.createGain(); const wetG = ctx.createGain();
+        dryG.gain.setValueAtTime(0.76, t); wetG.gain.setValueAtTime(0.48, t);
+        g.connect(dryG).connect(ctx.destination);
+        g.connect(conv).connect(wetG).connect(ctx.destination);
+      } else g.connect(ctx.destination);
+    } else g.connect(ctx.destination);
     src.start(t); src.stop(t + len + 0.02);
   }
 
