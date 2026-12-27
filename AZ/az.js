@@ -12,8 +12,8 @@ import {
   createMirafloresBuildings, createPoliceBodies, createWorldWeapons, MirafloresChunkRenderer, drawBuildingRoof
 } from "./az_map.js";
 import {
-  ROUNDS_W, ROUNDS_H, MALL_W, MALL_H, PATIO_RECT, MP_MAPS, WEAPON_CATALOG,
-  createRoundsHouse, buildRoundsHouseCanvas, createMallMap, buildMallFloorCanvas, drawHologramWeapon
+  ROUNDS_W, ROUNDS_H, PATIO_RECT, WEAPON_CATALOG,
+  createRoundsHouse, buildRoundsHouseCanvas, drawHologramWeapon
 } from "./az_rounds.js";
 import { GreenLabLobby } from "./az_lobby.js";
 
@@ -28,7 +28,7 @@ const AZ_ACCESS_KEY = "AZ LIMA";
 const STORAGE_CTRL = "ziwhats_az_ctrl_v1";
 const STORAGE_SURV = "ziwhats_az_survivor_v1";
 const STORAGE_JOY_CFG = "ziwhats_az_joy_cfg_v1";
-const DOOR_PRICE_STEPS = [75, 110, 145, 180, 215, 250, 285, 320, 350];
+const DOOR_PRICE_STEPS = [75, 130, 190, 250, 300, 350];
 const MAX_SOLO_AMMO = 8;
 const SOLO_START_LOADED = 4;   // Menos balas al iniciar!
 const SOLO_START_RESERVE = 4;  // Reserva finita (busca policías o comisarías)
@@ -124,7 +124,6 @@ const elFallDots = [
 
 const elTopRight = document.getElementById("az-topright");
 const elPointsPill = document.getElementById("az-points-pill");
-const elFloorPill = document.getElementById("az-floor-pill");
 const elTimePill = document.getElementById("az-time-pill");
 const elZonePill = document.getElementById("az-zone-pill");
 const elKills = document.getElementById("az-kills");
@@ -180,7 +179,6 @@ const elBtnStartJoyCfg = document.getElementById("btn-start-joy-cfg");
 const elStartCtrlVal = document.getElementById("start-ctrl-val");
 
 const elLobbyScreen = document.getElementById("az-lobby-screen");
-const elLobbyMapLbl = document.getElementById("az-lobby-map-lbl");
 const elLobbyRoomLbl = document.getElementById("az-lobby-room-lbl");
 const elLobbyCanvas = document.getElementById("az-lobby-canvas");
 const elLobbyCount = document.getElementById("az-lobby-count");
@@ -245,15 +243,11 @@ const elPauseMenuBtn = document.getElementById("az-pause-menu-btn");
 
 const elJoyModal = document.getElementById("az-joy-modal");
 const elJoySizeRange = document.getElementById("joy-size-range");
-const elJoyLxRange = document.getElementById("joy-lx-range");
-const elJoyLyRange = document.getElementById("joy-ly-range");
-const elJoyRxRange = document.getElementById("joy-rx-range");
-const elJoyRyRange = document.getElementById("joy-ry-range");
+const elJoyXRange = document.getElementById("joy-x-range");
+const elJoyYRange = document.getElementById("joy-y-range");
 const elJoySizeVal = document.getElementById("joy-size-val");
-const elJoyLxVal = document.getElementById("joy-lx-val");
-const elJoyLyVal = document.getElementById("joy-ly-val");
-const elJoyRxVal = document.getElementById("joy-rx-val");
-const elJoyRyVal = document.getElementById("joy-ry-val");
+const elJoyXVal = document.getElementById("joy-x-val");
+const elJoyYVal = document.getElementById("joy-y-val");
 const elBtnJoyReset = document.getElementById("btn-joy-reset");
 const elBtnJoyClose = document.getElementById("btn-joy-close");
 const elBtnJoyCloseX = document.getElementById("btn-joy-close-x");
@@ -417,17 +411,15 @@ let touchFireHeld = false;
 let canvasAimPointerId = null;
 let touchRunToggle = false;
 
-const JOY_CFG_DEFAULT = { size: 100, lx: 26, ly: 24, rx: 26, ry: 24 };
+const JOY_CFG_DEFAULT = { size: 100, x: 26, y: 24 };
 function loadJoyConfig() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_JOY_CFG) || "null");
     if (raw && typeof raw === "object") {
       return {
         size: Math.max(70, Math.min(140, Number(raw.size) || 100)),
-        lx: Math.max(8, Math.min(180, Number(raw.lx ?? raw.x) || 26)),
-        ly: Math.max(8, Math.min(220, Number(raw.ly ?? raw.y) || 24)),
-        rx: Math.max(8, Math.min(180, Number(raw.rx ?? raw.x) || 26)),
-        ry: Math.max(8, Math.min(220, Number(raw.ry ?? raw.y) || 24))
+        x: Math.max(10, Math.min(110, Number(raw.x) || 26)),
+        y: Math.max(10, Math.min(140, Number(raw.y) || 24))
       };
     }
   } catch {}
@@ -440,41 +432,28 @@ let exhaustStartTime = 0;
 function applyJoyConfig(cfg = joyCfg) {
   joyCfg = {
     size: Math.max(70, Math.min(140, Number(cfg.size) || 100)),
-    lx: Math.max(8, Math.min(180, Number(cfg.lx) || 26)),
-    ly: Math.max(8, Math.min(220, Number(cfg.ly) || 24)),
-    rx: Math.max(8, Math.min(180, Number(cfg.rx) || 26)),
-    ry: Math.max(8, Math.min(220, Number(cfg.ry) || 24))
+    x: Math.max(10, Math.min(110, Number(cfg.x) || 26)),
+    y: Math.max(10, Math.min(140, Number(cfg.y) || 24))
   };
   try { localStorage.setItem(STORAGE_JOY_CFG, JSON.stringify(joyCfg)); } catch {}
   const rs = document.documentElement.style;
   rs.setProperty("--joy-scale", (joyCfg.size / 100).toFixed(2));
-  rs.setProperty("--joy-lx", `${joyCfg.lx}px`);
-  rs.setProperty("--joy-ly", `${joyCfg.ly}px`);
-  rs.setProperty("--joy-rx", `${joyCfg.rx}px`);
-  rs.setProperty("--joy-ry", `${joyCfg.ry}px`);
+  rs.setProperty("--joy-x", `${joyCfg.x}px`);
+  rs.setProperty("--joy-y", `${joyCfg.y}px`);
   if (elJoySizeRange) elJoySizeRange.value = String(joyCfg.size);
-  if (elJoyLxRange) elJoyLxRange.value = String(joyCfg.lx);
-  if (elJoyLyRange) elJoyLyRange.value = String(joyCfg.ly);
-  if (elJoyRxRange) elJoyRxRange.value = String(joyCfg.rx);
-  if (elJoyRyRange) elJoyRyRange.value = String(joyCfg.ry);
+  if (elJoyXRange) elJoyXRange.value = String(joyCfg.x);
+  if (elJoyYRange) elJoyYRange.value = String(joyCfg.y);
   if (elJoySizeVal) elJoySizeVal.textContent = `${joyCfg.size}%`;
-  if (elJoyLxVal) elJoyLxVal.textContent = `${joyCfg.lx}px`;
-  if (elJoyLyVal) elJoyLyVal.textContent = `${joyCfg.ly}px`;
-  if (elJoyRxVal) elJoyRxVal.textContent = `${joyCfg.rx}px`;
-  if (elJoyRyVal) elJoyRyVal.textContent = `${joyCfg.ry}px`;
+  if (elJoyXVal) elJoyXVal.textContent = `${joyCfg.x}px`;
+  if (elJoyYVal) elJoyYVal.textContent = `${joyCfg.y}px`;
 }
 function openJoyModal(open) {
   joyModalOpen = !!open;
   if (elJoyModal) elJoyModal.classList.toggle("hidden", !joyModalOpen);
-  if (elTouchLayer) {
-    if (joyModalOpen) {
-      applyJoyConfig(joyCfg);
+  if (joyModalOpen) {
+    applyJoyConfig(joyCfg);
+    if (elTouchLayer && (gameMode === "solo" || gameMode === "rounds") && controlMode === "joystick") {
       elTouchLayer.classList.remove("hidden");
-      elTouchLayer.classList.add("preview");
-    } else {
-      elTouchLayer.classList.remove("preview");
-      const inPlay = gameMode === "solo" || gameMode === "rounds";
-      elTouchLayer.classList.toggle("hidden", !inPlay || controlMode !== "joystick");
     }
   }
 }
@@ -536,32 +515,6 @@ let worldWeapons = createWorldWeapons(buildings);
 let chunkRenderer = new MirafloresChunkRenderer(buildings);
 let roundsHouse = createRoundsHouse();
 let roundsCanvas = buildRoundsHouseCanvas(roundsHouse);
-let mallFloorCanvases = [null, null];
-let selectedMpMap = "mansion";
-function loadRoundsMap(mapId = selectedMpMap) {
-  selectedMpMap = mapId === "mall" ? "mall" : "mansion";
-  if (selectedMpMap === "mall") {
-    roundsHouse = createMallMap();
-    mallFloorCanvases = [
-      buildMallFloorCanvas(roundsHouse, 0),
-      buildMallFloorCanvas(roundsHouse, 1)
-    ];
-    roundsCanvas = mallFloorCanvases[0];
-  } else {
-    roundsHouse = createRoundsHouse();
-    mallFloorCanvases = [null, null];
-    roundsCanvas = buildRoundsHouseCanvas(roundsHouse);
-  }
-  syncDoorCosts();
-}
-function getRoundWalls(fl = player.floor || 0) {
-  if (roundsHouse && roundsHouse.floors) return (roundsHouse.floors[fl] || roundsHouse.floors[0]).walls;
-  return roundsHouse.walls;
-}
-function getRoundFurniture(fl = player.floor || 0) {
-  if (roundsHouse && roundsHouse.floors) return (roundsHouse.floors[fl] || roundsHouse.floors[0]).furniture;
-  return roundsHouse.furniture;
-}
 const [fogCanvas, fogCtx] = makeCanvas(VIEW_W, VIEW_H);
 
 let gameMode = "auth"; // "auth" | "menu" | "lobby" | "solo" | "rounds"
@@ -597,7 +550,7 @@ let revivingTargetId = null; // ID del compañero que TÚ estás reanimando
 let reviveProgress = 0;      // 0..1 progreso de reanimación
 
 const player = {
-  x: 2780, y: 2220, floor: 0, floorCd: 0,
+  x: 2780, y: 2220,
   hp: 100, maxHp: 100, stamina: 100, maxStamina: 100, exhausted: false,
   hurtTimer: 0, knockVx: 0, knockVy: 0,
   slideTimer: 0, slideCd: 0, slideVx: 0, slideVy: 0,
@@ -637,12 +590,9 @@ const sunMotes = Array.from({ length: 28 }, () => ({
 
 // ---- LOBBY Y SINCRONIZACIÓN REAL DE RED ----
 const lobby = elLobbyCanvas ? new GreenLabLobby(elLobbyCanvas, {
-  onUpdate: ({ inRoom, roomCode, netStatus, mapId, players, chatLog }) => {
+  onUpdate: ({ inRoom, roomCode, netStatus, players, chatLog }) => {
     currentRoomCode = roomCode || "";
     lobbyRoster = players.slice();
-    if (mapId) selectedMpMap = mapId === "mall" ? "mall" : "mansion";
-    if (elLobbyMapLbl) elLobbyMapLbl.textContent = selectedMpMap === "mall" ? "Centro comercial" : "La mansión";
-    document.querySelectorAll("[data-mp-map]").forEach((b) => b.classList.toggle("active", b.dataset.mpMap === selectedMpMap));
     const me = players.find((p) => p.isLocal);
     if (elLobbyRoomLbl) elLobbyRoomLbl.textContent = inRoom ? roomCode : "Sin sala";
     if (elLobbyCount) elLobbyCount.textContent = `${players.length} / 4 CÁPSULAS`;
@@ -692,9 +642,8 @@ const lobby = elLobbyCanvas ? new GreenLabLobby(elLobbyCanvas, {
     if (step >= 1 && step <= 4) playTone("triangle", 180 - step * 18, 55, 0.16, 0.12);
     if (step === 4) playSuspenseBell();
   },
-  onRemoteStart: (players, mapId) => {
+  onRemoteStart: (players) => {
     if (gameMode === "lobby" && !launchingMatch) {
-      if (mapId) selectedMpMap = mapId === "mall" ? "mall" : "mansion";
       lobbyRoster = players.slice();
       launchRoundsSequence(false);
     }
@@ -729,7 +678,7 @@ function handleGamePacket(msg) {
       id: msg.id,
       name: msg.name || existing?.name || "Aliado",
       tint: msg.tint ?? existing?.tint ?? (Object.keys(remotePeers).length + 1),
-      x: msg.x, y: msg.y, floor: msg.fl || 0, aimAngle: msg.aimAngle, dir: msg.dir,
+      x: msg.x, y: msg.y, aimAngle: msg.aimAngle, dir: msg.dir,
       walkTime: msg.walkTime || 0, running: !!msg.running, moving: !!msg.moving,
       downed: !!msg.downed, revivingId: msg.revivingId || null,
       reviveProg: msg.reviveProg || 0,
@@ -740,9 +689,7 @@ function handleGamePacket(msg) {
     };
     checkAllPlayersDowned();
   } else if (msg.ev === "shot") {
-    if ((msg.fl || 0) === (player.floor || 0)) {
-      tracers.push({ x1: msg.x1, y1: msg.y1, x2: msg.x2, y2: msg.y2, life: 0.08, color: msg.color || "#86efac" });
-    }
+    tracers.push({ x1: msg.x1, y1: msg.y1, x2: msg.x2, y2: msg.y2, life: 0.08, color: msg.color || "#86efac" });
     if (remotePeers[msg.id]) remotePeers[msg.id].muzzleTimer = 0.06;
   } else if (msg.ev === "door_open") {
     const d = roundsHouse.doors.find((item) => item.id === msg.doorId);
@@ -771,10 +718,10 @@ function handleGamePacket(msg) {
       const byUid = new Map(zombies.map((z) => [z.uid, z]));
       const next = [];
       for (let i = 0; i < msg.list.length; i++) {
-        const [uid, type, x, y, hp, maxHp, dir, isRunner, atk, wt10, fl] = msg.list[i];
+        const [uid, type, x, y, hp, maxHp, dir, isRunner, atk, wt10] = msg.list[i];
         const cur = byUid.get(uid);
         if (cur) {
-          cur.netX = x; cur.netY = y; cur.floor = fl || 0;
+          cur.netX = x; cur.netY = y;
           cur.hp = hp; cur.maxHp = maxHp;
           cur.dir = dir; cur.isRunner = !!isRunner;
           if (atk && cur.attackTimer <= 0) cur.attackTimer = 0.35;
@@ -782,7 +729,7 @@ function handleGamePacket(msg) {
           next.push(cur);
         } else {
           next.push({
-            uid, type, x, y, netX: x, netY: y, floor: fl || 0, hp, maxHp,
+            uid, type, x, y, netX: x, netY: y, hp, maxHp,
             speed: 0, isRunner: !!isRunner, dir, state: "chasing",
             targetX: x, targetY: y, wanderTimer: 0, alertHold: 99,
             walkTime: wt10 * 0.1, lastStepIdx: -1, attackTimer: atk ? 0.35 : 0,
@@ -862,11 +809,11 @@ function addQuote(x, y, text, color = "#fef08a", ownerId = "local", life = 2.0) 
   quotes = quotes.filter((q) => q.ownerId !== ownerId);
   quotes.push({ x, y, text, color, ownerId, life, maxLife: life });
 }
-function showSpecialAlert(text, duration = 2.6) {
+function showSpecialAlert(text) {
   if (!elSpecialAlert) return;
   elSpecialAlert.textContent = `⚠ ${text}`;
   elSpecialAlert.classList.remove("hidden");
-  alertTimer = duration;
+  alertTimer = 2.6;
 }
 function isLocalReviving() { return !!revivingTargetId; }
 function isBeingRevivedByPeer() {
@@ -875,22 +822,18 @@ function isBeingRevivedByPeer() {
 }
 
 // ---- COLISIONES ----
-function getWorldW() { return gameMode === "rounds" ? (roundsHouse?.w || ROUNDS_W) : WORLD_W; }
-function getWorldH() { return gameMode === "rounds" ? (roundsHouse?.h || ROUNDS_H) : WORLD_H; }
-function pointHitsWorld(x, y, r = PLAYER_R, ignoreOpenDoors = true, floor = 0) {
+function getWorldW() { return gameMode === "rounds" ? ROUNDS_W : WORLD_W; }
+function getWorldH() { return gameMode === "rounds" ? ROUNDS_H : WORLD_H; }
+function pointHitsWorld(x, y, r = PLAYER_R, ignoreOpenDoors = true) {
   const ww = getWorldW(), wh = getWorldH();
   if (x - r < 14 || x + r > ww - 14 || y - r < 14 || y + r > wh - 14) return true;
   if (gameMode === "rounds") {
-    const fl = floor || 0;
-    const walls = getRoundWalls(fl);
-    for (let i = 0; i < walls.length; i++) if (rectHitsCircle(walls[i], x, y, r)) return true;
+    for (let i = 0; i < roundsHouse.walls.length; i++) if (rectHitsCircle(roundsHouse.walls[i], x, y, r)) return true;
     for (let i = 0; i < roundsHouse.doors.length; i++) {
       const d = roundsHouse.doors[i];
-      if ((d.floor || 0) !== fl) continue;
       if ((!ignoreOpenDoors || !d.open) && rectHitsCircle(d, x, y, r)) return true;
     }
-    const furn = getRoundFurniture(fl);
-    for (let i = 0; i < furn.length; i++) if (rectHitsCircle(furn[i], x, y, r)) return true;
+    for (let i = 0; i < roundsHouse.furniture.length; i++) if (rectHitsCircle(roundsHouse.furniture[i], x, y, r)) return true;
     return false;
   }
   for (let i = 0; i < buildings.length; i++) {
@@ -918,23 +861,12 @@ function getBuildingAt(x, y) {
 }
 function getCurrentZoneName() {
   if (gameMode === "rounds") {
-    if (roundsHouse && roundsHouse.mapId === "mall") {
-      if ((player.floor || 0) === 1) {
-        if (player.y < 540) return player.x < 750 ? "Arcade Neón · P2" : (player.x > 1650 ? "Electrónica · P2" : "Sala de Cine · P2");
-        return player.y > 960 ? (player.x < 750 ? "Lounge · P2" : (player.x > 1650 ? "Galería · P2" : "Balcón Sur · P2")) : "Galería Central · P2";
-      }
-      if (player.y < 540) return player.x < 750 ? "Tienda Moda · P1" : (player.x > 1650 ? "Supermercado · P1" : "Patio Comidas · P1");
-      if (player.y > 960) return player.x < 750 ? "Farmacia · P1" : (player.x > 1650 ? "Depósito · P1" : "Entrada Sur · P1");
-      return "Plaza Central · P1";
-    }
     if (player.y < 500) {
       if (player.x < 760) return "Laboratorio";
-      if (player.x > 2240) return "Comedor";
       if (player.x > 1520) return "Cocina";
       return "Patio Soleado ☀";
     }
     if (player.x < 760) return "Biblioteca";
-    if (player.x > 2240) return "Bodega";
     if (player.x > 1520) return "Garaje";
     return "Sala Central";
   }
@@ -946,12 +878,11 @@ function getCurrentZoneName() {
 }
 function moveWithCollision(ent, dx, dy, r) {
   let moved = false;
-  const fl = ent.floor || 0;
-  if (!pointHitsWorld(ent.x + dx, ent.y, r, true, fl)) { ent.x += dx; moved = true; }
-  if (!pointHitsWorld(ent.x, ent.y + dy, r, true, fl)) { ent.y += dy; moved = true; }
+  if (!pointHitsWorld(ent.x + dx, ent.y, r)) { ent.x += dx; moved = true; }
+  if (!pointHitsWorld(ent.x, ent.y + dy, r)) { ent.y += dy; moved = true; }
   return moved;
 }
-// Precios crecientes por puerta/barricada en multijugador hasta 350 pts!
+// Precios crecientes por puerta en multijugador: cada puerta cuesta más que la anterior hasta 350 pts!
 function syncDoorCosts() {
   if (!roundsHouse || !Array.isArray(roundsHouse.doors)) return;
   const openedCount = roundsHouse.doors.filter((d) => d.open).length;
@@ -963,7 +894,7 @@ function syncDoorCosts() {
 }
 
 // Verifica si una línea entre dos puntos está bloqueada por una pared o puerta cerrada
-function isLineBlockedByClosedWall(x1, y1, x2, y2, step = 18, floor = 0) {
+function isLineBlockedByClosedWall(x1, y1, x2, y2, step = 18) {
   const dx = x2 - x1, dy = y2 - y1;
   const dist = Math.hypot(dx, dy);
   if (dist < 10) return false;
@@ -971,12 +902,10 @@ function isLineBlockedByClosedWall(x1, y1, x2, y2, step = 18, floor = 0) {
   for (let d = 14; d < dist - 14; d += step) {
     const px = x1 + ux * d, py = y1 + uy * d;
     if (gameMode === "rounds") {
-      const fl = floor || 0;
-      const walls = getRoundWalls(fl);
-      for (let wi = 0; wi < walls.length; wi++) if (rectHitsCircle(walls[wi], px, py, 2)) return true;
+      for (let wi = 0; wi < roundsHouse.walls.length; wi++) if (rectHitsCircle(roundsHouse.walls[wi], px, py, 2)) return true;
       for (let di = 0; di < roundsHouse.doors.length; di++) {
         const dr = roundsHouse.doors[di];
-        if ((dr.floor || 0) === fl && !dr.open && rectHitsCircle(dr, px, py, 2)) return true;
+        if (!dr.open && rectHitsCircle(dr, px, py, 2)) return true;
       }
     } else {
       for (let bi = 0; bi < buildings.length; bi++) {
@@ -993,33 +922,31 @@ function isLineBlockedByClosedWall(x1, y1, x2, y2, step = 18, floor = 0) {
   return false;
 }
 
-// Navegación por habitaciones en La Mansión (8 zonas, solo cruza puertas ABIERTAS!)
+// Navegación por habitaciones en La Mansión (Multijugador): solo cruza puertas ABIERTAS!
+const ROUNDS_DOOR_LINKS = {
+  d_biblio: ["biblio", "central"],
+  d_garaje: ["garaje", "central"],
+  d_lab: ["lab", "biblio"],
+  d_cocina: ["cocina", "garaje"],
+  d_pat_lab: ["lab", "patio"],
+  d_pat_coc: ["patio", "cocina"]
+};
 function getRoundsRoom(x, y) {
-  if (y < 510) {
-    if (x < 770) return "lab";
-    if (x > 2250) return "comedor";
-    if (x > 1510) return "cocina";
-    return "patio";
-  }
-  if (x < 770) return "biblio";
-  if (x > 2250) return "bodega";
-  if (x > 1510) return "garaje";
-  return "central";
+  if (y < 510) return x < 770 ? "lab" : (x > 1510 ? "cocina" : "patio");
+  return x < 770 ? "biblio" : (x > 1510 ? "garaje" : "central");
 }
 function getNextRoundsDoorway(sx, sy, tx, ty) {
-  if (!roundsHouse || roundsHouse.mapId === "mall") return undefined;
-  const links = roundsHouse.doorLinks || {};
   const fromR = getRoundsRoom(sx, sy);
   const toR = getRoundsRoom(tx, ty);
   if (fromR === toR) return undefined;
-  const openDoors = roundsHouse.doors.filter((d) => d.open && links[d.id]);
+  const openDoors = roundsHouse.doors.filter((d) => d.open && ROUNDS_DOOR_LINKS[d.id]);
   const visited = new Set([fromR]);
   const queue = [{ room: fromR, firstDoor: null }];
   while (queue.length > 0) {
     const cur = queue.shift();
     for (let i = 0; i < openDoors.length; i++) {
       const d = openDoors[i];
-      const [a, b] = links[d.id];
+      const [a, b] = ROUNDS_DOOR_LINKS[d.id];
       const next = a === cur.room ? b : (b === cur.room ? a : null);
       if (!next || visited.has(next)) continue;
       const first = cur.firstDoor || d;
@@ -1031,24 +958,14 @@ function getNextRoundsDoorway(sx, sy, tx, ty) {
   return null;
 }
 function findNearestOpenDoorway(building, fx, fy, maxDist = 260) {
-  if (!building) return null;
+  if (!building || !building.doors) return null;
   let best = null, bestD = maxDist;
-  if (building.doors) {
-    for (let i = 0; i < building.doors.length; i++) {
-      const d = building.doors[i];
-      if (!d.open && !d.broken) continue;
-      const cx = d.x + d.w / 2, cy = d.y + d.h / 2;
-      const dist = Math.hypot(cx - fx, cy - fy);
-      if (dist < bestD) { bestD = dist; best = { x: cx, y: cy }; }
-    }
-  }
-  if (building.breaches) {
-    for (let i = 0; i < building.breaches.length; i++) {
-      const br = building.breaches[i];
-      const cx = br.x + br.w / 2, cy = br.y + br.h / 2;
-      const dist = Math.hypot(cx - fx, cy - fy);
-      if (dist < bestD) { bestD = dist; best = { x: cx, y: cy }; }
-    }
+  for (let i = 0; i < building.doors.length; i++) {
+    const d = building.doors[i];
+    if (!d.open && !d.broken) continue;
+    const cx = d.x + d.w / 2, cy = d.y + d.h / 2;
+    const dist = Math.hypot(cx - fx, cy - fy);
+    if (dist < bestD) { bestD = dist; best = { x: cx, y: cy }; }
   }
   return best;
 }
@@ -1190,49 +1107,17 @@ function getConeHalfAngle() {
   return isAimingADS() ? ADS_CONE_HALF_ANGLE : CONE_HALF_ANGLE;
 }
 function isInPatio(wx, wy) {
-  return gameMode === "rounds" && roundsHouse && roundsHouse.mapId === "mansion" &&
-    wx >= PATIO_RECT.x && wx <= PATIO_RECT.x + PATIO_RECT.w && wy >= PATIO_RECT.y && wy <= PATIO_RECT.y + PATIO_RECT.h;
-}
-function isPointInOpeningCone(wx, wy, op, maxD = 260, pad = 20) {
-  const cx = op.x + op.w / 2, cy = op.y + op.h / 2;
-  const dx = wx - cx, dy = wy - cy;
-  const dist = Math.hypot(dx, dy);
-  if (dist > maxD + pad) return false;
-  if (dist <= 36 + pad) return true;
-  const nx = op.nx ?? (op.side === "west" ? -1 : (op.side === "east" ? 1 : 0));
-  const ny = op.ny ?? (op.side === "north" ? -1 : (op.side === "south" ? 1 : 0));
-  if (nx === 0 && ny === 0) return false;
-  const dot = (dx / dist) * nx + (dy / dist) * ny;
-  return dot >= 0.42; // Cono de ~65° hacia afuera por la ventana/puerta/brecha!
-}
-function isExteriorVisibleFromBuilding(b, wx, wy, pad = 20) {
-  if (!b) return true;
-  if (wx >= b.x - pad && wx <= b.x + b.w + pad && wy >= b.y - pad && wy <= b.y + b.h + pad) return true;
-  if (b.windows) {
-    for (let i = 0; i < b.windows.length; i++) if (isPointInOpeningCone(wx, wy, b.windows[i], 250, pad)) return true;
-  }
-  if (b.doors) {
-    for (let i = 0; i < b.doors.length; i++) {
-      const d = b.doors[i];
-      if ((d.open || d.broken) && isPointInOpeningCone(wx, wy, d, 210, pad)) return true;
-    }
-  }
-  if (b.breaches) {
-    for (let i = 0; i < b.breaches.length; i++) if (isPointInOpeningCone(wx, wy, b.breaches[i], 240, pad)) return true;
-  }
-  return false;
+  return gameMode === "rounds" && wx >= PATIO_RECT.x && wx <= PATIO_RECT.x + PATIO_RECT.w && wy >= PATIO_RECT.y && wy <= PATIO_RECT.y + PATIO_RECT.h;
 }
 function isPointInVision(wx, wy, pad = 20) {
-  if (gameMode === "rounds" && player.downed) return true; // ¡Caído en MP: aún puedes ver todo!
-  if (isInPatio(wx, wy)) return true;
+  if (isInPatio(wx, wy)) return true; // ¡El patio soleado se ilumina con luz natural!
   const ads = isAimingADS();
   if (gameMode === "rounds") return Math.hypot(wx - player.x, wy - player.y) <= (ads ? 340 : 680);
-  if (player.insideBuilding && !isExteriorVisibleFromBuilding(player.insideBuilding, wx, wy, pad)) return false;
   const dx = wx - player.x, dy = wy - (player.y - 20);
   const dist = Math.hypot(dx, dy);
   const cycle = getCycleState();
   const baseAmbient = FEET_LIGHT_R + (1 - cycle.nightFactor) * 420;
-  const ambientR = ads ? baseAmbient * 0.5 : baseAmbient;
+  const ambientR = ads ? baseAmbient * 0.5 : baseAmbient; // Modo mira reduce visión a la mitad
   if (dist <= ambientR + pad) return true;
   if (dist > getConeRange() + pad) return false;
   return Math.abs(angleDiff(Math.atan2(dy, dx), player.aimAngle)) <= getConeHalfAngle() + 0.14;
@@ -1244,7 +1129,7 @@ function hasZombieInSightline() {
   const oy = player.y - 34 + Math.sin(player.aimAngle) * 10;
   for (let i = 0; i < zombies.length; i++) {
     const z = zombies[i];
-    if (z.hp <= 0 || (gameMode === "rounds" && (z.floor || 0) !== (player.floor || 0)) || !isPointInVision(z.x, z.y, 16)) continue;
+    if (z.hp <= 0 || !isPointInVision(z.x, z.y, 16)) continue;
     const dx = z.x - ox, dy = (z.y - (z.state === "sleeping" ? 14 : 36)) - oy;
     const dist = Math.hypot(dx, dy);
     if (dist > maxR) continue;
@@ -1255,12 +1140,10 @@ function hasZombieInSightline() {
     for (let d = 14; d < dist - 14; d += 18) {
       const px = ox + ux * d, py = oy + uy * d + 14;
       if (gameMode === "rounds") {
-        const fl = player.floor || 0;
-        const walls = getRoundWalls(fl);
-        for (let wi = 0; wi < walls.length; wi++) if (rectHitsCircle(walls[wi], px, py, 2)) { blocked = true; break; }
+        for (let wi = 0; wi < roundsHouse.walls.length; wi++) if (rectHitsCircle(roundsHouse.walls[wi], px, py, 2)) { blocked = true; break; }
         if (!blocked) for (let di = 0; di < roundsHouse.doors.length; di++) {
           const dr = roundsHouse.doors[di];
-          if ((dr.floor || 0) === fl && !dr.open && rectHitsCircle(dr, px, py, 2)) { blocked = true; break; }
+          if (!dr.open && rectHitsCircle(dr, px, py, 2)) { blocked = true; break; }
         }
       } else {
         for (let bi = 0; bi < buildings.length; bi++) {
@@ -1387,25 +1270,18 @@ function spawnSoloZombieNearEdge(cycle) {
   return false;
 }
 
-// ---- RONDAS (LA MANSIÓN 8 ZONAS / CENTRO COMERCIAL 2 PISOS) ----
+// ---- RONDAS (CASA DE CONTENCIÓN) ----
 function getRoundsSpawnPoints() {
-  if (roundsHouse && roundsHouse.mapId === "mall") {
-    const activeFloors = new Set([player.floor || 0, ...Object.values(remotePeers).map((p) => p.floor || 0)]);
-    const matching = (roundsHouse.spawns || []).filter((s) => activeFloors.has(s.floor || 0));
-    return matching.length > 0 ? matching : (roundsHouse.spawns || [{ x: 1200, y: 1400, floor: 0 }]);
-  }
   const pts = [
-    { x: 880, y: 610, floor: 0 }, { x: 1380, y: 610, floor: 0 },
-    { x: 880, y: 1410, floor: 0 }, { x: 1380, y: 1410, floor: 0 }
+    { x: 880, y: 610 }, { x: 1380, y: 610 },
+    { x: 880, y: 1410 }, { x: 1380, y: 1410 }
   ];
   const byId = Object.fromEntries(roundsHouse.doors.map((d) => [d.id, d]));
-  if (byId.d_biblio?.open) pts.push({ x: 180, y: 620, floor: 0 }, { x: 180, y: 1380, floor: 0 });
-  if (byId.d_garaje?.open) pts.push({ x: 2120, y: 620, floor: 0 }, { x: 2120, y: 1380, floor: 0 });
-  if (byId.d_lab?.open) pts.push({ x: 220, y: 110, floor: 0 }, { x: 650, y: 110, floor: 0 });
-  if (byId.d_cocina?.open) pts.push({ x: 1650, y: 110, floor: 0 }, { x: 2100, y: 410, floor: 0 });
-  if (byId.d_pat_lab?.open || byId.d_pat_coc?.open) pts.push({ x: 1140, y: 120, floor: 0 }, { x: 1140, y: 430, floor: 0 });
-  if (byId.d_comedor?.open) pts.push({ x: 2840, y: 160, floor: 0 }, { x: 2440, y: 410, floor: 0 });
-  if (byId.d_bodega?.open || byId.d_com_bod?.open) pts.push({ x: 2860, y: 1320, floor: 0 }, { x: 2420, y: 660, floor: 0 });
+  if (byId.d_biblio.open) pts.push({ x: 180, y: 620 }, { x: 180, y: 1380 });
+  if (byId.d_garaje.open) pts.push({ x: 2120, y: 620 }, { x: 2120, y: 1380 });
+  if (byId.d_lab.open) pts.push({ x: 220, y: 110 }, { x: 650, y: 110 });
+  if (byId.d_cocina.open) pts.push({ x: 1650, y: 110 }, { x: 2100, y: 410 });
+  if (byId.d_pat_lab.open || byId.d_pat_coc.open) pts.push({ x: 1140, y: 120 }, { x: 1140, y: 430 });
   return pts;
 }
 function queueRound(n) {
@@ -1413,6 +1289,7 @@ function queueRound(n) {
   spawnQueue = [];
   const cycle = getCycleState();
   const totalPlayers = Math.max(1, Object.keys(remotePeers).length + 1);
+  // Más jugadores = más zombies básicos; Día = menos abundantes; Noche = más abundantes y especiales
   const baseNormals = 5 + n * 2 + (totalPlayers - 1) * 3;
   const normalCount = Math.max(4, Math.round(baseNormals * (0.78 + cycle.nightFactor * 0.52)));
   for (let i = 0; i < normalCount; i++) spawnQueue.push("normal");
@@ -1422,6 +1299,7 @@ function queueRound(n) {
     ? Math.min(10, baseSpecials + 2)
     : Math.max(0, Math.round(baseSpecials * (0.55 + cycle.nightFactor * 0.65)));
   for (let i = 0; i < specialCount; i++) spawnQueue.push(specTypes[i % specTypes.length]);
+  // Coloso cada 4 rondas (R4: 1, R8: 2, etc.)
   const colossusCount = (n % 4 === 0) ? Math.floor(n / 4) : 0;
   for (let i = 0; i < colossusCount; i++) spawnQueue.push("hulk");
   for (let i = spawnQueue.length - 1; i > 0; i--) {
@@ -1443,11 +1321,12 @@ function spawnRoundZombie(type) {
   let sp = pts[Math.floor(Math.random() * pts.length)];
   for (let t = 0; t < 5; t++) {
     const cand = pts[Math.floor(Math.random() * pts.length)];
-    if ((cand.floor || 0) !== (player.floor || 0) || Math.hypot(cand.x - player.x, cand.y - player.y) > 220) { sp = cand; break; }
+    if (Math.hypot(cand.x - player.x, cand.y - player.y) > 220) { sp = cand; break; }
   }
   const cfg = ZOMBIE_TYPES[type];
   const hpMult = 1 + (roundNum - 1) * 0.35;
   const maxHp = Math.ceil(cfg.hp * hpMult);
+  // Desde la ronda 5 TODOS los zombies corren! De noche corren aún más desde rondas tempranas.
   const baseRunner = roundNum >= 5 ? 1.0 : [0.18, 0.36, 0.56, 0.74][roundNum - 1] || 1.0;
   const runnerChance = Math.min(1.0, baseRunner + cycle.nightFactor * 0.25);
   const isRunner = Math.random() < runnerChance;
@@ -1457,7 +1336,6 @@ function spawnRoundZombie(type) {
     type,
     x: sp.x + (Math.random() - 0.5) * 32,
     y: sp.y + (Math.random() - 0.5) * 28,
-    floor: sp.floor || 0,
     hp: maxHp, maxHp,
     speed: (cfg.speed[0] + Math.random() * (cfg.speed[1] - cfg.speed[0])) * spdMult,
     isRunner,
@@ -1489,11 +1367,6 @@ function syncHUD() {
   if (elPointsPill) {
     elPointsPill.classList.toggle("hidden", !isRounds);
     if (isRounds) elPointsPill.textContent = `◈ ${points} pts`;
-  }
-  if (elFloorPill) {
-    const isMall = isRounds && roundsHouse && roundsHouse.mapId === "mall";
-    elFloorPill.classList.toggle("hidden", !isMall);
-    if (isMall) elFloorPill.textContent = `PISO ${(player.floor || 0) + 1}`;
   }
   if (elWeaponPill) {
     elWeaponPill.classList.remove("hidden");
@@ -1786,7 +1659,7 @@ function togglePause(force) {
 }
 
 function resetPlayerCommon(x, y, isMp) {
-  player.x = x; player.y = y; player.floor = 0; player.floorCd = 0;
+  player.x = x; player.y = y;
   player.hp = player.maxHp; player.stamina = player.maxStamina; player.exhausted = false; exhaustStartTime = 0;
   if (elHoloPanel) elHoloPanel.classList.remove("exhausted");
   if (elHoloBodyWrap) elHoloBodyWrap.classList.remove("zoom-chest");
@@ -1837,34 +1710,35 @@ function startSoloGame() {
 
 function startRoundsGame(withWakeBlink = false) {
   gameMode = "rounds";
-  loadRoundsMap(selectedMpMap);
-  const spawnX = roundsHouse.mapId === "mall" ? 1200 : 1140;
-  const spawnY = roundsHouse.mapId === "mall" ? 1080 : 1080;
-  resetPlayerCommon(spawnX, spawnY, true);
+  roundsHouse = createRoundsHouse();
+  syncDoorCosts();
+  roundsCanvas = buildRoundsHouseCanvas(roundsHouse);
+  resetPlayerCommon(1140, 1080, true);
   player.weaponId = "pistol";
   player.ownedWeapons = { pistol: { ammo: WEAPON_CATALOG.pistol.magSize, mags: WEAPON_CATALOG.pistol.maxMags } };
   player.ammo = WEAPON_CATALOG.pistol.magSize;
   points = 0; zombies = []; roundWaitTimer = 0; nextZombieUid = 1; zombieSyncTimer = 0;
+  // Reconstruir lista solo con jugadores REALES conectados (sin bots)
   remotePeers = {};
   const now = performance.now();
   lobbyRoster.filter((p) => !p.isLocal).forEach((p, idx) => {
     remotePeers[p.id] = {
       id: p.id, name: p.name, tint: p.tint || (idx + 1),
-      x: spawnX + (idx % 2 === 0 ? -48 : 48), y: spawnY + (idx >= 2 ? 42 : 0), floor: 0,
+      x: 1140 + (idx % 2 === 0 ? -48 : 48), y: 1080 + (idx >= 2 ? 42 : 0),
       aimAngle: -Math.PI / 2, dir: "up", walkTime: 0, running: false, moving: false,
       downed: false, revivingId: null, reviveProg: 0, muzzleTimer: 0, points: 0, kills: 0, lastSeen: now
     };
   });
   const mySlot = Math.max(0, lobbyRoster.findIndex((p) => p.isLocal));
   if (mySlot > 0) {
-    player.x = spawnX + (mySlot % 2 === 1 ? -54 : 54);
-    player.y = spawnY + (mySlot >= 2 ? 46 : 0);
+    player.x = 1140 + (mySlot % 2 === 1 ? -54 : 54);
+    player.y = 1080 + (mySlot >= 2 ? 46 : 0);
   }
   hideAllScreens();
   showGameHUD(true);
   applyControlMode(controlMode);
-  camX = Math.max(0, Math.min(getWorldW() - VIEW_W, player.x - VIEW_W / 2));
-  camY = Math.max(0, Math.min(getWorldH() - VIEW_H, player.y - VIEW_H / 2));
+  camX = Math.max(0, Math.min(ROUNDS_W - VIEW_W, player.x - VIEW_W / 2));
+  camY = Math.max(0, Math.min(ROUNDS_H - VIEW_H, player.y - VIEW_H / 2));
   buildShellsUI();
   if (isMpHost()) queueRound(1);
   else {
@@ -1975,18 +1849,19 @@ function showRandomLoadingScreen(onComplete) {
   if (elLoadingScreen) elLoadingScreen.classList.remove("hidden");
   startDimStreetLoadingVisual();
 
-  const mapTitle = selectedMpMap === "mall" ? "Centro comercial" : "La mansión";
   const stages = [
-    { at: 18, txt: `Cargando mapa: ${mapTitle}...` },
-    { at: 44, txt: selectedMpMap === "mall" ? "Preparando pisos, escaleras y barricadas..." : "Preparando hologramas y puertas..." },
+    { at: 18, txt: "Cargando mapa: La mansión..." },
+    { at: 44, txt: "Preparando hologramas y puertas..." },
     { at: 68, txt: "Sincronizando supervivientes..." },
     { at: 88, txt: "Atenuando iluminación exterior..." },
     { at: 100, txt: "¡Listo!" }
   ];
   let pct = 0;
   let stageIdx = 0;
+  // Tareas reales mientras progresa la barra
   const doHeavyPrep = () => {
-    loadRoundsMap(selectedMpMap);
+    roundsHouse = createRoundsHouse();
+    roundsCanvas = buildRoundsHouseCanvas(roundsHouse);
   };
   let prepped = false;
 
@@ -2007,6 +1882,7 @@ function showRandomLoadingScreen(onComplete) {
       }, 360);
       return;
     }
+    // Pausas aleatorias realistas (simula carga y procesamiento!)
     const pauseMs = Math.random() < 0.38 ? (380 + Math.random() * 520) : (110 + Math.random() * 180);
     setTimeout(step, pauseMs);
   };
@@ -2017,6 +1893,7 @@ function launchRoundsSequence(broadcast = true) {
   if (launchingMatch || !lobby) return;
   launchingMatch = true;
   if (elBtnLobbyStart) elBtnLobbyStart.disabled = true;
+  // ¡Ocultar toda la interfaz y dejar solo las cápsulas!
   if (elLobbyScreen) elLobbyScreen.classList.add("cinematic");
   lobby.callbacks.onShutdownDone = () => {
     lobby.leaveLobbyVisual();
@@ -2033,13 +1910,13 @@ function launchRoundsSequence(broadcast = true) {
   lobby.beginShutdown(broadcast);
 }
 
-// ---- INTERACCIÓN: PUERTAS / BARRICADAS, ARMAS HOLOGRÁFICAS Y REANIMACIÓN ----
+// ---- INTERACCIÓN: PUERTAS, ARMAS HOLOGRÁFICAS Y REANIMACIÓN ----
 function findNearestDoor() {
-  let best = null, bestD = 82;
+  let best = null, bestD = 76;
   if (gameMode === "rounds") {
     for (let i = 0; i < roundsHouse.doors.length; i++) {
       const d = roundsHouse.doors[i];
-      if (d.open || (d.floor || 0) !== (player.floor || 0)) continue;
+      if (d.open) continue;
       const dist = Math.hypot(player.x - (d.x + d.w / 2), player.y - (d.y + d.h / 2));
       if (dist < bestD) { bestD = dist; best = d; }
     }
@@ -2061,7 +1938,6 @@ function findNearestWallWeapon() {
   let best = null, bestD = 68;
   for (let i = 0; i < roundsHouse.wallWeapons.length; i++) {
     const ww = roundsHouse.wallWeapons[i];
-    if ((ww.floor || 0) !== (player.floor || 0)) continue;
     const dist = Math.hypot(player.x - ww.x, player.y - ww.y);
     if (dist < bestD) { bestD = dist; best = ww; }
   }
@@ -2071,7 +1947,7 @@ function findNearestDownedPeer() {
   if (gameMode !== "rounds" || player.downed) return null;
   let best = null, bestD = 66;
   Object.values(remotePeers).forEach((p) => {
-    if (!p.downed || (p.floor || 0) !== (player.floor || 0)) return;
+    if (!p.downed) return;
     const d = Math.hypot(player.x - p.x, player.y - p.y);
     if (d < bestD) { bestD = d; best = p; }
   });
@@ -2191,7 +2067,7 @@ function interactAction() {
       if (points < d.cost) { playDryClick(); showSpecialAlert(`Necesitas ${d.cost} pts`); return; }
       points -= d.cost; d.open = true; d.locked = false;
       syncDoorCosts();
-      playDoorSfx(d.kind === "barricade"); playBuySfx(); showSpecialAlert(d.kind === "barricade" ? `${d.name} despejada` : `${d.name} abierta`);
+      playDoorSfx(false); playBuySfx(); showSpecialAlert(`${d.name} abierta`);
       if (lobby) lobby.sendGamePacket({ ev: "door_open", doorId: d.id });
       syncHUD();
     }
@@ -2426,13 +2302,11 @@ function shoot() {
       const px = ox + dx * d, py = oy + dy * d;
       if (gameMode === "rounds") {
         let wallHit = false;
-        const fl = player.floor || 0;
-        const walls = getRoundWalls(fl);
-        for (let wi = 0; wi < walls.length; wi++) if (rectHitsCircle(walls[wi], px, py + 14, 2)) { wallHit = true; break; }
+        for (let wi = 0; wi < roundsHouse.walls.length; wi++) if (rectHitsCircle(roundsHouse.walls[wi], px, py + 14, 2)) { wallHit = true; break; }
         if (!wallHit) {
           for (let di = 0; di < roundsHouse.doors.length; di++) {
             const dr = roundsHouse.doors[di];
-            if ((dr.floor || 0) === fl && !dr.open && rectHitsCircle(dr, px, py + 14, 2)) { wallHit = true; break; }
+            if (!dr.open && rectHitsCircle(dr, px, py + 14, 2)) { wallHit = true; break; }
           }
         }
         if (wallHit) { hitX = px; hitY = py; hitStep = d; break; }
@@ -2452,7 +2326,7 @@ function shoot() {
       if (hitDoor || hitStep < maxDist) break;
       for (let i = 0; i < zombies.length; i++) {
         const z = zombies[i];
-        if (z.hp <= 0 || (gameMode === "rounds" && (z.floor || 0) !== (player.floor || 0))) continue;
+        if (z.hp <= 0) continue;
         // En modo mira la bala sí alcanza enemigos más allá del rango visual reducido
         if (!ads && !isPointInVision(z.x, z.y, 26)) continue;
         const cfg = ZOMBIE_TYPES[z.type];
@@ -2467,7 +2341,7 @@ function shoot() {
 
     tracers.push({ x1: ox, y1: oy, x2: hitX, y2: hitY, life: 0.08, color: wDef.color || "#e0f7fa" });
     if (gameMode === "rounds" && lobby) {
-      lobby.sendGamePacket({ ev: "shot", x1: ox, y1: oy, x2: hitX, y2: hitY, fl: player.floor || 0, color: wDef.color });
+      lobby.sendGamePacket({ ev: "shot", x1: ox, y1: oy, x2: hitX, y2: hitY, color: wDef.color });
     }
 
     if (hitDoor) {
@@ -2491,11 +2365,6 @@ function shoot() {
     }
   }
   particles.push({ x: ox - Math.sin(player.aimAngle) * 3, y: oy + Math.cos(player.aimAngle) * 2, vx: -Math.sin(player.aimAngle) * 28, vy: -38, g: 180, life: 0.42, color: "#cbd5e1", size: 2 });
-  // ¡Recarga automática al quedarse sin balas en modo Joystick!
-  if (controlMode === "joystick" && player.ammo <= 0 && !isSoloMelee()) {
-    const hasReserve = gameMode === "rounds" ? ((player.ownedWeapons[player.weaponId]?.mags || 0) > 0) : (player.reserveAmmo > 0);
-    if (hasReserve) startReload();
-  }
   syncHUD();
 }
 
@@ -2634,28 +2503,15 @@ if (elWeaponPill) {
 if (elCtrlQuick) elCtrlQuick.addEventListener("click", () => applyControlMode(controlMode === "joystick" ? "keyboard" : "joystick"));
 document.querySelectorAll("[data-ctrl]").forEach((btn) => btn.addEventListener("click", () => applyControlMode(btn.dataset.ctrl)));
 
-// Personalización de joystick (tamaño y posición independiente)
+// Personalización de joystick (tamaño y posición)
 if (elBtnStartJoyCfg) elBtnStartJoyCfg.addEventListener("click", () => openJoyModal(true));
 if (elPauseJoyBtn) elPauseJoyBtn.addEventListener("click", () => openJoyModal(true));
 if (elBtnJoyClose) elBtnJoyClose.addEventListener("click", () => openJoyModal(false));
 if (elBtnJoyCloseX) elBtnJoyCloseX.addEventListener("click", () => openJoyModal(false));
 if (elBtnJoyReset) elBtnJoyReset.addEventListener("click", () => applyJoyConfig(JOY_CFG_DEFAULT));
 if (elJoySizeRange) elJoySizeRange.addEventListener("input", () => applyJoyConfig({ ...joyCfg, size: Number(elJoySizeRange.value) }));
-if (elJoyLxRange) elJoyLxRange.addEventListener("input", () => applyJoyConfig({ ...joyCfg, lx: Number(elJoyLxRange.value) }));
-if (elJoyLyRange) elJoyLyRange.addEventListener("input", () => applyJoyConfig({ ...joyCfg, ly: Number(elJoyLyRange.value) }));
-if (elJoyRxRange) elJoyRxRange.addEventListener("input", () => applyJoyConfig({ ...joyCfg, rx: Number(elJoyRxRange.value) }));
-if (elJoyRyRange) elJoyRyRange.addEventListener("input", () => applyJoyConfig({ ...joyCfg, ry: Number(elJoyRyRange.value) }));
-
-// Selector de mapa multijugador (La mansión / Centro comercial 2 pisos)
-document.querySelectorAll("[data-mp-map]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const id = btn.dataset.mpMap === "mall" ? "mall" : "mansion";
-    selectedMpMap = id;
-    if (elLobbyMapLbl) elLobbyMapLbl.textContent = id === "mall" ? "Centro comercial" : "La mansión";
-    document.querySelectorAll("[data-mp-map]").forEach((b) => b.classList.toggle("active", b.dataset.mpMap === id));
-    if (lobby) lobby.setMap(id);
-  });
-});
+if (elJoyXRange) elJoyXRange.addEventListener("input", () => applyJoyConfig({ ...joyCfg, x: Number(elJoyXRange.value) }));
+if (elJoyYRange) elJoyYRange.addEventListener("input", () => applyJoyConfig({ ...joyCfg, y: Number(elJoyYRange.value) }));
 
 // Menú Start / Sala / P2P
 if (elBtnStartSolo) elBtnStartSolo.addEventListener("click", () => { ensureAudio(); startSoloGame(); });
@@ -2918,10 +2774,10 @@ function update(dt) {
     if (cycleNow.isNight !== lastIsNight) {
       lastIsNight = cycleNow.isNight;
       if (cycleNow.isNight) {
-        showSpecialAlert("🌙 CAE LA NOCHE · Zombies más rápidos y especiales", 2.4);
+        showSpecialAlert("🌙 CAE LA NOCHE · Zombies más rápidos y especiales");
         playSuspenseBell();
       } else {
-        showSpecialAlert("☀ AMANECE · Los zombies se vuelven más lentos", 2.4);
+        showSpecialAlert("☀ AMANECE · Los zombies se vuelven más lentos");
       }
       syncTimeHUD();
     }
@@ -3025,23 +2881,6 @@ function update(dt) {
     } else { player.idleTime += dt; player.walkTime = 0; }
   } else { player.moving = false; player.running = false; }
 
-  // Escaleras mecánicas en Centro Comercial (cambian entre Piso 1 y Piso 2!)
-  if (player.floorCd > 0) player.floorCd = Math.max(0, player.floorCd - dt);
-  if (gameMode === "rounds" && roundsHouse && roundsHouse.mapId === "mall" && !player.downed && player.floorCd <= 0 && roundsHouse.escalators) {
-    for (let ei = 0; ei < roundsHouse.escalators.length; ei++) {
-      const es = roundsHouse.escalators[ei];
-      if (player.x > es.x + 8 && player.x < es.x + es.w - 8 && player.y > es.y + 18 && player.y < es.y + es.h - 18) {
-        player.floor = (player.floor || 0) === 0 ? 1 : 0;
-        player.floorCd = 1.6;
-        roundsCanvas = mallFloorCanvases[player.floor] || mallFloorCanvases[0];
-        playTone("triangle", player.floor === 1 ? 360 : 520, player.floor === 1 ? 640 : 280, 0.16, 0.1);
-        showSpecialAlert(player.floor === 1 ? "▲ Subiste al Piso 2 · Galería" : "▼ Bajaste al Piso 1 · Plaza", 1.8);
-        syncHUD();
-        break;
-      }
-    }
-  }
-
   const ww = getWorldW(), wh = getWorldH();
   const aimLX = controlMode === "joystick" ? Math.cos(player.aimAngle) * 44 : Math.max(-68, Math.min(68, (mouse.sx - VIEW_W / 2) * 0.16));
   const aimLY = controlMode === "joystick" ? Math.sin(player.aimAngle) * 32 : Math.max(-44, Math.min(44, (mouse.sy - VIEW_H / 2) * 0.16));
@@ -3136,19 +2975,19 @@ function update(dt) {
         const list = zombies.map((z) => [
           z.uid, z.type, Math.round(z.x), Math.round(z.y),
           Math.ceil(z.hp), z.maxHp, z.dir, z.isRunner ? 1 : 0,
-          z.attackTimer > 0 ? 1 : 0, Math.round(z.walkTime * 10), z.floor || 0
+          z.attackTimer > 0 ? 1 : 0, Math.round(z.walkTime * 10)
         ]);
         lobby.sendGamePacket({ ev: "z_sync", r: roundNum, d: openDoors, ct: Number(dayTime.toFixed(1)), list });
       }
     }
 
-    // Sincronización periódica de jugadores reales (incluye progreso de reanimación y piso!)
+    // Sincronización periódica de jugadores reales (incluye progreso de reanimación!)
     netSyncTimer -= dt;
     if (netSyncTimer <= 0 && lobby && lobby.inRoom) {
       netSyncTimer = 0.08;
       const mySlot = Math.max(0, lobbyRoster.findIndex((p) => p.isLocal));
       lobby.sendGamePacket({
-        ev: "state", x: Math.round(player.x), y: Math.round(player.y), fl: player.floor || 0, tint: mySlot,
+        ev: "state", x: Math.round(player.x), y: Math.round(player.y), tint: mySlot,
         aimAngle: Number(player.aimAngle.toFixed(2)), dir: player.dir,
         walkTime: Number(player.walkTime.toFixed(1)), running: player.running, moving: player.moving,
         downed: player.downed, revivingId: revivingTargetId,
@@ -3205,30 +3044,22 @@ function update(dt) {
         syncHUD();
       }
     } else if (!paused && !joyModalOpen) {
+      // ¡En modo Joystick, el personaje ataca automáticamente cuando apuntas a un enemigo!
       const isKnife = isSoloMelee();
-      // ¡Recarga automática al quedarse sin balas en modo Joystick!
-      if (controlMode === "joystick" && !isKnife && player.ammo <= 0) {
-        const hasRes = gameMode === "rounds" ? ((player.ownedWeapons[player.weaponId]?.mags || 0) > 0) : (player.reserveAmmo > 0);
-        if (hasRes) { startReload(); }
-      }
-      if (!player.reloading) {
-        const meleeR = isKnife ? ((getActiveWeaponDef().range || MELEE_RANGE) + 14) : 0;
-        const autoAimFire = controlMode === "joystick" && player.fireCd <= 0 && (isKnife ? zombies.some((z) => z.hp > 0 && (gameMode !== "rounds" || (z.floor || 0) === (player.floor || 0)) && Math.hypot(z.x - player.x, z.y - player.y) <= meleeR) : (player.ammo > 0 && hasZombieInSightline()));
-        if ((mouse.down || touchFireHeld || autoAimFire) && player.fireCd <= 0 && (isKnife || player.ammo > 0)) shoot();
-      }
+      const meleeR = isKnife ? ((getActiveWeaponDef().range || MELEE_RANGE) + 14) : 0;
+      const autoAimFire = controlMode === "joystick" && player.fireCd <= 0 && (isKnife ? zombies.some((z) => z.hp > 0 && Math.hypot(z.x - player.x, z.y - player.y) <= meleeR) : (player.ammo > 0 && hasZombieInSightline()));
+      if ((mouse.down || touchFireHeld || autoAimFire) && player.fireCd <= 0 && (isKnife || player.ammo > 0)) shoot();
     }
   }
 
   // IA zombies (Host simula y sincroniza; Invitado interpola suavemente!)
   const pHouse = player.insideBuilding;
-  const wallGroups = pHouse ? new Map() : null;
   for (let i = 0; i < zombies.length; i++) {
     const z = zombies[i];
     const cfg = ZOMBIE_TYPES[z.type];
     if (z.hitFlash > 0) z.hitFlash = Math.max(0, z.hitFlash - dt);
     if (z.atkCd > 0) z.atkCd = Math.max(0, z.atkCd - dt);
     if (z.attackTimer > 0) z.attackTimer = Math.max(0, z.attackTimer - dt);
-    if (z.floorCd > 0) z.floorCd = Math.max(0, z.floorCd - dt);
     // Retroceso físico suave (knockback de armas cuerpo a cuerpo y escopetas/alto calibre!)
     if (z.kbVx || z.kbVy) {
       if (Math.hypot(z.kbVx || 0, z.kbVy || 0) > 6) {
@@ -3239,15 +3070,15 @@ function update(dt) {
     }
     if (z.staggerTimer > 0) { z.staggerTimer = Math.max(0, z.staggerTimer - dt); continue; }
 
-    const sameFloor = gameMode !== "rounds" || (z.floor || 0) === (player.floor || 0);
     const dist = Math.hypot(player.x - z.x, player.y - z.y);
 
     if (gameMode === "rounds" && !isMpHost()) {
+      // Interpolación suave hacia la posición autoritativa del anfitrión
       if (typeof z.netX === "number") {
         z.x += (z.netX - z.x) * Math.min(1, dt * 14);
         z.y += (z.netY - z.y) * Math.min(1, dt * 14);
       }
-      if (sameFloor && z.type === "hulk" && dist < 440) {
+      if (z.type === "hulk" && dist < 440) {
         const stepIdx = Math.floor(z.walkTime / 2);
         if (stepIdx !== z.lastStepIdx) {
           z.lastStepIdx = stepIdx;
@@ -3256,61 +3087,31 @@ function update(dt) {
           noiseRings.push({ x: z.x, y: z.y, r: 6, maxR: 52, life: 0.35 });
         }
       }
-      if (sameFloor && dist < cfg.radius + PLAYER_R + 6 && z.atkCd <= 0 && player.hurtTimer <= 0 && !player.downed) applyZombieHit(z, cfg);
+      if (dist < cfg.radius + PLAYER_R + 6 && z.atkCd <= 0 && player.hurtTimer <= 0 && !player.downed) applyZombieHit(z, cfg);
       continue;
     }
 
     if (gameMode === "rounds") {
-      // Anfitrión: perseguir al jugador VIVO más cercano (prioriza mismo piso; si está en otro piso usa escaleras!)
-      let tx = player.x, ty = player.y, tFloor = player.floor || 0, bestScore = player.downed ? Infinity : (dist + ((z.floor || 0) === tFloor ? 0 : 900));
+      // Anfitrión: perseguir al jugador VIVO más cercano usando solo puertas ABIERTAS!
+      let tx = player.x, ty = player.y, bestD = player.downed ? Infinity : dist;
       Object.values(remotePeers).forEach((p) => {
         if (p.downed) return;
-        const pf = p.floor || 0;
-        const sc = Math.hypot(p.x - z.x, p.y - z.y) + ((z.floor || 0) === pf ? 0 : 900);
-        if (sc < bestScore) { bestScore = sc; tx = p.x; ty = p.y; tFloor = pf; }
+        const dp = Math.hypot(p.x - z.x, p.y - z.y);
+        if (dp < bestD) { bestD = dp; tx = p.x; ty = p.y; }
       });
-      if (roundsHouse && roundsHouse.mapId === "mall" && (z.floor || 0) !== tFloor && roundsHouse.escalators.length > 0) {
-        let bestEsc = roundsHouse.escalators[0], bestED = Infinity;
-        for (let ei = 0; ei < roundsHouse.escalators.length; ei++) {
-          const es = roundsHouse.escalators[ei];
-          const ed = Math.hypot(es.x + es.w / 2 - z.x, es.y + es.h / 2 - z.y);
-          if (ed < bestED) { bestED = ed; bestEsc = es; }
-        }
-        const ecx = bestEsc.x + bestEsc.w / 2, ecy = bestEsc.y + bestEsc.h / 2;
-        z.state = "chasing"; z.targetX = ecx; z.targetY = ecy;
-        if (bestED < 48 && !(z.floorCd > 0)) {
-          z.floor = tFloor; z.floorCd = 2.0;
-        }
+      const doorway = getNextRoundsDoorway(z.x, z.y, tx, ty);
+      if (doorway === undefined) {
+        // Misma habitación: persecución directa con deslizamiento
+        z.state = "chasing"; z.targetX = tx; z.targetY = ty;
+      } else if (doorway !== null) {
+        // Otra habitación conectada por puerta abierta: cruzar la puerta!
+        z.state = "chasing"; z.targetX = doorway.x; z.targetY = doorway.y;
       } else {
-        const doorway = getNextRoundsDoorway(z.x, z.y, tx, ty);
-        if (doorway === undefined) {
-          z.state = "chasing"; z.targetX = tx; z.targetY = ty;
-        } else if (doorway !== null) {
-          z.state = "chasing"; z.targetX = doorway.x; z.targetY = doorway.y;
-        } else {
-          if (z.state === "chasing") { z.state = "wandering"; z.wanderTimer = 0; }
-        }
+        // Habitación sellada por puerta cerrada: no caminar contra la pared!
+        if (z.state === "chasing") { z.state = "wandering"; z.wanderTimer = 0; }
       }
     } else {
       const zHouse = getBuildingAt(z.x, z.y);
-      // Acumular zombies exteriores frustrados contra paredes del edificio del jugador para derribarla!
-      if (pHouse && !zHouse && z.state !== "sleeping") {
-        let bestWi = -1, bestWD = 125;
-        for (let wi = 0; wi < pHouse.walls.length; wi++) {
-          const wl = pHouse.walls[wi];
-          if (Math.max(wl.w, wl.h) < 120) continue; // Solo tramos de pared suficientemente anchos
-          const cxW = Math.max(wl.x, Math.min(wl.x + wl.w, z.x));
-          const cyW = Math.max(wl.y, Math.min(wl.y + wl.h, z.y));
-          const dw = Math.hypot(z.x - cxW, z.y - cyW);
-          if (dw < bestWD) { bestWD = dw; bestWi = wi; }
-        }
-        if (bestWi >= 0) {
-          let grp = wallGroups.get(bestWi);
-          if (!grp) { grp = { specials: 0, normals: 0, list: [] }; wallGroups.set(bestWi, grp); }
-          if (cfg.isSpecial) grp.specials++; else grp.normals++;
-          grp.list.push(z);
-        }
-      }
       const sameSpace = pHouse === zHouse;
       const losClear = sameSpace && !isLineBlockedByClosedWall(z.x, z.y, player.x, player.y, 20);
       const canSee = losClear && (dist < cycle.detectDist || (dist < getConeRange() && isPointInVision(z.x, z.y, 0)));
@@ -3376,7 +3177,7 @@ function update(dt) {
       z.walkTime += dt * 3.0 * (0.82 + cycle.nightFactor * 0.32);
     }
 
-    if (sameFloor && z.type === "hulk" && dist < 440) {
+    if (z.type === "hulk" && dist < 440) {
       const stepIdx = Math.floor(z.walkTime / 2);
       if (stepIdx !== z.lastStepIdx) {
         z.lastStepIdx = stepIdx;
@@ -3386,65 +3187,7 @@ function update(dt) {
       }
     }
 
-    if (sameFloor && dist < cfg.radius + PLAYER_R + 6 && z.atkCd <= 0 && player.hurtTimer <= 0 && !player.downed) applyZombieHit(z, cfg);
-  }
-
-  // ¡Los zombies especiales o 4+ normales pueden hartarse y romper un pedazo de pared (112px, cabe el Coloso)!
-  if (pHouse && wallGroups && wallGroups.size > 0) {
-    let brokenIdx = -1;
-    wallGroups.forEach((grp, wIdx) => {
-      if (brokenIdx >= 0) return;
-      const canBreak = grp.specials >= 1 || grp.normals >= 4;
-      if (!canBreak) return;
-      const wl = pHouse.walls[wIdx];
-      if (!wl) return;
-      const stressKey = `${wl.x}_${wl.y}_${wl.w}_${wl.h}`;
-      const rate = grp.specials >= 1 ? (1.1 + grp.specials * 0.4) : (0.68 + (grp.normals - 3) * 0.18);
-      pHouse.wallStress[stressKey] = (pHouse.wallStress[stressKey] || 0) + dt * rate;
-      if (Math.random() < 0.25) {
-        const pxB = wl.x + Math.random() * wl.w, pyB = wl.y + Math.random() * wl.h;
-        particles.push({ x: pxB, y: pyB, vx: (Math.random() - 0.5) * 70, vy: -30 + Math.random() * 60, g: 160, life: 0.35, color: "#94a3b8", size: 3 });
-      }
-      if (pHouse.wallStress[stressKey] >= 3.0) {
-        brokenIdx = wIdx;
-        const gap = 112; // ¡Suficiente para que entre el Coloso!
-        const isH = wl.w >= wl.h;
-        const avgX = grp.list.reduce((s, item) => s + item.x, 0) / grp.list.length;
-        const avgY = grp.list.reduce((s, item) => s + item.y, 0) / grp.list.length;
-        let br;
-        const pieces = [];
-        if (isH) {
-          const minG = wl.x + 8, maxG = Math.max(minG, wl.x + wl.w - gap - 8);
-          const gx = Math.max(minG, Math.min(maxG, Math.round(avgX - gap / 2)));
-          const side = Math.abs(wl.y - pHouse.y) <= 4 ? "north" : "south";
-          br = { x: gx, y: wl.y, w: Math.min(gap, wl.w - 16), h: wl.h, side, nx: 0, ny: side === "north" ? -1 : 1 };
-          if (br.x > wl.x + 2) pieces.push({ x: wl.x, y: wl.y, w: br.x - wl.x, h: wl.h });
-          if (br.x + br.w < wl.x + wl.w - 2) pieces.push({ x: br.x + br.w, y: wl.y, w: (wl.x + wl.w) - (br.x + br.w), h: wl.h });
-        } else {
-          const minG = wl.y + 8, maxG = Math.max(minG, wl.y + wl.h - gap - 8);
-          const gy = Math.max(minG, Math.min(maxG, Math.round(avgY - gap / 2)));
-          const side = Math.abs(wl.x - pHouse.x) <= 4 ? "west" : "east";
-          br = { x: wl.x, y: gy, w: wl.w, h: Math.min(gap, wl.h - 16), side, nx: side === "west" ? -1 : 1, ny: 0 };
-          if (br.y > wl.y + 2) pieces.push({ x: wl.x, y: wl.y, w: wl.w, h: br.y - wl.y });
-          if (br.y + br.h < wl.y + wl.h - 2) pieces.push({ x: wl.x, y: br.y + br.h, w: wl.w, h: (wl.y + wl.h) - (br.y + br.h) });
-        }
-        pHouse.walls.splice(wIdx, 1, ...pieces);
-        pHouse.breaches = pHouse.breaches || [];
-        pHouse.breaches.push(br);
-        if (pHouse.windows) {
-          pHouse.windows = pHouse.windows.filter((wn) => !(wn.x < br.x + br.w && wn.x + wn.w > br.x && wn.y < br.y + br.h && wn.y + wn.h > br.y));
-        }
-        delete pHouse.wallStress[stressKey];
-        if (chunkRenderer && chunkRenderer.invalidateArea) chunkRenderer.invalidateArea(br.x - 24, br.y - 24, br.w + 48, br.h + 48);
-        playDoorSfx(true);
-        shake = Math.max(shake, 12);
-        emitNoise(br.x + br.w / 2, br.y + br.h / 2, 420, "¡PARED DERRIBADA!");
-        for (let k = 0; k < 24; k++) {
-          particles.push({ x: br.x + Math.random() * br.w, y: br.y + Math.random() * br.h, vx: (Math.random() - 0.5) * 160, vy: (Math.random() - 0.5) * 160 - 20, g: 190, life: 0.55, color: k % 2 === 0 ? "#64748b" : "#cbd5e1", size: 4 });
-        }
-        grp.list.forEach((zz) => { zz.state = "chasing"; zz.targetX = br.x + br.w / 2; zz.targetY = br.y + br.h / 2; });
-      }
-    });
+    if (dist < cfg.radius + PLAYER_R + 6 && z.atkCd <= 0 && player.hurtTimer <= 0 && !player.downed) applyZombieHit(z, cfg);
   }
 
   for (let i = corpses.length - 1; i >= 0; i--) { corpses[i].life -= dt; if (corpses[i].life <= 0) corpses.splice(i, 1); }
@@ -3597,45 +3340,22 @@ function render(now) {
   ctx.fillStyle = PAL.void; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
   if (gameMode === "rounds") {
-    const fl = player.floor || 0;
-    const activeCanvas = (roundsHouse.mapId === "mall" && mallFloorCanvases[fl]) ? mallFloorCanvases[fl] : roundsCanvas;
-    ctx.drawImage(activeCanvas, cx, cy, VIEW_W, VIEW_H, 0, 0, VIEW_W, VIEW_H);
-    // Motas doradas solo en el Patio Soleado de La Mansión
-    if (roundsHouse.mapId !== "mall") {
-      ctx.fillStyle = "rgba(255, 248, 186, 0.72)";
-      sunMotes.forEach((m) => ctx.fillRect(Math.round(m.x - cx), Math.round(m.y - cy), 2, 2));
-    }
-    // Puertas cerradas (Mansión) o Barricadas despejables (Centro Comercial)
+    ctx.drawImage(roundsCanvas, cx, cy, VIEW_W, VIEW_H, 0, 0, VIEW_W, VIEW_H);
+    // Motas doradas flotando bajo el sol del Patio Soleado
+    ctx.fillStyle = "rgba(255, 248, 186, 0.72)";
+    sunMotes.forEach((m) => ctx.fillRect(Math.round(m.x - cx), Math.round(m.y - cy), 2, 2));
+    // Puertas cerradas (116px de ancho)
     roundsHouse.doors.forEach((d) => {
-      if (d.open || (d.floor || 0) !== fl) return;
+      if (d.open) return;
       const dx = Math.round(d.x - cx), dy = Math.round(d.y - cy);
-      if (d.kind === "barricade") {
-        R(ctx, dx, dy, d.w, d.h, "#271c15");
-        R(ctx, dx + 2, dy + 2, d.w - 4, d.h - 4, "#78350f");
-        // Franjas de precaución amarillo/negro estilo barricada de centro comercial
-        const isH = d.w >= d.h;
-        const len = isH ? d.w : d.h;
-        for (let s = 4; s < len - 6; s += 16) {
-          if (isH) R(ctx, dx + s, dy + 4, 8, d.h - 8, (s / 16) % 2 === 0 ? "#facc15" : "#18181b");
-          else R(ctx, dx + 4, dy + s, d.w - 8, 8, (s / 16) % 2 === 0 ? "#facc15" : "#18181b");
-        }
-        ctx.fillStyle = "rgba(0,0,0,0.78)";
-        ctx.fillRect(dx + d.w / 2 - 16, dy + d.h / 2 - 8, 32, 16);
-        ctx.font = "bold 10px monospace"; ctx.fillStyle = "#fde047"; ctx.textAlign = "center";
-        ctx.fillText(`${d.cost}`, dx + d.w / 2, dy + d.h / 2 + 4);
-        ctx.textAlign = "left";
-      } else {
-        R(ctx, dx, dy, d.w, d.h, "#183622");
-        R(ctx, dx + 2, dy + 2, d.w - 4, d.h - 4, "#245435");
-        ctx.font = "bold 10px monospace"; ctx.fillStyle = "#bbf7d0"; ctx.textAlign = "center";
-        ctx.fillText(`${d.cost}`, dx + d.w / 2, dy + d.h / 2 + 4);
-        ctx.textAlign = "left";
-      }
+      R(ctx, dx, dy, d.w, d.h, "#183622");
+      R(ctx, dx + 2, dy + 2, d.w - 4, d.h - 4, "#245435");
+      ctx.font = "bold 10px monospace"; ctx.fillStyle = "#bbf7d0"; ctx.textAlign = "center";
+      ctx.fillText(`${d.cost}`, dx + d.w / 2, dy + d.h / 2 + 4);
+      ctx.textAlign = "left";
     });
-    // Hologramas de armas del piso actual
-    roundsHouse.wallWeapons.forEach((ww) => {
-      if ((ww.floor || 0) === fl) drawHologramWeapon(ctx, ww, cx, cy, now);
-    });
+    // ¡Hologramas de armas mirando hacia la pantalla!
+    roundsHouse.wallWeapons.forEach((ww) => drawHologramWeapon(ctx, ww, cx, cy, now));
   } else {
     chunkRenderer.drawVisible(ctx, cx, cy, VIEW_W, VIEW_H);
     buildings.forEach((b) => {
@@ -3825,7 +3545,6 @@ function render(now) {
 
   for (let i = 0; i < zombies.length; i++) {
     const z = zombies[i];
-    if (gameMode === "rounds" && (z.floor || 0) !== (player.floor || 0)) continue;
     if (!isPointInVision(z.x, z.y, 24)) continue;
     const cfg = ZOMBIE_TYPES[z.type];
     const zsx = Math.round(z.x - cx), zsy = Math.round(z.y - cy);
@@ -3857,7 +3576,6 @@ function render(now) {
 
   // Jugadores REALES conectados (sin hue-rotate: conservan piel trigueña cálida!)
   Object.values(remotePeers).forEach((sm) => {
-    if (gameMode === "rounds" && (sm.floor || 0) !== (player.floor || 0)) return;
     const sx = Math.round(sm.x - cx), sy = Math.round(sm.y - cy);
     const badge = BADGE_COLORS[(sm.tint || 1) % BADGE_COLORS.length];
     drawables.push({ y: sm.y, draw: () => {
@@ -3934,104 +3652,63 @@ function render(now) {
   // ---- LINTERNA EN CONO + CICLO DÍA/NOCHE + ¡PATIO SOLEADO! ----
   const cycle = getCycleState();
   const nf = cycle.nightFactor;
+  fogCtx.clearRect(0, 0, VIEW_W, VIEW_H);
+  fogCtx.globalCompositeOperation = "source-over";
+  if (gameMode === "rounds") {
+    const r = Math.round(14 - nf * 10);
+    const gC = Math.round(28 - nf * 18);
+    const bC = Math.round(22 - nf * 8);
+    const a = (0.28 + nf * 0.58).toFixed(2);
+    fogCtx.fillStyle = `rgba(${r}, ${gC}, ${bC}, ${a})`;
+  } else {
+    const r = Math.round(24 - nf * 18);
+    const gC = Math.round(38 - nf * 30);
+    const bC = Math.round(58 - nf * 38);
+    const a = (0.24 + nf * 0.70).toFixed(2);
+    fogCtx.fillStyle = `rgba(${r}, ${gC}, ${bC}, ${a})`;
+  }
+  fogCtx.fillRect(0, 0, VIEW_W, VIEW_H);
+  const wispScale = 0.35 + nf * 0.65;
+  fogWisps.forEach((fw) => {
+    const cxW = fw.x + fw.w / 2;
+    const rg = fogCtx.createRadialGradient(cxW, fw.y, 4, cxW, fw.y, fw.w * 0.55);
+    rg.addColorStop(0, `rgba(56,82,108,${(0.22 * wispScale).toFixed(2)})`);
+    rg.addColorStop(0.55, `rgba(42,62,86,${(0.09 * wispScale).toFixed(2)})`);
+    rg.addColorStop(1, "rgba(42,62,86,0)");
+    fogCtx.fillStyle = rg; fogCtx.fillRect(cxW - fw.w * 0.6, fw.y - fw.h, fw.w * 1.2, fw.h * 2);
+  });
+  fogCtx.globalCompositeOperation = "destination-out";
+
+  // ¡Recorte solar sobre el Patio Soleado (brillante de día, luz de luna tenue de noche)!
+  if (gameMode === "rounds") {
+    const patioAlpha = (0.98 - nf * 0.42).toFixed(2);
+    fogCtx.fillStyle = `rgba(0,0,0,${patioAlpha})`;
+    fogCtx.fillRect(PATIO_RECT.x - cx, PATIO_RECT.y - cy, PATIO_RECT.w, PATIO_RECT.h);
+  }
+
   const fx = psx, fy = psy - 38;
   const ads = isAimingADS();
-  const range = getConeRange();
+  const baseFeet = gameMode === "rounds" ? 225 : FEET_LIGHT_R;
+  const rawFeetR = baseFeet + (1 - nf) * (gameMode === "rounds" ? 180 : 280);
+  const feetR = ads ? rawFeetR * 0.5 : rawFeetR; // ¡Modo mira reduce a la mitad el rango de visión!
+  const feetG = fogCtx.createRadialGradient(fx, fy + 18, 12, fx, fy + 18, feetR);
+  feetG.addColorStop(0, "rgba(0,0,0,0.95)"); feetG.addColorStop(1, "rgba(0,0,0,0)");
+  fogCtx.fillStyle = feetG; fogCtx.beginPath(); fogCtx.arc(fx, fy + 18, feetR, 0, Math.PI * 2); fogCtx.fill();
+
   const cAng = player.aimAngle + (player.injuries.head ? Math.sin(now * 0.008) * 0.07 : 0);
-
-  // En multijugador, cuando te "matan" (caído) ¡AÚN puedes ver todo sin oscuridad ni desenfoque!
-  if (!(gameMode === "rounds" && player.downed)) {
-    fogCtx.clearRect(0, 0, VIEW_W, VIEW_H);
-    fogCtx.globalCompositeOperation = "source-over";
-    if (gameMode === "rounds") {
-      const r = Math.round(14 - nf * 10);
-      const gC = Math.round(28 - nf * 18);
-      const bC = Math.round(22 - nf * 8);
-      const a = (0.28 + nf * 0.58).toFixed(2);
-      fogCtx.fillStyle = `rgba(${r}, ${gC}, ${bC}, ${a})`;
-    } else {
-      const r = Math.round(24 - nf * 18);
-      const gC = Math.round(38 - nf * 30);
-      const bC = Math.round(58 - nf * 38);
-      const a = (0.24 + nf * 0.70).toFixed(2);
-      fogCtx.fillStyle = `rgba(${r}, ${gC}, ${bC}, ${a})`;
-    }
-    fogCtx.fillRect(0, 0, VIEW_W, VIEW_H);
-    const wispScale = 0.35 + nf * 0.65;
-    fogWisps.forEach((fw) => {
-      const cxW = fw.x + fw.w / 2;
-      const rg = fogCtx.createRadialGradient(cxW, fw.y, 4, cxW, fw.y, fw.w * 0.55);
-      rg.addColorStop(0, `rgba(56,82,108,${(0.22 * wispScale).toFixed(2)})`);
-      rg.addColorStop(0.55, `rgba(42,62,86,${(0.09 * wispScale).toFixed(2)})`);
-      rg.addColorStop(1, "rgba(42,62,86,0)");
-      fogCtx.fillStyle = rg; fogCtx.fillRect(cxW - fw.w * 0.6, fw.y - fw.h, fw.w * 1.2, fw.h * 2);
-    });
-    fogCtx.globalCompositeOperation = "destination-out";
-
-    // ¡Recorte solar sobre el Patio Soleado (solo en La Mansión)!
-    if (gameMode === "rounds" && roundsHouse && roundsHouse.mapId === "mansion") {
-      const patioAlpha = (0.98 - nf * 0.42).toFixed(2);
-      fogCtx.fillStyle = `rgba(0,0,0,${patioAlpha})`;
-      fogCtx.fillRect(PATIO_RECT.x - cx, PATIO_RECT.y - cy, PATIO_RECT.w, PATIO_RECT.h);
-    }
-
-    const baseFeet = gameMode === "rounds" ? 225 : FEET_LIGHT_R;
-    const rawFeetR = baseFeet + (1 - nf) * (gameMode === "rounds" ? 180 : 280);
-    const feetR = ads ? rawFeetR * 0.5 : rawFeetR;
-    const feetG = fogCtx.createRadialGradient(fx, fy + 18, 12, fx, fy + 18, feetR);
-    feetG.addColorStop(0, "rgba(0,0,0,0.95)"); feetG.addColorStop(1, "rgba(0,0,0,0)");
-    fogCtx.fillStyle = feetG; fogCtx.beginPath(); fogCtx.arc(fx, fy + 18, feetR, 0, Math.PI * 2); fogCtx.fill();
-
-    const halfAng = getConeHalfAngle();
-    const coneStrength = ads ? 0.96 : (0.42 + nf * 0.58);
-    [{ s: halfAng + 0.14, p: 0.24, r: 1.04 }, { s: halfAng + 0.06, p: 0.52, r: 1.02 }, { s: halfAng, p: 1.0, r: 1.0 }].forEach((cp) => {
-      const rp = range * cp.r;
-      const pEff = cp.p * coneStrength;
-      const cg = fogCtx.createRadialGradient(fx, fy, 10, fx, fy, rp);
-      cg.addColorStop(0, `rgba(0,0,0,${pEff.toFixed(2)})`); cg.addColorStop(0.55, `rgba(0,0,0,${(pEff * 0.86).toFixed(2)})`);
-      cg.addColorStop(0.84, `rgba(0,0,0,${(pEff * 0.36).toFixed(2)})`); cg.addColorStop(1, "rgba(0,0,0,0)");
-      fogCtx.fillStyle = cg; fogCtx.beginPath(); fogCtx.moveTo(fx, fy); fogCtx.arc(fx, fy, rp, cAng - cp.s, cAng + cp.s); fogCtx.closePath(); fogCtx.fill();
-    });
-    fogCtx.globalCompositeOperation = "source-over";
-    ctx.drawImage(fogCanvas, 0, 0);
-
-    // ¡Dentro de un edificio en Solo: NO ves el exterior salvo a través de ventanas, puertas abiertas o brechas!
-    if (gameMode === "solo" && player.insideBuilding) {
-      const b = player.insideBuilding;
-      fogCtx.clearRect(0, 0, VIEW_W, VIEW_H);
-      fogCtx.globalCompositeOperation = "source-over";
-      fogCtx.fillStyle = "rgba(4, 6, 12, 0.97)";
-      fogCtx.fillRect(0, 0, VIEW_W, VIEW_H);
-      fogCtx.globalCompositeOperation = "destination-out";
-      // Recortar el interior del edificio
-      fogCtx.fillStyle = "rgba(0,0,0,1)";
-      fogCtx.fillRect(b.x - cx - 4, b.y - cy - 4, b.w + 8, b.h + 8);
-      const cutOpening = (op, len) => {
-        const ocx = op.x + op.w / 2 - cx;
-        const ocy = op.y + op.h / 2 - cy;
-        const nx = op.nx ?? (op.side === "west" ? -1 : (op.side === "east" ? 1 : 0));
-        const ny = op.ny ?? (op.side === "north" ? -1 : (op.side === "south" ? 1 : 0));
-        if (nx === 0 && ny === 0) return;
-        const ang = Math.atan2(ny, nx);
-        const og = fogCtx.createRadialGradient(ocx, ocy, 8, ocx, ocy, len);
-        og.addColorStop(0, "rgba(0,0,0,1)");
-        og.addColorStop(0.62, "rgba(0,0,0,0.88)");
-        og.addColorStop(1, "rgba(0,0,0,0)");
-        fogCtx.fillStyle = og;
-        fogCtx.beginPath();
-        fogCtx.moveTo(ocx - ny * 26, ocy + nx * 26);
-        fogCtx.arc(ocx, ocy, len, ang - 0.56, ang + 0.56);
-        fogCtx.lineTo(ocx + ny * 26, ocy - nx * 26);
-        fogCtx.closePath();
-        fogCtx.fill();
-      };
-      if (b.windows) b.windows.forEach((wn) => cutOpening(wn, 250));
-      if (b.doors) b.doors.forEach((d) => { if (d.open || d.broken) cutOpening(d, 210); });
-      if (b.breaches) b.breaches.forEach((br) => cutOpening(br, 240));
-      fogCtx.globalCompositeOperation = "source-over";
-      ctx.drawImage(fogCanvas, 0, 0);
-    }
-  }
+  const range = getConeRange();
+  const halfAng = getConeHalfAngle();
+  const coneStrength = ads ? 0.96 : (0.42 + nf * 0.58); // En modo mira enfoca el haz
+  [{ s: halfAng + 0.14, p: 0.24, r: 1.04 }, { s: halfAng + 0.06, p: 0.52, r: 1.02 }, { s: halfAng, p: 1.0, r: 1.0 }].forEach((cp) => {
+    const rp = range * cp.r;
+    const pEff = cp.p * coneStrength;
+    const cg = fogCtx.createRadialGradient(fx, fy, 10, fx, fy, rp);
+    cg.addColorStop(0, `rgba(0,0,0,${pEff.toFixed(2)})`); cg.addColorStop(0.55, `rgba(0,0,0,${(pEff * 0.86).toFixed(2)})`);
+    cg.addColorStop(0.84, `rgba(0,0,0,${(pEff * 0.36).toFixed(2)})`); cg.addColorStop(1, "rgba(0,0,0,0)");
+    fogCtx.fillStyle = cg; fogCtx.beginPath(); fogCtx.moveTo(fx, fy); fogCtx.arc(fx, fy, rp, cAng - cp.s, cAng + cp.s); fogCtx.closePath(); fogCtx.fill();
+  });
+  fogCtx.globalCompositeOperation = "source-over";
+  ctx.drawImage(fogCanvas, 0, 0);
 
   // Efecto visual de enfoque + línea láser en Modo Mira (clic derecho / botón MIRA)
   if (ads && !player.downed && !gameOver) {
@@ -4138,10 +3815,7 @@ function render(now) {
       drawPromptBox(ctx, pxP, pyP, `[E] Revisar policía (+${activePolice.ammo} balas)`, "#60a5fa", "#dbeafe");
     } else if (activeDoor && !activeDoor.broken) {
       const pxD = Math.round(activeDoor.x + activeDoor.w / 2 - cx), pyD = Math.round(activeDoor.y - cy - 12);
-      if (gameMode === "rounds") {
-        const prefix = activeDoor.kind === "barricade" ? "Despejar " : "";
-        drawPromptBox(ctx, pxD, pyD, `[E] ${prefix}${activeDoor.name} · ${activeDoor.cost} pts`, activeDoor.kind === "barricade" ? "#facc15" : "#4ade80", "#fef9c3");
-      }
+      if (gameMode === "rounds") drawPromptBox(ctx, pxD, pyD, `[E] ${activeDoor.name} · ${activeDoor.cost} pts`, "#4ade80", "#dcfce7");
       else {
         const txt = activeDoor.locked ? "🔒 Cerrada · Dispárale" : (activeDoor.open ? "[E] Cerrar" : "[E] Abrir");
         drawPromptBox(ctx, pxD, pyD, txt, activeDoor.locked ? "#f87171" : "#5eead4", activeDoor.locked ? "#fecaca" : "#e0f2fe");

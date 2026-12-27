@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>A-Z · Miraflores · Universo Ziwhats</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23121427' stroke='%23438594' stroke-width='4'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='28' font-weight='700' text-anchor='middle' fill='%23bfe8eb'%3EAZ%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="az.css?v=20261226q" />
+  <link rel="stylesheet" href="az.css?v=20261226p" />
 </head>
 <body>
   <main class="az-stage" aria-label="A-Z">
@@ -60,7 +60,6 @@
     <!-- TOP-RIGHT: ZONE / POINTS, KILLS, QUICK CONTROLS, BAG & PAUSE -->
     <div class="az-topright hidden" id="az-topright">
       <div class="az-points-pill hidden" id="az-points-pill">◈ 0 pts</div>
-      <div class="az-floor-pill hidden" id="az-floor-pill">PISO 1</div>
       <div class="az-time-pill day" id="az-time-pill" title="Ciclo día/noche (5 min)">☀ 08:48 · DÍA</div>
       <div class="az-zone-pill" id="az-zone-pill">Parque Kennedy</div>
       <div class="az-kills" id="az-kills" title="Eliminados">☠ 0</div>
@@ -177,7 +176,7 @@
         <header class="az-lobby-head">
           <div>
             <span class="az-kicker green">Sector Subterráneo · Bio-Lab 04</span>
-            <h2 id="az-lobby-title"><span id="az-lobby-map-lbl">La mansión</span> · <span id="az-lobby-room-lbl">Sin sala</span></h2>
+            <h2 id="az-lobby-title">La mansión · <span id="az-lobby-room-lbl">Sin sala</span></h2>
           </div>
           <div class="az-lobby-count" id="az-lobby-count">1 / 4 CÁPSULAS</div>
         </header>
@@ -185,13 +184,7 @@
         <div class="az-lobby-grid">
           <aside class="az-lobby-panel left">
             <div class="az-info-list">
-              <div class="az-info-row">
-                <span>Mapa</span>
-                <div class="az-map-picker" id="az-lobby-map-picker" role="radiogroup" aria-label="Elegir mapa multijugador">
-                  <button type="button" class="az-map-opt active" data-mp-map="mansion">La mansión</button>
-                  <button type="button" class="az-map-opt" data-mp-map="mall">C. comercial (2P)</button>
-                </div>
-              </div>
+              <div class="az-info-row"><span>Mapa</span><strong>La mansión</strong></div>
               <div class="az-info-row"><span>Modo</span><strong>Zombies rondas infinitas</strong></div>
               <div class="az-info-row"><span>Dificultad</span><strong>Normal</strong></div>
               <div class="az-info-row"><span>Mods</span><strong>Ninguno</strong></div>
@@ -353,24 +346,16 @@
 
         <div class="az-joy-sliders">
           <label class="az-joy-slider-row">
-            <span>Tamaño general <strong id="joy-size-val">100%</strong></span>
+            <span>Tamaño <strong id="joy-size-val">100%</strong></span>
             <input type="range" id="joy-size-range" min="70" max="140" step="5" value="100" />
           </label>
           <label class="az-joy-slider-row">
-            <span>Mover (Izq) · Lateral <strong id="joy-lx-val">26px</strong></span>
-            <input type="range" id="joy-lx-range" min="8" max="180" step="2" value="26" />
+            <span>Distancia lateral <strong id="joy-x-val">26px</strong></span>
+            <input type="range" id="joy-x-range" min="10" max="110" step="2" value="26" />
           </label>
           <label class="az-joy-slider-row">
-            <span>Mover (Izq) · Altura <strong id="joy-ly-val">24px</strong></span>
-            <input type="range" id="joy-ly-range" min="8" max="220" step="2" value="24" />
-          </label>
-          <label class="az-joy-slider-row">
-            <span>Apuntar (Der) · Lateral <strong id="joy-rx-val">26px</strong></span>
-            <input type="range" id="joy-rx-range" min="8" max="180" step="2" value="26" />
-          </label>
-          <label class="az-joy-slider-row">
-            <span>Apuntar (Der) · Altura <strong id="joy-ry-val">24px</strong></span>
-            <input type="range" id="joy-ry-range" min="8" max="220" step="2" value="24" />
+            <span>Altura vertical <strong id="joy-y-val">24px</strong></span>
+            <input type="range" id="joy-y-range" min="10" max="140" step="2" value="24" />
           </label>
         </div>
 
@@ -433,6 +418,6 @@
     </div>
   </main>
 
-  <script type="module" src="az.js?v=20261226q"></script>
+  <script type="module" src="az.js?v=20261226o"></script>
 </body>
 </html>

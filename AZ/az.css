@@ -923,7 +923,7 @@ body.mode-joystick .az-side-drawer .az-actions {
   color: #e6f8fa;
 }
 
-/* ---- DUAL VIRTUAL JOYSTICKS (MÓVIL / TABLET · TAMAÑO Y LUGAR INDEPENDIENTES) ---- */
+/* ---- DUAL VIRTUAL JOYSTICKS (MÓVIL / TABLET · PERSONALIZABLES) ---- */
 .az-touch-layer {
   position: fixed;
   inset: 0;
@@ -932,51 +932,9 @@ body.mode-joystick .az-side-drawer .az-actions {
   user-select: none;
   touch-action: none;
 }
-.az-touch-layer.preview {
-  z-index: 46;
-}
-body.mode-rounds #tbtn-reload {
-  display: none !important;
-}
-.az-floor-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 6px 10px;
-  border-radius: 8px;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  border: 1px solid rgba(56, 189, 248, 0.55);
-  background: rgba(8, 30, 52, 0.85);
-  color: #bae6fd;
-  white-space: nowrap;
-}
-.az-map-picker {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 5px;
-  margin-top: 4px;
-}
-.az-map-opt {
-  padding: 6px 5px;
-  border-radius: 6px;
-  border: 1px solid rgba(74, 222, 128, 0.28);
-  background: rgba(6, 18, 12, 0.9);
-  color: #86efac;
-  font-family: inherit;
-  font-size: 9.5px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: background 140ms ease, border-color 140ms ease;
-}
-.az-map-opt.active {
-  border-color: #4ade80;
-  background: rgba(22, 101, 52, 0.72);
-  color: #f0fdf4;
-  box-shadow: 0 0 10px rgba(74, 222, 128, 0.25);
-}
 .az-joy-zone {
   position: fixed;
+  bottom: var(--joy-y, 24px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -984,8 +942,8 @@ body.mode-rounds #tbtn-reload {
   pointer-events: auto;
   touch-action: none;
 }
-.az-joy-zone.left { left: var(--joy-lx, 26px); bottom: var(--joy-ly, 24px); }
-.az-joy-zone.right { right: var(--joy-rx, 26px); bottom: var(--joy-ry, 24px); }
+.az-joy-zone.left { left: var(--joy-x, 26px); }
+.az-joy-zone.right { right: var(--joy-x, 26px); }
 .az-joy-base {
   position: relative;
   width: calc(116px * var(--joy-scale, 1));
@@ -1028,7 +986,7 @@ body.mode-rounds #tbtn-reload {
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
-  bottom: max(14px, min(var(--joy-ly, 24px), var(--joy-ry, 24px)));
+  bottom: max(14px, calc(var(--joy-y, 24px) - 2px));
   display: flex;
   gap: 6px;
   pointer-events: auto;
@@ -1054,8 +1012,8 @@ body.mode-rounds #tbtn-reload {
 }
 .az-tbtn.ads {
   position: fixed;
-  right: calc(var(--joy-rx, 26px) + 58px * var(--joy-scale, 1) - 34px);
-  bottom: calc(var(--joy-ry, 24px) + 116px * var(--joy-scale, 1) + 28px);
+  right: calc(var(--joy-x, 26px) + 58px * var(--joy-scale, 1) - 34px);
+  bottom: calc(var(--joy-y, 24px) + 116px * var(--joy-scale, 1) + 28px);
   width: 68px;
   height: 32px;
   border-radius: 999px;
@@ -1104,7 +1062,6 @@ body.mode-joystick .az-topright {
 body.mode-joystick .az-topright .az-zone-pill,
 body.mode-joystick .az-topright .az-time-pill,
 body.mode-joystick .az-topright .az-points-pill,
-body.mode-joystick .az-topright .az-floor-pill,
 body.mode-joystick .az-topright .az-kills,
 body.mode-joystick .az-topright .az-icon-btn {
   padding: 4px 7px;
@@ -1124,13 +1081,13 @@ body.mode-joystick .az-topright .az-icon-btn {
   .az-touch-actions {
     left: 10px;
     transform: none;
-    bottom: calc(var(--joy-ly, 24px) + 92px * var(--joy-scale, 1) + 26px);
+    bottom: calc(var(--joy-y, 24px) + 92px * var(--joy-scale, 1) + 26px);
     gap: 5px;
   }
   .az-tbtn { width: 38px; height: 38px; font-size: 12px; }
   .az-tbtn.ads {
-    right: calc(var(--joy-rx, 26px) + 46px * var(--joy-scale, 1) - 32px);
-    bottom: calc(var(--joy-ry, 24px) + 92px * var(--joy-scale, 1) + 26px);
+    right: calc(var(--joy-x, 26px) + 46px * var(--joy-scale, 1) - 32px);
+    bottom: calc(var(--joy-y, 24px) + 92px * var(--joy-scale, 1) + 26px);
     width: 64px;
     height: 30px;
     font-size: 9px;
@@ -1548,21 +1505,6 @@ body.mode-joystick .az-topright .az-icon-btn {
   background: rgba(18, 4, 8, 0.84);
   text-align: center;
   box-shadow: 0 0 42px rgba(220, 38, 38, 0.45);
-}
-/* En multijugador, al caer AÚN puedes ver todo sin desenfoque ni oscuridad! */
-body.mode-rounds .az-downed-overlay {
-  background: none !important;
-  backdrop-filter: none !important;
-  animation: none !important;
-  align-items: flex-end;
-  padding-bottom: 18px;
-}
-body.mode-rounds .az-downed-box {
-  width: min(92vw, 310px);
-  padding: 10px 14px;
-  gap: 5px;
-  background: rgba(18, 4, 8, 0.72);
-  box-shadow: 0 0 20px rgba(220, 38, 38, 0.35);
 }
 .az-downed-kicker {
   font-size: 10px;
