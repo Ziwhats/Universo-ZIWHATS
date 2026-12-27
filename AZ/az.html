@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23121427' stroke='%23438594' stroke-width='4'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='28' font-weight='700' text-anchor='middle' fill='%23bfe8eb'%3EAZ%3C/text%3E%3C/svg%3E" />
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
-  <link rel="stylesheet" href="az.css?v=20261227i" />
+  <link rel="stylesheet" href="az.css?v=20261227u" />
 </head>
 <body>
   <audio id="az-lobby-music" loop preload="auto"></audio>
@@ -15,7 +15,7 @@
   <main class="az-stage" aria-label="A-Z">
     <canvas id="az-canvas" width="1280" height="720"></canvas>
 
-    <!-- TOP-LEFT: BODY HOLOGRAM HUD (solo aparece al dañarte o agotarte) -->
+    <!-- TOP-LEFT: BODY HOLOGRAM HUD (zoom + rayos X en la zona dañada/fracturada) -->
     <div class="az-holo-panel hidden" id="az-holo-panel" aria-live="polite">
       <div class="az-holo-body-wrap" id="az-holo-body-wrap">
         <svg class="az-holo-svg" viewBox="0 0 64 112" width="54" height="94" aria-label="Holograma corporal">
@@ -29,18 +29,46 @@
           <rect x="0" y="0" width="64" height="112" fill="url(#holoScan)" opacity="0.28"/>
           <circle id="holo-head" class="holo-zone" cx="32" cy="16" r="10"/>
           <path id="holo-torso" class="holo-zone" d="M21 30 L43 30 L45 64 L19 64 Z"/>
+          <path id="holo-arm-l" class="holo-zone" d="M11 32 L19 32 L17 64 L9 64 Z"/>
+          <path id="holo-arm-r" class="holo-zone" d="M45 32 L53 32 L55 64 L47 64 Z"/>
+          <path id="holo-leg-l" class="holo-zone" d="M20 67 L30 67 L29 104 L19 104 Z"/>
+          <path id="holo-leg-r" class="holo-zone" d="M34 67 L44 67 L45 104 L35 104 Z"/>
+
+          <!-- Rayos X: Pulmones (agotamiento) -->
           <g id="holo-lungs" class="holo-lungs" aria-hidden="true">
             <path class="holo-lung-trachea" d="M32 29 L32 37 M32 36 L28 39 M32 36 L36 39"/>
             <path class="holo-lung-lobe" d="M30 35 C25 35 22 39 22 45 C22 50 25 53 28 52 C30 51 30.8 48 30.8 43 Z"/>
             <path class="holo-lung-lobe" d="M34 35 C39 35 42 39 42 45 C42 50 39 53 36 52 C34 51 33.2 48 33.2 43 Z"/>
           </g>
-          <g id="holo-arms" class="holo-zone">
-            <path d="M11 32 L19 32 L17 64 L9 64 Z"/>
-            <path d="M45 32 L53 32 L55 64 L47 64 Z"/>
+          <!-- Rayos X: Fractura de cráneo -->
+          <g id="holo-xray-head" class="holo-xray xray-head" aria-hidden="true">
+            <circle class="holo-bone" cx="32" cy="16" r="7"/>
+            <path class="holo-crack" d="M29 10 L32 14 L30 18 L34 21"/>
           </g>
-          <g id="holo-legs" class="holo-zone">
-            <path d="M20 67 L30 67 L29 104 L19 104 Z"/>
-            <path d="M34 67 L44 67 L45 104 L35 104 Z"/>
+          <!-- Rayos X: Costillar / torso -->
+          <g id="holo-xray-torso" class="holo-xray xray-torso" aria-hidden="true">
+            <path class="holo-bone" d="M32 31 L32 61 M24 36 L40 36 M23 42 L41 42 M23 48 L41 48 M25 54 L39 54"/>
+            <path class="holo-crack" d="M25 41 L30 45 L28 49 L35 53"/>
+          </g>
+          <!-- Rayos X: Brazo izquierdo (húmero) -->
+          <g id="holo-xray-arm-l" class="holo-xray xray-arm-l" aria-hidden="true">
+            <path class="holo-bone" d="M15 35 L14 47 M14 50 L13 61"/>
+            <path class="holo-crack" d="M11 46 L17 48 L12 51 L17 53"/>
+          </g>
+          <!-- Rayos X: Brazo derecho (húmero) -->
+          <g id="holo-xray-arm-r" class="holo-xray xray-arm-r" aria-hidden="true">
+            <path class="holo-bone" d="M49 35 L50 47 M50 50 L51 61"/>
+            <path class="holo-crack" d="M47 46 L53 48 L48 51 L53 53"/>
+          </g>
+          <!-- Rayos X: Pierna izquierda (fémur/tibia) -->
+          <g id="holo-xray-leg-l" class="holo-xray xray-leg-l" aria-hidden="true">
+            <path class="holo-bone" d="M25 70 L24 84 M24 87 L24 101"/>
+            <path class="holo-crack" d="M21 82 L28 85 L22 88 L28 90"/>
+          </g>
+          <!-- Rayos X: Pierna derecha (fémur/tibia) -->
+          <g id="holo-xray-leg-r" class="holo-xray xray-leg-r" aria-hidden="true">
+            <path class="holo-bone" d="M39 70 L40 84 M40 87 L40 101"/>
+            <path class="holo-crack" d="M36 82 L43 85 L37 88 L43 90"/>
           </g>
         </svg>
         <div class="az-holo-scanline" aria-hidden="true"></div>
@@ -61,20 +89,21 @@
       </div>
     </div>
 
-    <!-- SOLO INTRO: INJURY HOLOGRAM SPOTLIGHT TUTORIAL -->
-    <div class="az-injury-tut-overlay hidden" id="az-injury-tut-overlay" role="dialog" aria-modal="true" aria-label="Indicador de heridas">
-      <div class="az-injury-tut-callout" id="az-injury-tut-callout">
-        <span class="az-injury-tut-hand" aria-hidden="true">👈</span>
+    <!-- SOLO INTRO: TUTORIAL SECUENCIAL (HERIDAS -> LOOT -> INVENTARIO) -->
+    <div class="az-injury-tut-overlay hidden" id="az-injury-tut-overlay" role="dialog" aria-modal="true" aria-label="Tutorial">
+      <div class="az-injury-tut-callout dir-left step-injury" id="az-injury-tut-callout">
+        <span class="az-injury-tut-hand" id="az-injury-tut-hand" aria-hidden="true">👈</span>
         <div class="az-injury-tut-card">
-          <strong class="az-injury-tut-title">Indicador de heridas</strong>
-          <p class="az-injury-tut-txt">Aquí podrás visualizar cuando tu personaje sufra alguna herida o lesión.</p>
-          <span class="az-injury-tut-hint">Haz clic o pulsa cualquier tecla para continuar</span>
+          <strong class="az-injury-tut-title" id="az-injury-tut-title">Indicador de heridas</strong>
+          <p class="az-injury-tut-txt" id="az-injury-tut-txt">Aquí podrás visualizar cuando tu personaje sufra alguna herida o lesión.</p>
+          <span class="az-injury-tut-hint" id="az-injury-tut-hint">Haz clic o pulsa cualquier tecla para continuar</span>
         </div>
       </div>
     </div>
 
     <!-- TOP-RIGHT: ZONE / POINTS, KILLS, QUICK CONTROLS, BAG & PAUSE -->
     <div class="az-topright hidden" id="az-topright">
+      <div class="az-buff-pill hidden" id="az-buff-pill" aria-live="polite">☠ INSTA-KILL 15s</div>
       <div class="az-points-pill hidden" id="az-points-pill">◈ 0 pts</div>
       <div class="az-floor-pill hidden" id="az-floor-pill">PISO 1</div>
       <div class="az-time-pill day" id="az-time-pill" title="Ciclo día/noche (5 min)">☀ 08:48 · DÍA</div>
@@ -106,9 +135,10 @@
       <div class="az-shells" id="az-shells"></div>
       <div class="az-ammo-txt">
         <strong id="az-ammo-count">4</strong><span id="az-mags-count"> / 4</span>
+        <span class="az-grenade-badge" id="az-grenade-badge" title="Granadas [G]">💣 <b id="az-grenade-count">2</b></span>
         <em class="az-reload-tag hidden" id="az-reload-tag">RECARGANDO...</em>
       </div>
-      <div class="az-stam-wrap" title="Energía (Shift correr · Ctrl deslizar)">
+      <div class="az-stam-wrap" title="Energía (Shift correr · Cuerpo a cuerpo)">
         <span class="az-stam-lbl" id="az-stam-lbl">ESTAMINA</span>
         <div class="az-stam-track"><div class="az-stam-fill" id="az-stam-fill"></div></div>
       </div>
@@ -121,6 +151,7 @@
       <span>Q / 1-2 arma</span><span class="dot">·</span>
       <span>E interactuar</span><span class="dot">·</span>
       <span>R recargar</span><span class="dot">·</span>
+      <span>G granada</span><span class="dot">·</span>
       <span>ESC pausa</span>
     </div>
 
@@ -136,8 +167,8 @@
       <div class="az-touch-actions">
         <button type="button" class="az-tbtn" id="tbtn-swap" title="Cambiar arma (Pistola / Cuchillo)">⚔</button>
         <button type="button" class="az-tbtn" id="tbtn-run" aria-pressed="false" title="Correr">⚡</button>
-        <button type="button" class="az-tbtn slide" id="tbtn-slide" title="Deslizar">💨</button>
         <button type="button" class="az-tbtn" id="tbtn-door" title="Interactuar / Reanimar">E</button>
+        <button type="button" class="az-tbtn" id="tbtn-grenade" title="Lanzar granada">💣</button>
         <button type="button" class="az-tbtn" id="tbtn-reload" title="Recargar">R</button>
       </div>
 
@@ -234,7 +265,7 @@
             </div>
 
             <form class="az-room-form" id="az-room-switch-form" autocomplete="off">
-              <input type="text" id="az-room-switch-input" maxlength="7" placeholder="Código (7 letras)" />
+              <input type="text" id="az-room-switch-input" maxlength="7" placeholder="7 letras..." />
               <button type="submit">Unirse</button>
             </form>
 
@@ -245,7 +276,7 @@
           </aside>
 
           <div class="az-lobby-center">
-            <canvas id="az-lobby-canvas" width="600" height="360"></canvas>
+            <canvas id="az-lobby-canvas" width="760" height="420"></canvas>
           </div>
 
           <aside class="az-lobby-panel right">
@@ -408,9 +439,9 @@
           <div class="az-keybind-row"><span>Mover izquierda</span><button type="button" class="az-keybind-btn" data-bind="left">A</button></div>
           <div class="az-keybind-row"><span>Mover derecha</span><button type="button" class="az-keybind-btn" data-bind="right">D</button></div>
           <div class="az-keybind-row"><span>Correr</span><button type="button" class="az-keybind-btn" data-bind="run">SHIFT</button></div>
-          <div class="az-keybind-row"><span>Deslizar</span><button type="button" class="az-keybind-btn" data-bind="slide">CTRL</button></div>
           <div class="az-keybind-row"><span>Interactuar / Revivir</span><button type="button" class="az-keybind-btn" data-bind="interact">E</button></div>
           <div class="az-keybind-row"><span>Recargar</span><button type="button" class="az-keybind-btn" data-bind="reload">R</button></div>
+          <div class="az-keybind-row"><span>Granada</span><button type="button" class="az-keybind-btn" data-bind="grenade">G</button></div>
           <div class="az-keybind-row"><span>Cambiar arma</span><button type="button" class="az-keybind-btn" data-bind="swap">Q</button></div>
           <div class="az-keybind-row"><span>Mochila</span><button type="button" class="az-keybind-btn" data-bind="bag">I</button></div>
           <div class="az-keybind-row"><span>Pantalla completa</span><button type="button" class="az-keybind-btn" data-bind="fullscreen">F</button></div>
@@ -564,6 +595,6 @@
       }, 3500);
     })();
   </script>
-  <script type="module" src="az.js?v=20261227j"></script>
+  <script type="module" src="az.js?v=20261227v"></script>
 </body>
 </html>

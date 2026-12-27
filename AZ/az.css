@@ -100,7 +100,32 @@ body {
 }
 
 .az-holo-body-wrap.zoom-chest .az-holo-svg {
+  transform-origin: 50% 42%;
   transform: scale(2.25) translateY(-1px);
+}
+.az-holo-body-wrap.zoom-head .az-holo-svg {
+  transform-origin: 50% 14%;
+  transform: scale(2.45);
+}
+.az-holo-body-wrap.zoom-torso .az-holo-svg {
+  transform-origin: 50% 42%;
+  transform: scale(2.25);
+}
+.az-holo-body-wrap.zoom-arm-l .az-holo-svg {
+  transform-origin: 20% 44%;
+  transform: scale(2.45);
+}
+.az-holo-body-wrap.zoom-arm-r .az-holo-svg {
+  transform-origin: 80% 44%;
+  transform: scale(2.45);
+}
+.az-holo-body-wrap.zoom-leg-l .az-holo-svg {
+  transform-origin: 36% 78%;
+  transform: scale(2.35);
+}
+.az-holo-body-wrap.zoom-leg-r .az-holo-svg {
+  transform-origin: 64% 78%;
+  transform: scale(2.35);
 }
 
 .holo-zone {
@@ -122,10 +147,28 @@ body {
   animation: holoRedPulse 0.9s ease-in-out infinite alternate;
 }
 
-.holo-lungs {
+.holo-lungs,
+.holo-xray {
   opacity: 0;
   pointer-events: none;
-  transition: opacity 320ms ease;
+  transition: opacity 260ms ease;
+}
+
+.holo-bone {
+  fill: none;
+  stroke: #e2f5ff;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.92;
+}
+
+.holo-crack {
+  fill: none;
+  stroke: #ff4d4d;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px rgba(255, 60, 60, 0.95));
 }
 
 .holo-lung-trachea {
@@ -144,6 +187,17 @@ body {
 
 .az-holo-panel.exhausted .holo-lungs,
 .az-holo-body-wrap.zoom-chest .holo-lungs {
+  opacity: 1;
+  animation: lungsPulse 0.65s ease-in-out infinite alternate;
+}
+
+.az-holo-body-wrap.zoom-head .xray-head,
+.az-holo-body-wrap.zoom-torso .xray-torso,
+.az-holo-body-wrap.zoom-arm-l .xray-arm-l,
+.az-holo-body-wrap.zoom-arm-r .xray-arm-r,
+.az-holo-body-wrap.zoom-leg-l .xray-leg-l,
+.az-holo-body-wrap.zoom-leg-r .xray-leg-r,
+.holo-xray.active {
   opacity: 1;
   animation: lungsPulse 0.65s ease-in-out infinite alternate;
 }
@@ -341,6 +395,24 @@ body {
   background: rgba(18, 30, 48, 0.92);
 }
 
+.az-buff-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 204, 21, 0.85);
+  background: rgba(66, 32, 6, 0.88);
+  color: #fef08a;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.42);
+  white-space: nowrap;
+  animation: azPulse 0.65s ease-in-out infinite alternate;
+}
+
 /* ---- SPECIAL ALERT ---- */
 .az-special-alert {
   position: fixed;
@@ -411,6 +483,21 @@ body {
 }
 
 .az-ammo-txt strong { color: #e0f2fe; font-size: 14px; }
+
+.az-grenade-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(163, 230, 53, 0.45);
+  background: rgba(26, 46, 5, 0.72);
+  color: #d9f99d;
+  font-size: 11px;
+  font-weight: 800;
+}
+.az-grenade-badge b { color: #ecfccb; }
 
 .az-reload-tag {
   font-style: normal;
@@ -1189,12 +1276,6 @@ body.mode-joystick .az-topright .az-icon-btn {
   max-width: 170px;
 }
 
-/* ---- SLIDE TOUCH BUTTON ---- */
-.az-tbtn.slide {
-  border-color: rgba(134, 239, 172, 0.65);
-  background: rgba(12, 42, 28, 0.85);
-}
-
 /* ---- LIVE PAUSE & JOYSTICK CUSTOMIZATION OVERLAYS ---- */
 .az-pause-overlay {
   background: rgba(5, 8, 18, 0.42);
@@ -1297,7 +1378,12 @@ body.mode-joystick .az-topright .az-icon-btn {
   text-align: center;
 }
 
-/* ---- SOLO INTRO: TUTORIAL DE HERIDAS (PANTALLA ATENUADA EXCEPTO HOLOGRAMA) ---- */
+/* ---- SOLO INTRO: TUTORIAL SECUENCIAL (HERIDAS → LOOT → INVENTARIO) ---- */
+#tbtn-door {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
 .az-holo-panel.tut-spotlight {
   z-index: 65 !important;
   box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.85), 0 0 34px rgba(248, 113, 113, 0.55), 0 12px 32px rgba(0, 0, 0, 0.85) !important;
@@ -1306,6 +1392,34 @@ body.mode-joystick .az-topright .az-icon-btn {
 @keyframes az-holo-spot {
   from { box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.8), 0 0 24px rgba(248, 113, 113, 0.45); }
   to   { box-shadow: 0 0 0 4px rgba(254, 202, 202, 0.95), 0 0 42px rgba(239, 68, 68, 0.72); }
+}
+.az-topright.tut-spotlight-bar {
+  z-index: 62 !important;
+}
+.az-touch-layer.tut-spotlight-touch {
+  z-index: 62 !important;
+}
+#az-bag-btn.tut-spotlight {
+  position: relative;
+  z-index: 66 !important;
+  border-color: rgba(56, 189, 248, 0.95) !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.88), 0 0 28px rgba(56, 189, 248, 0.62) !important;
+  animation: az-bag-spot 1.2s ease-in-out infinite alternate;
+}
+@keyframes az-bag-spot {
+  from { box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.82), 0 0 18px rgba(56, 189, 248, 0.45); }
+  to   { box-shadow: 0 0 0 4px rgba(186, 230, 253, 0.98), 0 0 34px rgba(14, 165, 233, 0.82); }
+}
+#tbtn-door.tut-spotlight {
+  position: relative;
+  z-index: 66 !important;
+  border-color: rgba(251, 191, 36, 0.96) !important;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.88), 0 0 28px rgba(251, 191, 36, 0.64) !important;
+  animation: az-loot-spot 1.2s ease-in-out infinite alternate;
+}
+@keyframes az-loot-spot {
+  from { box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.82), 0 0 18px rgba(251, 191, 36, 0.45); }
+  to   { box-shadow: 0 0 0 4px rgba(254, 240, 138, 0.98), 0 0 34px rgba(245, 158, 11, 0.84); }
 }
 .az-injury-tut-overlay {
   position: fixed;
@@ -1317,23 +1431,66 @@ body.mode-joystick .az-topright .az-icon-btn {
 .az-injury-tut-callout {
   position: fixed;
   top: 22px;
-  left: 256px;
+  left: 22px;
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  max-width: min(360px, calc(100vw - 270px));
+  align-items: center;
+  gap: 8px;
+  max-width: min(330px, calc(100vw - 24px));
   z-index: 66;
 }
+.az-injury-tut-callout.dir-left {
+  flex-direction: row;
+}
+.az-injury-tut-callout.dir-right {
+  flex-direction: row-reverse;
+}
+.az-injury-tut-callout.dir-up {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.az-injury-tut-callout.dir-down {
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 4px;
+}
+.az-injury-tut-callout.dir-none .az-injury-tut-hand {
+  display: none;
+}
 .az-injury-tut-hand {
-  font-size: 38px;
+  flex-shrink: 0;
+  font-size: 36px;
   line-height: 1;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.85));
-  animation: az-hand-poke 0.82s ease-in-out infinite alternate;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.9));
   user-select: none;
 }
-@keyframes az-hand-poke {
+.az-injury-tut-callout.dir-left .az-injury-tut-hand {
+  animation: az-hand-poke-left 0.78s ease-in-out infinite alternate;
+}
+.az-injury-tut-callout.dir-right .az-injury-tut-hand {
+  animation: az-hand-poke-right 0.78s ease-in-out infinite alternate;
+}
+.az-injury-tut-callout.dir-up .az-injury-tut-hand {
+  animation: az-hand-poke-up 0.78s ease-in-out infinite alternate;
+}
+.az-injury-tut-callout.dir-down .az-injury-tut-hand {
+  animation: az-hand-poke-down 0.78s ease-in-out infinite alternate;
+}
+@keyframes az-hand-poke-left {
   from { transform: translateX(0px); }
-  to   { transform: translateX(-11px); }
+  to   { transform: translateX(-8px); }
+}
+@keyframes az-hand-poke-right {
+  from { transform: translateX(0px); }
+  to   { transform: translateX(8px); }
+}
+@keyframes az-hand-poke-up {
+  from { transform: translateY(0px); }
+  to   { transform: translateY(-8px); }
+}
+@keyframes az-hand-poke-down {
+  from { transform: translateY(0px); }
+  to   { transform: translateY(8px); }
 }
 .az-injury-tut-card {
   display: flex;
@@ -1341,10 +1498,16 @@ body.mode-joystick .az-topright .az-icon-btn {
   gap: 5px;
   padding: 13px 16px;
   border-radius: 12px;
-  border: 1px solid rgba(248, 113, 113, 0.6);
+  border: 1px solid rgba(248, 113, 113, 0.62);
   background: linear-gradient(180deg, rgba(16, 20, 34, 0.96), rgba(9, 12, 22, 0.98));
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.82);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.84);
   color: #f8fafc;
+}
+.az-injury-tut-callout.step-loot .az-injury-tut-card {
+  border-color: rgba(251, 191, 36, 0.68);
+}
+.az-injury-tut-callout.step-bag .az-injury-tut-card {
+  border-color: rgba(56, 189, 248, 0.68);
 }
 .az-injury-tut-title {
   font-size: 13px;
@@ -1352,10 +1515,16 @@ body.mode-joystick .az-topright .az-icon-btn {
   text-transform: uppercase;
   color: #fca5a5;
 }
+.az-injury-tut-callout.step-loot .az-injury-tut-title {
+  color: #fde68a;
+}
+.az-injury-tut-callout.step-bag .az-injury-tut-title {
+  color: #7dd3fc;
+}
 .az-injury-tut-txt {
   margin: 0;
-  font-size: 13px;
-  line-height: 1.4;
+  font-size: 12.5px;
+  line-height: 1.42;
   color: #e2e8f0;
 }
 .az-injury-tut-hint {
@@ -1367,21 +1536,14 @@ body.mode-joystick .az-topright .az-icon-btn {
   animation: az-tv-flicker 1.2s ease-in-out infinite;
 }
 @media (max-width: 640px) {
-  .az-injury-tut-callout {
-    top: 134px;
-    left: 14px;
-    max-width: calc(100vw - 28px);
-    flex-direction: column;
-    gap: 4px;
-  }
   .az-injury-tut-hand {
     font-size: 30px;
-    transform: rotate(90deg);
-    animation: az-hand-poke-v 0.82s ease-in-out infinite alternate;
   }
-  @keyframes az-hand-poke-v {
-    from { transform: rotate(90deg) translateX(0px); }
-    to   { transform: rotate(90deg) translateX(-9px); }
+  .az-injury-tut-card {
+    padding: 10px 12px;
+  }
+  .az-injury-tut-txt {
+    font-size: 11.5px;
   }
 }
 .az-start-title {
@@ -1460,20 +1622,23 @@ body.mode-joystick .az-topright .az-icon-btn {
 }
 
 .az-lobby-screen {
-  background: radial-gradient(circle at 50% 25%, #072211 0%, #030b06 70%, #010402 100%);
+  background:
+    radial-gradient(ellipse at 50% 10%, rgba(34, 197, 94, 0.20) 0%, rgba(5, 20, 11, 0.85) 38%, #020604 82%),
+    repeating-linear-gradient(90deg, rgba(74, 222, 128, 0.025) 0 1px, transparent 1px 64px),
+    #020604;
   padding: 12px;
 }
 .az-lobby-shell {
-  width: min(98vw, 1120px);
+  width: min(98vw, 1180px);
   max-height: 96vh;
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 14px;
-  border-radius: 14px;
-  border: 1px solid rgba(74, 222, 128, 0.38);
-  background: linear-gradient(180deg, rgba(6, 20, 12, 0.96), rgba(3, 10, 6, 0.98));
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.9), inset 0 0 40px rgba(34, 197, 94, 0.08);
+  border: 1px solid rgba(74, 222, 128, 0.42);
+  background: linear-gradient(180deg, rgba(5, 16, 10, 0.90), rgba(2, 8, 5, 0.96));
+  box-shadow: 0 26px 80px rgba(0, 0, 0, 0.92), inset 0 0 48px rgba(34, 197, 94, 0.09);
+  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
   overflow: auto;
 }
 .az-lobby-head {
@@ -1481,27 +1646,31 @@ body.mode-joystick .az-topright .az-icon-btn {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid rgba(74, 222, 128, 0.22);
+  padding: 8px 14px;
+  border: 1px solid rgba(74, 222, 128, 0.30);
+  background: linear-gradient(90deg, rgba(8, 28, 16, 0.86), rgba(4, 12, 8, 0.72));
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
 }
 .az-lobby-head h2 {
-  font-size: 20px;
-  color: #dcfce7;
-  letter-spacing: 0.05em;
+  font-size: 19px;
+  color: #ecfdf5;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 0 12px rgba(74, 222, 128, 0.35);
 }
 .az-lobby-count {
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid rgba(74, 222, 128, 0.55);
-  background: rgba(16, 62, 32, 0.65);
+  padding: 6px 14px;
+  border: 1px solid rgba(74, 222, 128, 0.58);
+  background: rgba(12, 48, 24, 0.72);
   color: #bbf7d0;
   font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.09em;
+  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%);
 }
 .az-lobby-grid {
   display: grid;
-  grid-template-columns: 205px minmax(280px, 1fr) 235px;
+  grid-template-columns: 215px minmax(300px, 1fr) 245px;
   gap: 10px;
   align-items: stretch;
 }
@@ -1509,30 +1678,31 @@ body.mode-joystick .az-topright .az-icon-btn {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 11px;
-  border-radius: 10px;
-  border: 1px solid rgba(74, 222, 128, 0.25);
-  background: rgba(4, 14, 8, 0.85);
+  padding: 12px;
+  border: 1px solid rgba(74, 222, 128, 0.32);
+  background: linear-gradient(180deg, rgba(6, 20, 12, 0.88), rgba(3, 10, 6, 0.90));
+  box-shadow: inset 0 0 22px rgba(34, 197, 94, 0.06);
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
 }
 .az-lobby-panel h3 {
-  font-size: 11px;
+  font-size: 10.5px;
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.14em;
   color: #86efac;
-  border-bottom: 1px solid rgba(74, 222, 128, 0.16);
-  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(74, 222, 128, 0.22);
+  padding-bottom: 5px;
 }
 .az-lobby-status-chip {
   margin-top: auto;
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 7px 9px;
-  border-radius: 7px;
-  border: 1px solid rgba(74, 222, 128, 0.35);
-  background: rgba(14, 48, 26, 0.6);
+  padding: 7px 10px;
+  border: 1px solid rgba(74, 222, 128, 0.38);
+  background: rgba(10, 36, 20, 0.68);
   font-size: 10.5px;
   color: #dcfce7;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
 }
 .az-pulse-led {
   width: 8px;
@@ -1546,18 +1716,17 @@ body.mode-joystick .az-topright .az-icon-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
-  border: 1px solid rgba(74, 222, 128, 0.32);
+  border: 1px solid rgba(74, 222, 128, 0.38);
   background: #020804;
+  box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.9), 0 0 24px rgba(34, 197, 94, 0.10);
+  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
   overflow: hidden;
 }
 #az-lobby-canvas {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 600 / 360;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
+  aspect-ratio: 760 / 420;
 }
 .az-lobby-players {
   list-style: none;
@@ -1570,11 +1739,11 @@ body.mode-joystick .az-topright .az-icon-btn {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 5px 8px;
-  border-radius: 6px;
-  border: 1px solid rgba(74, 222, 128, 0.22);
-  background: rgba(12, 34, 20, 0.65);
+  padding: 6px 9px;
+  border: 1px solid rgba(74, 222, 128, 0.28);
+  background: rgba(10, 30, 18, 0.72);
   color: #dcfce7;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
 }
 .az-lobby-players li.empty {
   border-style: dashed;
@@ -1596,12 +1765,11 @@ body.mode-joystick .az-topright .az-icon-btn {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 6px;
-  border-radius: 6px;
-  border: 1px solid rgba(74, 222, 128, 0.16);
-  background: rgba(2, 8, 4, 0.85);
+  padding: 7px;
+  border: 1px solid rgba(74, 222, 128, 0.20);
+  background: rgba(2, 8, 4, 0.88);
   font-size: 10px;
-  line-height: 1.3;
+  line-height: 1.32;
   color: #bbf7d0;
 }
 .az-lobby-chat-form {
@@ -1612,32 +1780,69 @@ body.mode-joystick .az-topright .az-icon-btn {
   flex: 1;
   min-width: 0;
   padding: 6px 8px;
-  border-radius: 6px;
-  border: 1px solid rgba(74, 222, 128, 0.3);
+  border: 1px solid rgba(74, 222, 128, 0.34);
   background: rgba(3, 12, 6, 0.95);
   color: #dcfce7;
   font-family: inherit;
   font-size: 11px;
 }
-.az-lobby-chat-form button {
-  padding: 6px 10px;
-  border-radius: 6px;
-  border: 1px solid rgba(74, 222, 128, 0.55);
-  background: #14532d;
-  color: #dcfce7;
+.az-lobby-chat-form button,
+.az-room-form button,
+.az-room-code-box button {
+  padding: 6px 12px;
+  border: 1px solid rgba(74, 222, 128, 0.62);
+  background: linear-gradient(180deg, #166534, #0f3f21);
+  color: #ecfdf5;
   font-family: inherit;
   font-size: 11px;
   font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   cursor: pointer;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+.az-lobby-screen .az-btn,
+.az-lobby-screen .az-map-opt,
+.az-lobby-screen .az-lobby-friends-btn,
+.az-lobby-screen .az-lobby-music-btn {
+  border-radius: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% calc(100% - 9px), calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 9px), 0 9px);
+}
+.az-lobby-screen .az-btn.lab-primary {
+  border: 1px solid #4ade80;
+  background: linear-gradient(180deg, rgba(22, 101, 52, 0.92), rgba(5, 46, 22, 0.96));
+  color: #ecfdf5;
+  box-shadow: inset 0 0 18px rgba(74, 222, 128, 0.25), 0 0 20px rgba(34, 197, 94, 0.28);
+}
+.az-lobby-screen .az-btn.danger {
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  background: linear-gradient(180deg, rgba(24, 34, 30, 0.9), rgba(10, 16, 13, 0.95));
+  color: #e2e8f0;
+}
+.az-lobby-screen .az-btn.ready-btn {
+  border: 1px solid rgba(74, 222, 128, 0.48);
+  background: rgba(12, 38, 22, 0.85);
+  color: #bbf7d0;
+}
+.az-lobby-screen .az-btn.ready-btn.active {
+  border-color: #86efac;
+  background: linear-gradient(180deg, rgba(21, 128, 61, 0.92), rgba(20, 83, 45, 0.96));
+  color: #f0fdf4;
+  box-shadow: 0 0 14px rgba(74, 222, 128, 0.35);
 }
 .az-lobby-foot {
   display: grid;
-  grid-template-columns: 1fr 1.5fr 1fr;
-  gap: 10px;
+  grid-template-columns: 1fr 1.65fr 1fr;
+  gap: 12px;
+  align-items: stretch;
 }
 .az-launch-btn {
-  font-size: 13px;
-  letter-spacing: 0.1em;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  padding: 12px 18px;
 }
 @media (max-width: 860px) {
   .az-lobby-grid { grid-template-columns: 1fr; }
@@ -2034,9 +2239,10 @@ body.mode-joystick.mode-rounds .az-holo-panel {
   justify-content: center;
 }
 .az-lobby-screen.cinematic .az-lobby-center {
-  width: min(100vw, calc(100vh * 600 / 360));
+  width: min(100vw, calc(100vh * 760 / 420));
   border: none;
   border-radius: 0;
+  clip-path: none;
 }
 
 /* ---- DIM STREET LOADING SCREEN WITH CLICKABLE TIPS ---- */

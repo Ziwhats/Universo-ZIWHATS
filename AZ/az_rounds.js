@@ -3,7 +3,7 @@
 //  2) Centro Comercial (2400x1520, 2 pisos!) — Obstáculos/barricadas comprables en reemplazo de puertas y escaleras mecánicas entre Piso 1 y Piso 2.
 // Todas las armas comprables cuestan mínimo 150 pts.
 
-import { PAL } from "./az_sprites.js?v=20261227j";
+import { PAL } from "./az_sprites.js?v=20261227m";
 
 export const ROUNDS_W = 3020;
 export const ROUNDS_H = 1520;
@@ -71,6 +71,56 @@ export const WEAPON_CATALOG = {
   }
 };
 
+function makeRng(seed = 1) {
+  let a = (Math.floor(Number(seed) || 1) >>> 0) || 1;
+  return function rng() {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function applyAsymmetricExtras(furniture, ammoCrates, candidates, crateCandidates, seed, floorIdx = 0) {
+  const rng = makeRng(seed + floorIdx * 7919);
+  // Asimetría real: agrega subconjuntos distintos de obstáculos/cobertura y cajas interactuables
+  const pool = [...candidates];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const extraCount = Math.min(pool.length, Math.max(4, Math.floor(pool.length * 0.6)));
+  for (let i = 0; i < extraCount; i++) {
+    const item = pool[i];
+    const jx = Math.round((rng() - 0.5) * 26);
+    const jy = Math.round((rng() - 0.5) * 20);
+    furniture.push({ x: item.x + jx, y: item.y + jy, w: item.w, h: item.h, kind: item.kind });
+  }
+  const cPool = [...crateCandidates];
+  for (let i = cPool.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [cPool[i], cPool[j]] = [cPool[j], cPool[i]];
+  }
+  const addCrates = Math.min(cPool.length, 3);
+  for (let i = 0; i < addCrates; i++) ammoCrates.push({ ...cPool[i] });
+}
+function assignAsymmetricRubble(doors, seed, minRubble = 4) {
+  const rng = makeRng(seed * 31 + 17);
+  const idxs = doors.map((_, i) => i);
+  for (let i = idxs.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [idxs[i], idxs[j]] = [idxs[j], idxs[i]];
+  }
+  const target = Math.min(doors.length, Math.max(minRubble, Math.ceil(doors.length * 0.58)));
+  for (let k = 0; k < target; k++) {
+    const d = doors[idxs[k]];
+    d.kind = "rubble";
+    d.cost = 0;
+    d.digProg = 0;
+    d.digDur = 5.0; // 5s solo · 2.5s si otro jugador ayuda!
+    if (!d.name.startsWith("Escombros")) d.name = `Escombros · ${d.name.replace(/^(Barricada|Escombros)\s*/i, "")}`;
+  }
+}
+
 function R(g, x, y, w, h, c) {
   g.fillStyle = c;
   g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
@@ -79,7 +129,7 @@ function R(g, x, y, w, h, c) {
 // ============================================================
 // MAPA 1: LA MANSIÓN (3020x1520 · 8 HABITACIONES)
 // ============================================================
-export function createRoundsHouse() {
+export function createRoundsHouse(seed = 1) {
   const wt = 20;
   // Todas las aberturas de puerta miden 116px de ancho y están centradas lejos de esquinas!
   const walls = [
@@ -299,8 +349,38 @@ export function createRoundsHouse() {
     d_com_bod: ["comedor", "bodega"]
   };
 
+  // Variación asimétrica de mazmorra: escombros excavables + obstáculos extra + cajas interactuables!
+  assignAsymmetricRubble(doors, seed, 5);
+  applyAsymmetricExtras(
+    furniture,
+    ammoCrates,
+    [
+      { x: 915,  y: 745,  w: 56, h: 40, kind: "crates" },
+      { x: 1315, y: 985,  w: 54, h: 44, kind: "barrel" },
+      { x: 250,  y: 1280, w: 62, h: 42, kind: "pallet" },
+      { x: 560,  y: 830,  w: 52, h: 42, kind: "cabinet" },
+      { x: 1710, y: 1090, w: 64, h: 44, kind: "pallet" },
+      { x: 2070, y: 890,  w: 50, h: 46, kind: "barrel" },
+      { x: 260,  y: 350,  w: 54, h: 40, kind: "gurney" },
+      { x: 1780, y: 360,  w: 58, h: 44, kind: "vending" },
+      { x: 2540, y: 365,  w: 60, h: 44, kind: "crates" },
+      { x: 2680, y: 1060, w: 56, h: 46, kind: "barrel" },
+      { x: 970,  y: 250,  w: 46, h: 46, kind: "planter" }
+    ],
+    [
+      { id: "ac_ex_cen2", name: "Botiquín vacío · Sala",   x: 1365, y: 1330, floor: 0, cd: 0, maxCd: 42 },
+      { id: "ac_ex_bib2", name: "Cajón · Biblioteca",      x: 565,  y: 1215, floor: 0, cd: 0, maxCd: 42 },
+      { id: "ac_ex_gar2", name: "Taquilla · Garaje",       x: 1625, y: 825,  floor: 0, cd: 0, maxCd: 42 },
+      { id: "ac_ex_com",  name: "Despensa · Comedor",      x: 2495, y: 115,  floor: 0, cd: 0, maxCd: 42 },
+      { id: "ac_ex_pat",  name: "Maletín · Patio",         x: 1235, y: 360,  floor: 0, cd: 0, maxCd: 42 }
+    ],
+    seed,
+    0
+  );
+
   return {
     mapId: "mansion",
+    seed,
     name: "La mansión",
     w: ROUNDS_W,
     h: ROUNDS_H,
@@ -607,7 +687,7 @@ export function buildRoundsHouseCanvas(house) {
 // ============================================================
 // MAPA 2: CENTRO COMERCIAL (2400x1520 · 2 PISOS · BARRICADAS)
 // ============================================================
-export function createMallMap() {
+export function createMallMap(seed = 1) {
   const wt = 20;
   // Escaladores/escaleras mecánicas conectan Piso 1 <-> Piso 2 en los mismos coords!
   const escalators = [
@@ -823,8 +903,51 @@ export function createMallMap() {
     m2_cine_e: ["cine", "elec"]
   };
 
+  // Variación asimétrica de mazmorra en ambos pisos del Centro Comercial
+  assignAsymmetricRubble(doors, seed + 101, 5);
+  applyAsymmetricExtras(
+    f0Furniture,
+    ammoCrates,
+    [
+      { x: 1010, y: 985,  w: 58, h: 44, kind: "kiosk" },
+      { x: 1410, y: 1120, w: 54, h: 46, kind: "vending" },
+      { x: 290,  y: 320,  w: 56, h: 42, kind: "display" },
+      { x: 2080, y: 310,  w: 54, h: 44, kind: "crates" },
+      { x: 310,  y: 1320, w: 62, h: 44, kind: "pallet" },
+      { x: 1920, y: 1290, w: 50, h: 46, kind: "barrel" },
+      { x: 1200, y: 270,  w: 52, h: 42, kind: "table" }
+    ],
+    [
+      { id: "mac_ex_p1a", name: "Casillero · Plaza O.",    x: 845,  y: 825,  floor: 0, cd: 0, maxCd: 42 },
+      { id: "mac_ex_p1b", name: "Estante · Supermercado",  x: 2150, y: 420,  floor: 0, cd: 0, maxCd: 42 },
+      { id: "mac_ex_p1c", name: "Caja · Patio Comidas",    x: 1465, y: 205,  floor: 0, cd: 0, maxCd: 42 },
+      { id: "mac_ex_p1d", name: "Depósito · Entrada Sur",  x: 1200, y: 1365, floor: 0, cd: 0, maxCd: 42 }
+    ],
+    seed,
+    0
+  );
+  applyAsymmetricExtras(
+    f1Furniture,
+    ammoCrates,
+    [
+      { x: 290,  y: 260,  w: 56, h: 40, kind: "arcade" },
+      { x: 1890, y: 260,  w: 56, h: 40, kind: "display" },
+      { x: 1090, y: 390,  w: 56, h: 40, kind: "bench" },
+      { x: 640,  y: 1180, w: 56, h: 46, kind: "vending" },
+      { x: 1710, y: 1180, w: 54, h: 44, kind: "cabinet" }
+    ],
+    [
+      { id: "mac_ex_p2a", name: "Cabina · Cine",           x: 1200, y: 195,  floor: 1, cd: 0, maxCd: 42 },
+      { id: "mac_ex_p2b", name: "Caja · Lounge Oeste",     x: 345,  y: 1320, floor: 1, cd: 0, maxCd: 42 },
+      { id: "mac_ex_p2c", name: "Estante · Galería Este",  x: 1980, y: 1320, floor: 1, cd: 0, maxCd: 42 }
+    ],
+    seed,
+    1
+  );
+
   return {
     mapId: "mall",
+    seed,
     name: "Centro comercial",
     w: MALL_W,
     h: MALL_H,
@@ -1016,6 +1139,57 @@ export function drawAmmoCrate(g, cr, cx, cy, now) {
     g.strokeStyle = `rgba(250, 204, 21, ${pulse.toFixed(2)})`;
     g.lineWidth = 2;
     g.strokeRect(sx - 20, sy - 14, 40, 28);
+  }
+  g.restore();
+}
+
+export function drawRubblePile(g, d, dx, dy, now = 0) {
+  const prog = Math.max(0, Math.min(1, d.digProg || 0));
+  const rem = 1 - prog;
+  const cx = dx + d.w / 2;
+  const cy = dy + d.h / 2;
+  g.save();
+  // Base de polvo y grietas
+  g.fillStyle = "rgba(30, 26, 22, 0.72)";
+  g.fillRect(dx, dy, d.w, d.h);
+  // Bloques de escombro que se reducen según el progreso excavado
+  const count = Math.max(2, Math.round(9 * rem));
+  const isH = d.w >= d.h;
+  for (let i = 0; i < count; i++) {
+    const t = count > 1 ? i / (count - 1) : 0.5;
+    const j = Math.sin((i + 1) * 3.7 + d.x * 0.05) * 0.5;
+    const bx = isH ? dx + 4 + t * Math.max(4, d.w - 18) : dx + d.w * 0.5 - 8 + j * (d.w * 0.25);
+    const by = isH ? dy + d.h * 0.5 - 8 + j * (d.h * 0.25) : dy + 4 + t * Math.max(4, d.h - 18);
+    const bw = Math.round((12 + (i % 3) * 4) * (0.65 + 0.35 * rem));
+    const bh = Math.round((10 + ((i + 1) % 3) * 3) * (0.65 + 0.35 * rem));
+    R(g, bx, by, bw, bh, "#1c1917");
+    R(g, bx + 2, by + 2, bw - 4, bh - 4, i % 2 === 0 ? "#57534e" : "#78716c");
+    R(g, bx + 2, by + 2, bw - 5, 3, "#a8a29e");
+  }
+  // Varilla oxidada / polvo sutil
+  g.strokeStyle = prog > 0 ? "#facc15" : "#a16207";
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(cx - 12 * rem, cy - 5);
+  g.lineTo(cx + 12 * rem, cy + 5);
+  g.stroke();
+  if (prog > 0.02) {
+    // Barra compacta de progreso sobre el escombro
+    const bw = 44;
+    const bx = Math.round(cx - bw / 2);
+    const by = Math.round(cy - 10);
+    g.fillStyle = "rgba(9, 13, 26, 0.88)";
+    g.fillRect(bx, by, bw, 6);
+    g.fillStyle = "#f59e0b";
+    g.fillRect(bx + 1, by + 1, Math.round((bw - 2) * prog), 4);
+  } else {
+    const pulse = 0.55 + Math.sin(now * 0.005 + d.x) * 0.25;
+    g.globalAlpha = pulse;
+    g.font = "bold 9px monospace";
+    g.fillStyle = "#fde68a";
+    g.textAlign = "center";
+    g.fillText("⛏ 5s", cx, cy + 3);
+    g.textAlign = "left";
   }
   g.restore();
 }

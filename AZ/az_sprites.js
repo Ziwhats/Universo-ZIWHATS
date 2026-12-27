@@ -137,7 +137,15 @@ export const PAL = {
   hornD: "#5c262a",
   hornBlood: "#4a0e18",
   hornCloth: "#6f7564",
-  hornNail: "#9eb3bd"
+  hornNail: "#9eb3bd",
+  // Mutante Demonio (Sons of the Forest reference: arched pale taupe mutant)
+  demonL: "#d6c3b6",
+  demonM: "#aa9487",
+  demonD: "#6e5c54",
+  demonDeep: "#423430",
+  demonBone: "#eaded4",
+  demonEye: "#edeae2",
+  demonMouth: "#36181a"
 };
 
 function hash(x, y) {
@@ -777,6 +785,91 @@ function drawHorned124(g, left, phase, isAtk) {
   g.restore();
 }
 
+// ---- ESPECIAL 5: DEMONIO ERRÁTICO (MUTANTE PÁLIDO ARQUEADO · 2x MÁS RÁPIDO · MITAD DE VIDA) ----
+function drawDemon124(g, left, phase, isAtk) {
+  g.save();
+  if (left) { g.translate(124, 0); g.scale(-1, 1); }
+  const bob = phase % 2 === 0 ? 0 : -3;
+  const st = phase === 0 ? -9 : (phase === 2 ? 9 : 0);
+  const lunge = isAtk ? 8 : 0;
+
+  // Piernas traseras largas, finas y digitígradas (en cuclillas, andando en puntas)
+  // Pierna trasera (sombra)
+  limb(g, 32 + lunge * 0.2, 46 + bob, 20 - st * 0.6, 68 + bob, 8, PAL.demonDeep, null, PAL.demonD);
+  limb(g, 20 - st * 0.6, 68 + bob, 36 - st * 0.8, 78 + bob, 7, PAL.demonDeep, null, PAL.demonD);
+  limb(g, 36 - st * 0.8, 78 + bob, 14 - st, 108, 4, PAL.demonD);
+  R(g, 11 - st, 106, 6, 4, PAL.demonDeep);
+
+  // Pierna delantera (más clara)
+  limb(g, 38 + lunge * 0.2, 48 + bob, 28 + st * 0.6, 70 + bob, 9, PAL.demonM, PAL.demonL, PAL.demonD);
+  limb(g, 28 + st * 0.6, 70 + bob, 46 + st * 0.7, 79 + bob, 8, PAL.demonM, PAL.demonL, PAL.demonD);
+  limb(g, 46 + st * 0.7, 79 + bob, 22 + st, 110, 5, PAL.demonL, PAL.demonBone, PAL.demonD);
+  R(g, 19 + st, 108, 7, 4, PAL.demonD);
+
+  // Espalda arqueada con costillar pálido prominente
+  limb(g, 32 + lunge * 0.2, 42 + bob, 50 + lunge * 0.4, 24 + bob, 18, PAL.demonD, PAL.demonM, PAL.demonDeep);
+  limb(g, 50 + lunge * 0.4, 24 + bob, 76 + lunge * 0.6, 32 + bob, 20, PAL.demonM, PAL.demonL, PAL.demonD);
+  // Relieve dorsal / costillas
+  for (let r = 0; r < 5; r++) {
+    const rx = 46 + r * 6 + lunge * 0.4;
+    const ry = 24 + (r === 2 ? -2 : Math.abs(r - 2)) + bob;
+    R(g, rx, ry - 4, 4, 3, PAL.demonBone);
+    R(g, rx - 1, ry + 4, 2, 10, PAL.demonDeep);
+    R(g, rx + 1, ry + 4, 2, 9, PAL.demonL);
+  }
+  // Bulto de escápula / cuello flaco
+  limb(g, 72 + lunge * 0.6, 31 + bob, 86 + lunge * 0.8, 28 + bob, 9, PAL.demonM, PAL.demonL, PAL.demonD);
+
+  // Brazo trasero largo y delgado con codo angulado hacia atrás
+  if (isAtk) {
+    limb(g, 68 + lunge * 0.6, 36 + bob, 88 + lunge, 48 + bob, 7, PAL.demonD, null, PAL.demonDeep);
+    limb(g, 88 + lunge, 48 + bob, 112 + lunge, 58 + bob, 5, PAL.demonM, PAL.demonL);
+    R(g, 110 + lunge, 56 + bob, 6, 3, PAL.demonBone);
+    R(g, 112 + lunge, 60 + bob, 6, 2, PAL.demonDeep);
+  } else {
+    limb(g, 74 + lunge * 0.4, 36 + bob, 66 - st * 0.6, 62 + bob, 7, PAL.demonD, null, PAL.demonDeep);
+    limb(g, 66 - st * 0.6, 62 + bob, 90 - st * 0.8, 102, 4, PAL.demonM, null, PAL.demonDeep);
+    R(g, 88 - st * 0.8, 100, 4, 10, PAL.demonD);
+    R(g, 90 - st * 0.8, 106, 3, 6, PAL.demonDeep);
+  }
+
+  // Cabeza bulbosa calva, ojos lechosos hundidos y boca gruñendo
+  const hx = 82 + lunge;
+  const hy = 12 + bob;
+  R(g, hx, hy, 22, 22, PAL.outline);
+  R(g, hx + 2, hy + 2, 18, 18, PAL.demonM);
+  R(g, hx + 4, hy + 2, 15, 11, PAL.demonL);
+  R(g, hx + 7, hy + 3, 10, 5, PAL.demonBone);
+  // Cuenca ocular profunda y ojo blanco vacío
+  R(g, hx + 11, hy + 10, 9, 5, PAL.demonDeep);
+  R(g, hx + 13, hy + 11, 5, 3, PAL.demonEye);
+  // Nariz aplastada y boca torcida con dientes pálidos
+  R(g, hx + 16, hy + 15, 4, 2, PAL.demonD);
+  R(g, hx + 11, hy + 18, 9, isAtk ? 5 : 3, PAL.demonMouth);
+  R(g, hx + 12, hy + 18, 2, 1, PAL.demonBone);
+  R(g, hx + 16, hy + 18, 2, 1, PAL.demonBone);
+
+  // Brazo delantero larguísimo con codo puntiagudo atrás y garra afilada al suelo
+  if (isAtk) {
+    const reach = phase % 2 === 0 ? 114 : 104;
+    limb(g, 56 + lunge * 0.4, 34 + bob, 78 + lunge, 42 + bob, 8, PAL.demonM, PAL.demonL, PAL.demonD);
+    limb(g, 78 + lunge, 42 + bob, reach, 64 + bob, 5, PAL.demonL, PAL.demonBone, PAL.demonD);
+    R(g, reach - 2, 60 + bob, 7, 4, PAL.demonBone);
+    R(g, reach + 1, 65 + bob, 7, 2, PAL.demonD);
+  } else {
+    const elbowX = 48 + st * 0.5;
+    const handX = 76 + st * 0.9;
+    limb(g, 58 + lunge * 0.4, 35 + bob, elbowX, 62 + bob, 9, PAL.demonM, PAL.demonL, PAL.demonD);
+    R(g, elbowX - 4, 60 + bob, 5, 5, PAL.demonBone);
+    limb(g, elbowX, 62 + bob, handX, 102, 5, PAL.demonL, PAL.demonBone, PAL.demonD);
+    // Muñeca fina y mano-garra tocando el suelo
+    R(g, handX - 2, 99, 5, 11, PAL.demonM);
+    R(g, handX - 1, 107, 3, 6, PAL.demonBone);
+    R(g, handX + 2, 104, 2, 6, PAL.demonD);
+  }
+  g.restore();
+}
+
 export function buildAllSprites() {
   const player = {};
   for (const dir of DIRS_8) {
@@ -819,6 +912,7 @@ export function buildAllSprites() {
     hulk: buildSpec(drawTank124),
     flayed: buildSpec(drawFlayed124),
     crawler: buildSpec(drawCrawler124),
-    horned: buildSpec(drawHorned124)
+    horned: buildSpec(drawHorned124),
+    demon: buildSpec(drawDemon124)
   };
 }

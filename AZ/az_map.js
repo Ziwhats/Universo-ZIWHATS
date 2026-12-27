@@ -5,7 +5,7 @@
 //  - CALLE DE LAS PIZZAS (Pasaje San Ramón con adoquines cálidos, mesas con sombrillas y pizzerías)
 //  - Casas y locales grandes e ingresables en ambos extremos del mapa (10 edificios!)
 
-import { PAL } from "./az_sprites.js?v=20261227j";
+import { PAL } from "./az_sprites.js?v=20261227m";
 
 export const WORLD_W = 8640;
 export const WORLD_H = 6120;
