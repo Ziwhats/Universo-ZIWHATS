@@ -3,7 +3,7 @@
 //  2) Centro Comercial (2400x1520, 2 pisos!) — Obstáculos/barricadas comprables en reemplazo de puertas y escaleras mecánicas entre Piso 1 y Piso 2.
 // Todas las armas comprables cuestan mínimo 150 pts.
 
-import { PAL } from "./az_sprites.js?v=20261227d";
+import { PAL } from "./az_sprites.js?v=20261227e";
 
 export const ROUNDS_W = 3020;
 export const ROUNDS_H = 1520;

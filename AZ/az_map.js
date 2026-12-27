@@ -5,7 +5,7 @@
 //  - CALLE DE LAS PIZZAS (Pasaje San Ramón con adoquines cálidos, mesas con sombrillas y pizzerías)
 //  - Casas y locales grandes e ingresables en ambos extremos del mapa (10 edificios!)
 
-import { PAL } from "./az_sprites.js?v=20261227d";
+import { PAL } from "./az_sprites.js?v=20261227e";
 
 export const WORLD_W = 8640;
 export const WORLD_H = 6120;
@@ -46,7 +46,7 @@ export const CALLE_PIZZAS = {
 };
 
 export function createMirafloresBuildings() {
-  const mkHouse = ({ id, name, x, y, w, h, floorStyle, style, doors, furniture = [], shelves = [], loot = [] }) => {
+  const mkHouse = ({ id, name, x, y, w, h, floorStyle, style, doors, interiorWalls = [], furniture = [], shelves = [], loot = [] }) => {
     const wt = 18;
     const walls = [];
     const bySide = { north: [], south: [], west: [], east: [] };
@@ -56,24 +56,25 @@ export function createMirafloresBuildings() {
       const sorted = [...list].sort((a, b) => a.pos - b.pos);
       let c = x;
       for (const d of sorted) {
-        if (d.pos > c) walls.push({ x: c, y: py, w: d.pos - c, h: wt });
+        if (d.pos > c) walls.push({ x: c, y: py, w: d.pos - c, h: wt, isOccluder: true });
         c = d.pos + d.len;
       }
-      if (c < x + w) walls.push({ x: c, y: py, w: x + w - c, h: wt });
+      if (c < x + w) walls.push({ x: c, y: py, w: x + w - c, h: wt, isOccluder: true });
     };
     const addV = (px, list) => {
       const sorted = [...list].sort((a, b) => a.pos - b.pos);
       let c = y;
       for (const d of sorted) {
-        if (d.pos > c) walls.push({ x: px, y: c, w: wt, h: d.pos - c });
+        if (d.pos > c) walls.push({ x: px, y: c, w: wt, h: d.pos - c, isOccluder: true });
         c = d.pos + d.len;
       }
-      if (c < y + h) walls.push({ x: px, y: c, w: wt, h: y + h - c });
+      if (c < y + h) walls.push({ x: px, y: c, w: wt, h: y + h - c, isOccluder: true });
     };
     addH(y, bySide.north);
     addH(y + h - wt, bySide.south);
     addV(x, bySide.west);
     addV(x + w - wt, bySide.east);
+    interiorWalls.forEach((iw) => walls.push({ x: iw.x, y: iw.y, w: iw.w, h: iw.h, isOccluder: true }));
 
     const doorObjs = doors.map((d, i) => {
       const isH = d.side === "north" || d.side === "south";
@@ -99,7 +100,7 @@ export function createMirafloresBuildings() {
 
     // Auto-generar ventanas exteriores en tramos largos de pared (lejos de puertas y esquinas)
     const windows = [];
-    const winLen = 58;
+    const winLen = 64;
     const minWallForWin = 128;
     walls.forEach((wl) => {
       const isH = wl.h <= wt + 1 && wl.w >= minWallForWin;
@@ -108,7 +109,7 @@ export function createMirafloresBuildings() {
       if (isH) {
         const side = Math.abs(wl.y - y) <= 2 ? "north" : (Math.abs(wl.y - (y + h - wt)) <= 2 ? "south" : null);
         if (!side) return;
-        const count = wl.w >= 340 ? 2 : 1;
+        const count = wl.w >= 480 ? 3 : (wl.w >= 300 ? 2 : 1);
         for (let k = 0; k < count; k++) {
           const cxWin = wl.x + ((k + 1) / (count + 1)) * wl.w;
           windows.push({
@@ -119,7 +120,7 @@ export function createMirafloresBuildings() {
       } else {
         const side = Math.abs(wl.x - x) <= 2 ? "west" : (Math.abs(wl.x - (x + w - wt)) <= 2 ? "east" : null);
         if (!side) return;
-        const count = wl.h >= 340 ? 2 : 1;
+        const count = wl.h >= 480 ? 3 : (wl.h >= 300 ? 2 : 1);
         for (let k = 0; k < count; k++) {
           const cyWin = wl.y + ((k + 1) / (count + 1)) * wl.h;
           windows.push({
@@ -140,197 +141,249 @@ export function createMirafloresBuildings() {
   };
 
   const baseList = [
-    // EXTREMO OESTE (Al otro lado de Av. Arequipa!)
+    // EXTREMO OESTE (Al otro lado de Av. Arequipa — estructuras ampliadas!)
     mkHouse({
       id: "bodega_aqp", name: "Bodega Arequipa",
-      x: 90, y: 1020, w: 400, h: 460, floorStyle: "wood", style: 0,
-      doors: [{ side: "east", pos: 1220, len: 64, locked: false }],
+      x: 50, y: 940, w: 455, h: 590, floorStyle: "wood", style: 0,
+      doors: [{ side: "east", pos: 1200, len: 68, locked: false }],
+      interiorWalls: [
+        { x: 68, y: 1280, w: 175, h: 16 },
+        { x: 350, y: 1280, w: 137, h: 16 }
+      ],
       furniture: [
-        { x: 160, y: 1120, w: 120, h: 30, kind: "counter" },
-        { x: 160, y: 1320, w: 110, h: 34, kind: "table" }
+        { x: 140, y: 1090, w: 140, h: 32, kind: "counter" },
+        { x: 150, y: 1360, w: 130, h: 34, kind: "table" }
       ],
       shelves: [
-        { x: 120, y: 1042, w: 110, h: 26, name: "Estante de abarrotes", kind: "wood", items: [{ item: "energy", qty: 1 }, { item: "bandage", qty: 1 }] },
-        { x: 290, y: 1432, w: 130, h: 26, name: "Repisa del fondo", kind: "metal", items: [{ item: "bandage", qty: 2 }] }
+        { x: 96, y: 964, w: 125, h: 26, name: "Estante de abarrotes", kind: "wood", items: [{ item: "energy", qty: 1 }, { item: "bandage", qty: 1 }] },
+        { x: 310, y: 1482, w: 135, h: 26, name: "Repisa del fondo", kind: "metal", items: [{ item: "bandage", qty: 2 }] }
       ],
-      loot: [{ x: 220, y: 1190, item: "bandage" }, { x: 210, y: 1390, item: "energy" }]
+      loot: [{ x: 220, y: 1180, item: "bandage" }, { x: 230, y: 1440, item: "energy" }]
     }),
     mkHouse({
       id: "residencia_pardo", name: "Residencia Pardo",
-      x: 90, y: 1740, w: 400, h: 520, floorStyle: "tile", style: 2,
-      doors: [{ side: "east", pos: 1960, len: 64, locked: true }],
+      x: 50, y: 1680, w: 455, h: 630, floorStyle: "tile", style: 2,
+      doors: [{ side: "east", pos: 1960, len: 68, locked: true }],
+      interiorWalls: [
+        { x: 68, y: 2010, w: 185, h: 16 },
+        { x: 358, y: 2010, w: 129, h: 16 }
+      ],
       furniture: [
-        { x: 150, y: 1860, w: 120, h: 32, kind: "table" },
-        { x: 150, y: 2080, w: 140, h: 32, kind: "counter" }
+        { x: 140, y: 1840, w: 140, h: 34, kind: "table" },
+        { x: 140, y: 2120, w: 160, h: 32, kind: "counter" }
       ],
       shelves: [
-        { x: 130, y: 1762, w: 120, h: 26, name: "Librero de sala", kind: "wood", items: [{ item: "bandage", qty: 1 }] },
-        { x: 280, y: 2212, w: 120, h: 26, name: "Alacena familiar", kind: "wood", items: [{ item: "medkit", qty: 1 }, { item: "energy", qty: 1 }] }
+        { x: 110, y: 1704, w: 130, h: 26, name: "Librero de sala", kind: "wood", items: [{ item: "bandage", qty: 1 }] },
+        { x: 295, y: 2262, w: 135, h: 26, name: "Alacena familiar", kind: "wood", items: [{ item: "medkit", qty: 1 }, { item: "energy", qty: 1 }] }
       ],
-      loot: [{ x: 240, y: 1930, item: "medkit" }, { x: 210, y: 2150, item: "bandage" }]
+      loot: [{ x: 250, y: 1920, item: "medkit" }, { x: 210, y: 2200, item: "bandage" }]
     }),
     mkHouse({
       id: "taller_ovalo", name: "Taller Óvalo",
-      x: 90, y: 2520, w: 400, h: 460, floorStyle: "tile", style: 1,
-      doors: [{ side: "east", pos: 2710, len: 64, locked: false }],
-      furniture: [{ x: 170, y: 2660, w: 140, h: 36, kind: "counter" }],
-      shelves: [
-        { x: 130, y: 2542, w: 130, h: 26, name: "Estante de herramientas", kind: "metal", items: [{ item: "energy", qty: 2 }] },
-        { x: 260, y: 2932, w: 130, h: 26, name: "Repisa de repuestos", kind: "metal", items: [{ item: "bandage", qty: 1 }] }
-      ],
-      loot: [{ x: 250, y: 2740, item: "energy" }, { x: 210, y: 2860, item: "bandage" }]
-    }),
-
-    // NORTE DE PARQUE KENNEDY (Iglesia Virgen Milagrosa y Municipalidad)
-    mkHouse({
-      id: "iglesia", name: "Iglesia Virgen Milagrosa",
-      x: 1640, y: 160, w: 560, h: 420, floorStyle: "church", style: "church",
-      doors: [
-        { side: "south", pos: 1888, len: 68, locked: false },
-        { side: "east", pos: 336, len: 58, locked: true }
+      x: 50, y: 2480, w: 455, h: 590, floorStyle: "tile", style: 1,
+      doors: [{ side: "east", pos: 2740, len: 68, locked: false }],
+      interiorWalls: [
+        { x: 68, y: 2790, w: 170, h: 16 },
+        { x: 344, y: 2790, w: 143, h: 16 }
       ],
       furniture: [
-        { x: 1720, y: 340, w: 130, h: 24, kind: "bench" },
-        { x: 1990, y: 340, w: 130, h: 24, kind: "bench" },
-        { x: 1720, y: 420, w: 130, h: 24, kind: "bench" },
-        { x: 1990, y: 420, w: 130, h: 24, kind: "bench" },
-        { x: 1850, y: 210, w: 140, h: 36, kind: "counter" }
+        { x: 150, y: 2640, w: 160, h: 36, kind: "counter" },
+        { x: 150, y: 2900, w: 140, h: 34, kind: "table" }
       ],
       shelves: [
-        { x: 1666, y: 186, w: 110, h: 26, name: "Estante de sacristía", kind: "wood", items: [{ item: "medkit", qty: 1 }] },
-        { x: 2050, y: 186, w: 110, h: 26, name: "Armario de ofrendas", kind: "wood", items: [{ item: "bandage", qty: 2 }] }
+        { x: 110, y: 2504, w: 135, h: 26, name: "Estante de herramientas", kind: "metal", items: [{ item: "energy", qty: 2 }] },
+        { x: 280, y: 3022, w: 140, h: 26, name: "Repisa de repuestos", kind: "metal", items: [{ item: "bandage", qty: 1 }] }
       ],
-      loot: [{ x: 1920, y: 280, item: "medkit" }, { x: 1750, y: 240, item: "bandage" }]
+      loot: [{ x: 260, y: 2720, item: "energy" }, { x: 220, y: 2970, item: "bandage" }]
+    }),
+
+    // NORTE DE PARQUE KENNEDY (Iglesia Virgen Milagrosa y Municipalidad — mucho más grandes!)
+    mkHouse({
+      id: "iglesia", name: "Iglesia Virgen Milagrosa",
+      x: 1460, y: 70, w: 760, h: 540, floorStyle: "church", style: "church",
+      doors: [
+        { side: "south", pos: 1806, len: 72, locked: false },
+        { side: "east", pos: 310, len: 62, locked: true }
+      ],
+      interiorWalls: [
+        { x: 1478, y: 290, w: 220, h: 16 },
+        { x: 1982, y: 290, w: 220, h: 16 }
+      ],
+      furniture: [
+        { x: 1580, y: 360, w: 150, h: 26, kind: "bench" },
+        { x: 1950, y: 360, w: 150, h: 26, kind: "bench" },
+        { x: 1580, y: 455, w: 150, h: 26, kind: "bench" },
+        { x: 1950, y: 455, w: 150, h: 26, kind: "bench" },
+        { x: 1755, y: 155, w: 170, h: 38, kind: "counter" }
+      ],
+      shelves: [
+        { x: 1495, y: 94, w: 125, h: 26, name: "Estante de sacristía", kind: "wood", items: [{ item: "medkit", qty: 1 }] },
+        { x: 2050, y: 94, w: 125, h: 26, name: "Armario de ofrendas", kind: "wood", items: [{ item: "bandage", qty: 2 }] }
+      ],
+      loot: [{ x: 1840, y: 240, item: "medkit" }, { x: 1620, y: 200, item: "bandage" }]
     }),
     mkHouse({
       id: "muni", name: "Municipalidad de Miraflores",
-      x: 2560, y: 160, w: 620, h: 420, floorStyle: "tile", style: 1,
+      x: 2400, y: 70, w: 800, h: 540, floorStyle: "tile", style: 1,
       doors: [
-        { side: "south", pos: 2838, len: 68, locked: true },
-        { side: "west", pos: 340, len: 58, locked: false }
+        { side: "south", pos: 2766, len: 72, locked: true },
+        { side: "west", pos: 310, len: 62, locked: false }
+      ],
+      interiorWalls: [
+        { x: 2650, y: 88, w: 16, h: 210 },
+        { x: 2934, y: 88, w: 16, h: 210 }
       ],
       furniture: [
-        { x: 2740, y: 240, w: 260, h: 30, kind: "counter" },
-        { x: 2650, y: 370, w: 110, h: 34, kind: "table" },
-        { x: 2980, y: 370, w: 110, h: 34, kind: "table" }
+        { x: 2680, y: 220, w: 240, h: 32, kind: "counter" },
+        { x: 2490, y: 390, w: 130, h: 36, kind: "table" },
+        { x: 2970, y: 390, w: 130, h: 36, kind: "table" }
       ],
       shelves: [
-        { x: 2590, y: 182, w: 120, h: 26, name: "Archivo municipal", kind: "metal", items: [{ item: "energy", qty: 1 }] },
-        { x: 3030, y: 182, w: 120, h: 26, name: "Estante de auxilio", kind: "med", items: [{ item: "medkit", qty: 1 }, { item: "bandage", qty: 1 }] }
+        { x: 2436, y: 94, w: 130, h: 26, name: "Archivo municipal", kind: "metal", items: [{ item: "energy", qty: 1 }] },
+        { x: 3020, y: 94, w: 130, h: 26, name: "Estante de auxilio", kind: "med", items: [{ item: "medkit", qty: 1 }, { item: "bandage", qty: 1 }] }
       ],
-      loot: [{ x: 2870, y: 310, item: "energy" }, { x: 3040, y: 260, item: "bandage" }]
+      loot: [{ x: 2800, y: 340, item: "energy" }, { x: 3040, y: 250, item: "bandage" }]
     }),
 
-    // CALLE DE LAS PIZZAS (Pizzerías a los costados del pasaje San Ramón!)
+    // CALLE DE LAS PIZZAS (Pizzerías ampliadas!)
     mkHouse({
       id: "pizzeria_sr", name: "Pizzería San Ramón",
-      x: 4480, y: 1280, w: 450, h: 360, floorStyle: "pizza", style: "pizza",
-      doors: [{ side: "south", pos: 4675, len: 62, locked: false }],
+      x: 4470, y: 1230, w: 470, h: 490, floorStyle: "pizza", style: "pizza",
+      doors: [{ side: "south", pos: 4672, len: 68, locked: false }],
+      interiorWalls: [
+        { x: 4488, y: 1470, w: 160, h: 16 },
+        { x: 4756, y: 1470, w: 166, h: 16 }
+      ],
       furniture: [
-        { x: 4560, y: 1360, w: 150, h: 30, kind: "counter" },
-        { x: 4770, y: 1470, w: 96, h: 36, kind: "table" }
+        { x: 4545, y: 1350, w: 170, h: 32, kind: "counter" },
+        { x: 4740, y: 1560, w: 120, h: 36, kind: "table" }
       ],
       shelves: [
-        { x: 4510, y: 1302, w: 120, h: 26, name: "Despensa de cocina", kind: "wood", items: [{ item: "energy", qty: 2 }] },
-        { x: 4770, y: 1302, w: 120, h: 26, name: "Estante de bebidas", kind: "metal", items: [{ item: "energy", qty: 1 }, { item: "bandage", qty: 1 }] }
+        { x: 4505, y: 1254, w: 130, h: 26, name: "Despensa de cocina", kind: "wood", items: [{ item: "energy", qty: 2 }] },
+        { x: 4770, y: 1254, w: 130, h: 26, name: "Estante de bebidas", kind: "metal", items: [{ item: "energy", qty: 1 }, { item: "bandage", qty: 1 }] }
       ],
-      loot: [{ x: 4630, y: 1430, item: "energy" }, { x: 4820, y: 1545, item: "bandage" }]
+      loot: [{ x: 4640, y: 1420, item: "energy" }, { x: 4820, y: 1635, item: "bandage" }]
     }),
     mkHouse({
       id: "trattoria", name: "Trattoria Bellini",
-      x: 4480, y: 2380, w: 450, h: 360, floorStyle: "pizza", style: "pizza",
-      doors: [{ side: "north", pos: 4675, len: 62, locked: true }],
+      x: 4470, y: 2290, w: 470, h: 490, floorStyle: "pizza", style: "pizza",
+      doors: [{ side: "north", pos: 4672, len: 68, locked: true }],
+      interiorWalls: [
+        { x: 4488, y: 2530, w: 160, h: 16 },
+        { x: 4756, y: 2530, w: 166, h: 16 }
+      ],
       furniture: [
-        { x: 4560, y: 2560, w: 140, h: 32, kind: "counter" },
-        { x: 4760, y: 2480, w: 100, h: 36, kind: "table" }
+        { x: 4550, y: 2600, w: 160, h: 32, kind: "counter" },
+        { x: 4740, y: 2410, w: 120, h: 36, kind: "table" }
       ],
       shelves: [
-        { x: 4510, y: 2692, w: 130, h: 26, name: "Bodega trasera", kind: "wood", items: [{ item: "medkit", qty: 1 }] },
-        { x: 4750, y: 2692, w: 130, h: 26, name: "Estante de suministros", kind: "metal", items: [{ item: "bandage", qty: 1 }, { item: "energy", qty: 1 }] }
+        { x: 4505, y: 2732, w: 135, h: 26, name: "Bodega trasera", kind: "wood", items: [{ item: "medkit", qty: 1 }] },
+        { x: 4760, y: 2732, w: 135, h: 26, name: "Estante de suministros", kind: "metal", items: [{ item: "bandage", qty: 1 }, { item: "energy", qty: 1 }] }
       ],
-      loot: [{ x: 4640, y: 2640, item: "medkit" }, { x: 4810, y: 2560, item: "bandage" }]
+      loot: [{ x: 4650, y: 2660, item: "medkit" }, { x: 4810, y: 2475, item: "bandage" }]
     }),
 
-    // EXTREMO ESTE (Al otro lado de Calle Tarata)
+    // EXTREMO ESTE (Al otro lado de Calle Tarata — Café Larco ampliado!)
     mkHouse({
       id: "cafe_larco", name: "Café Larco",
-      x: 5230, y: 1520, w: 440, h: 520, floorStyle: "wood", style: 2,
-      doors: [{ side: "west", pos: 1750, len: 62, locked: false }],
+      x: 5230, y: 1380, w: 720, h: 700, floorStyle: "wood", style: 2,
+      doors: [{ side: "west", pos: 1700, len: 68, locked: false }],
+      interiorWalls: [
+        { x: 5560, y: 1398, w: 16, h: 260 },
+        { x: 5560, y: 1785, w: 16, h: 277 }
+      ],
       furniture: [
-        { x: 5470, y: 1620, w: 130, h: 34, kind: "counter" },
-        { x: 5300, y: 1760, w: 84, h: 42, kind: "table" }
+        { x: 5690, y: 1550, w: 160, h: 34, kind: "counter" },
+        { x: 5340, y: 1560, w: 120, h: 42, kind: "table" },
+        { x: 5340, y: 1850, w: 120, h: 42, kind: "table" }
       ],
       shelves: [
-        { x: 5280, y: 1542, w: 130, h: 26, name: "Estante de café", kind: "wood", items: [{ item: "energy", qty: 2 }] },
-        { x: 5440, y: 1992, w: 140, h: 26, name: "Alacena dulce", kind: "wood", items: [{ item: "bandage", qty: 1 }] }
+        { x: 5270, y: 1404, w: 140, h: 26, name: "Estante de café", kind: "wood", items: [{ item: "energy", qty: 2 }] },
+        { x: 5720, y: 2032, w: 150, h: 26, name: "Alacena dulce", kind: "wood", items: [{ item: "bandage", qty: 1 }] }
       ],
-      loot: [{ x: 5520, y: 1700, item: "energy" }, { x: 5350, y: 1920, item: "bandage" }]
+      loot: [{ x: 5720, y: 1680, item: "energy" }, { x: 5400, y: 1960, item: "bandage" }]
     }),
 
-    // EXTREMO SUR (Farmacia Shell y Edificio Berlín)
+    // EXTREMO SUR (Farmacia Shell y Edificio Berlín — ampliados!)
     mkHouse({
       id: "farmacia", name: "Farmacia Shell",
-      x: 1660, y: 3470, w: 560, h: 420, floorStyle: "tile", style: 1,
-      doors: [{ side: "north", pos: 1906, len: 64, locked: true }],
+      x: 1520, y: 3450, w: 760, h: 590, floorStyle: "tile", style: 1,
+      doors: [{ side: "north", pos: 1866, len: 72, locked: true }],
+      interiorWalls: [
+        { x: 1790, y: 3740, w: 16, h: 282 },
+        { x: 2020, y: 3740, w: 16, h: 282 }
+      ],
       furniture: [
-        { x: 1740, y: 3620, w: 120, h: 28, kind: "counter" },
-        { x: 2020, y: 3620, w: 120, h: 28, kind: "counter" },
-        { x: 1850, y: 3760, w: 170, h: 30, kind: "counter" }
+        { x: 1600, y: 3610, w: 140, h: 30, kind: "counter" },
+        { x: 2050, y: 3610, w: 140, h: 30, kind: "counter" },
+        { x: 1825, y: 3820, w: 175, h: 30, kind: "counter" }
       ],
       shelves: [
-        { x: 1690, y: 3842, w: 130, h: 26, name: "Estante de medicinas", kind: "med", items: [{ item: "medkit", qty: 1 }, { item: "bandage", qty: 2 }] },
-        { x: 2050, y: 3842, w: 130, h: 26, name: "Vitrina de botiquines", kind: "med", items: [{ item: "medkit", qty: 2 }] },
-        { x: 1690, y: 3492, w: 130, h: 26, name: "Góndola de vendas", kind: "med", items: [{ item: "bandage", qty: 2 }, { item: "energy", qty: 1 }] }
+        { x: 1555, y: 3992, w: 140, h: 26, name: "Estante de medicinas", kind: "med", items: [{ item: "medkit", qty: 1 }, { item: "bandage", qty: 2 }] },
+        { x: 2095, y: 3992, w: 140, h: 26, name: "Vitrina de botiquines", kind: "med", items: [{ item: "medkit", qty: 2 }] },
+        { x: 1555, y: 3474, w: 140, h: 26, name: "Góndola de vendas", kind: "med", items: [{ item: "bandage", qty: 2 }, { item: "energy", qty: 1 }] }
       ],
-      loot: [{ x: 1940, y: 3700, item: "medkit" }, { x: 1800, y: 3720, item: "bandage" }]
+      loot: [{ x: 1910, y: 3700, item: "medkit" }, { x: 1710, y: 3710, item: "bandage" }]
     }),
     mkHouse({
       id: "berlin", name: "Edificio Berlín",
-      x: 2640, y: 3470, w: 560, h: 420, floorStyle: "wood", style: 0,
-      doors: [{ side: "north", pos: 2886, len: 64, locked: false }],
+      x: 2440, y: 3450, w: 760, h: 590, floorStyle: "wood", style: 0,
+      doors: [{ side: "north", pos: 2786, len: 72, locked: false }],
+      interiorWalls: [
+        { x: 2458, y: 3755, w: 230, h: 16 },
+        { x: 2952, y: 3755, w: 230, h: 16 }
+      ],
       furniture: [
-        { x: 2740, y: 3590, w: 120, h: 36, kind: "table" },
-        { x: 3000, y: 3590, w: 120, h: 36, kind: "table" },
-        { x: 2860, y: 3750, w: 140, h: 30, kind: "counter" }
+        { x: 2560, y: 3580, w: 140, h: 38, kind: "table" },
+        { x: 2960, y: 3580, w: 140, h: 38, kind: "table" },
+        { x: 2750, y: 3850, w: 150, h: 32, kind: "counter" }
       ],
       shelves: [
-        { x: 2670, y: 3842, w: 130, h: 26, name: "Estante del vestíbulo", kind: "wood", items: [{ item: "energy", qty: 1 }, { item: "bandage", qty: 1 }] },
-        { x: 3030, y: 3842, w: 130, h: 26, name: "Repisa del conserje", kind: "metal", items: [{ item: "medkit", qty: 1 }] }
+        { x: 2480, y: 3992, w: 140, h: 26, name: "Estante del vestíbulo", kind: "wood", items: [{ item: "energy", qty: 1 }, { item: "bandage", qty: 1 }] },
+        { x: 3010, y: 3992, w: 140, h: 26, name: "Repisa del conserje", kind: "metal", items: [{ item: "medkit", qty: 1 }] }
       ],
-      loot: [{ x: 2800, y: 3690, item: "energy" }, { x: 3060, y: 3700, item: "bandage" }]
+      loot: [{ x: 2680, y: 3690, item: "energy" }, { x: 3030, y: 3690, item: "bandage" }]
     })
   ];
 
-  // COMISARÍAS GARANTIZADAS (con armeros de munición 9mm!)
+  // COMISARÍAS GARANTIZADAS (MUCHO MÁS GRANDES con armeros de munición 9mm y salas interiores!)
   baseList.push(mkHouse({
     id: "comisaria_miraflores", name: "Comisaría Miraflores",
-    x: 3440, y: 160, w: 560, h: 420, floorStyle: "police", style: "police",
+    x: 3340, y: 70, w: 760, h: 540, floorStyle: "police", style: "police",
     doors: [
-      { side: "south", pos: 3688, len: 68, locked: false },
-      { side: "west", pos: 336, len: 58, locked: false }
+      { side: "south", pos: 3686, len: 72, locked: false },
+      { side: "west", pos: 310, len: 62, locked: false }
+    ],
+    interiorWalls: [
+      { x: 3630, y: 88, w: 16, h: 220 },
+      { x: 3810, y: 88, w: 16, h: 220 }
     ],
     furniture: [
-      { x: 3560, y: 270, w: 140, h: 30, kind: "counter" },
-      { x: 3780, y: 350, w: 120, h: 30, kind: "table" }
+      { x: 3440, y: 340, w: 150, h: 32, kind: "counter" },
+      { x: 3860, y: 370, w: 140, h: 32, kind: "table" }
     ],
     shelves: [
-      { x: 3470, y: 184, w: 130, h: 26, name: "Armero policial", kind: "ammo", items: [{ item: "ammo", qty: 16 }, { item: "bandage", qty: 1 }] },
-      { x: 3830, y: 184, w: 130, h: 26, name: "Casillero de patrulla", kind: "ammo", items: [{ item: "ammo", qty: 12 }, { item: "energy", qty: 1 }] },
-      { x: 3830, y: 530, w: 130, h: 26, name: "Botiquín policial", kind: "med", items: [{ item: "medkit", qty: 1 }] }
+      { x: 3380, y: 94, w: 140, h: 26, name: "Armero policial", kind: "ammo", items: [{ item: "ammo", qty: 16 }, { item: "bandage", qty: 1 }] },
+      { x: 3880, y: 94, w: 140, h: 26, name: "Casillero de patrulla", kind: "ammo", items: [{ item: "ammo", qty: 12 }, { item: "energy", qty: 1 }] },
+      { x: 3910, y: 558, w: 140, h: 26, name: "Botiquín policial", kind: "med", items: [{ item: "medkit", qty: 1 }] }
     ],
     loot: []
   }));
   baseList.push(mkHouse({
     id: "comisaria_shell", name: "Comisaría Shell",
-    x: 3440, y: 3470, w: 560, h: 420, floorStyle: "police", style: "police",
-    doors: [{ side: "north", pos: 3688, len: 68, locked: false }],
+    x: 3340, y: 3450, w: 760, h: 590, floorStyle: "police", style: "police",
+    doors: [{ side: "north", pos: 3686, len: 72, locked: false }],
+    interiorWalls: [
+      { x: 3358, y: 3760, w: 240, h: 16 },
+      { x: 3842, y: 3760, w: 240, h: 16 }
+    ],
     furniture: [
-      { x: 3560, y: 3610, w: 150, h: 30, kind: "counter" },
-      { x: 3790, y: 3660, w: 110, h: 32, kind: "table" }
+      { x: 3470, y: 3610, w: 160, h: 32, kind: "counter" },
+      { x: 3830, y: 3610, w: 140, h: 32, kind: "table" }
     ],
     shelves: [
-      { x: 3470, y: 3842, w: 130, h: 26, name: "Armero principal", kind: "ammo", items: [{ item: "ammo", qty: 18 }] },
-      { x: 3830, y: 3842, w: 130, h: 26, name: "Depósito táctico", kind: "ammo", items: [{ item: "ammo", qty: 12 }, { item: "bandage", qty: 1 }] }
+      { x: 3390, y: 3992, w: 145, h: 26, name: "Armero principal", kind: "ammo", items: [{ item: "ammo", qty: 18 }] },
+      { x: 3890, y: 3992, w: 145, h: 26, name: "Depósito táctico", kind: "ammo", items: [{ item: "ammo", qty: 12 }, { item: "bandage", qty: 1 }] }
     ],
     loot: []
   }));
@@ -385,43 +438,64 @@ export function createMirafloresBuildings() {
 
   let procPoliceCount = 0;
   let procCount = 0;
-  for (let tries = 0; tries < 1400 && procCount < 30; tries++) {
-    const wantPolice = procPoliceCount < 2 && procCount >= 5 && (tries % 17 === 0);
-    const w = wantPolice ? randInt(480, 560) : randInt(340, 440);
-    const h = wantPolice ? randInt(360, 420) : randInt(300, 380);
+  for (let tries = 0; tries < 1800 && procCount < 24; tries++) {
+    const wantPolice = procPoliceCount < 2 && procCount >= 4 && (tries % 17 === 0);
+    const w = wantPolice ? randInt(660, 760) : randInt(520, 660);
+    const h = wantPolice ? randInt(500, 560) : randInt(440, 540);
     let x, y, blockedSide = null;
-    const makeNeighbor = !wantPolice && procCount >= 2 && Math.random() < 0.52;
+    const makeNeighbor = !wantPolice && procCount >= 2 && Math.random() < 0.48;
     if (makeNeighbor) {
       const procOnly = baseList.filter((b) => b.id.startsWith("proc_b_"));
       const anchor = procOnly[randInt(0, procOnly.length - 1)];
       const side = randInt(0, 1); // 0 = derecha, 1 = izquierda (casas juntas en cuadra!)
-      const gap = randInt(12, 20);
+      const gap = randInt(16, 28);
       x = side === 0 ? (anchor.x + anchor.w + gap) : (anchor.x - w - gap);
       y = anchor.y;
       blockedSide = side === 0 ? "west" : "east";
-      if (isBlockedForBuilding({ x, y, w, h }, 8)) continue;
+      if (isBlockedForBuilding({ x, y, w, h }, 10)) continue;
     } else {
-      x = randInt(110, WORLD_W - w - 110);
-      y = randInt(110, WORLD_H - h - 110);
-      if (isBlockedForBuilding({ x, y, w, h }, 60)) continue;
+      x = randInt(90, WORLD_W - w - 90);
+      y = randInt(90, WORLD_H - h - 90);
+      if (isBlockedForBuilding({ x, y, w, h }, 56)) continue;
     }
 
     const sides = ["north", "south", "west", "east"].filter((s) => s !== blockedSide);
     const dSide = sides[randInt(0, sides.length - 1)];
-    const dLen = 64;
+    const dLen = 70;
     const dPos = (dSide === "north" || dSide === "south")
       ? Math.round(x + w / 2 - dLen / 2)
       : Math.round(y + h / 2 - dLen / 2);
-    const locked = wantPolice ? false : Math.random() < 0.32;
+    const locked = wantPolice ? false : Math.random() < 0.30;
+
+    // Muro interior con vano amplio (108px) para sombras estilo Darkwood dentro de cada casa!
+    const interiorWalls = [];
+    if (dSide === "north" || dSide === "south") {
+      const wy = Math.round(y + h * 0.5);
+      const gapW = 112;
+      const leftW = Math.round((w - 36 - gapW) / 2);
+      if (leftW > 60) {
+        interiorWalls.push({ x: x + 18, y: wy - 8, w: leftW, h: 16 });
+        interiorWalls.push({ x: x + 18 + leftW + gapW, y: wy - 8, w: leftW, h: 16 });
+      }
+    } else {
+      const wx = Math.round(x + w * 0.5);
+      const gapH = 112;
+      const topH = Math.round((h - 36 - gapH) / 2);
+      if (topH > 60) {
+        interiorWalls.push({ x: wx - 8, y: y + 18, w: 16, h: topH });
+        interiorWalls.push({ x: wx - 8, y: y + 18 + topH + gapH, w: 16, h: topH });
+      }
+    }
 
     const furn = [
-      { x: x + Math.round(w * 0.34), y: y + Math.round(h * 0.46), w: Math.round(w * 0.32), h: 30, kind: Math.random() < 0.5 ? "counter" : "table" }
+      { x: x + Math.round(w * 0.14), y: y + Math.round(h * 0.24), w: Math.round(w * 0.24), h: 32, kind: "counter" },
+      { x: x + Math.round(w * 0.62), y: y + Math.round(h * 0.68), w: Math.round(w * 0.24), h: 34, kind: "table" }
     ];
     const shelves = [];
     // Estante 1 (pared norte si no tiene puerta norte; si no, pared sur)
     if (dSide !== "north") {
       shelves.push({
-        x: x + 28, y: y + 24, w: Math.min(130, Math.round(w * 0.34)), h: 26,
+        x: x + 32, y: y + 24, w: Math.min(140, Math.round(w * 0.28)), h: 26,
         name: wantPolice ? "Armero policial" : "Estante principal",
         kind: wantPolice ? "ammo" : (Math.random() < 0.5 ? "wood" : "metal"),
         items: rollShelfItems(wantPolice)
@@ -429,7 +503,7 @@ export function createMirafloresBuildings() {
     }
     if (dSide !== "south") {
       shelves.push({
-        x: x + w - Math.min(130, Math.round(w * 0.34)) - 28, y: y + h - 48, w: Math.min(130, Math.round(w * 0.34)), h: 26,
+        x: x + w - Math.min(140, Math.round(w * 0.28)) - 32, y: y + h - 48, w: Math.min(140, Math.round(w * 0.28)), h: 26,
         name: wantPolice ? "Casillero táctico" : "Repisa trasera",
         kind: wantPolice ? "ammo" : (Math.random() < 0.25 ? "med" : "wood"),
         items: rollShelfItems(wantPolice)
@@ -437,7 +511,7 @@ export function createMirafloresBuildings() {
     }
     if (shelves.length === 0) {
       shelves.push({
-        x: x + 28, y: y + h - 48, w: 120, h: 26,
+        x: x + 32, y: y + h - 48, w: 130, h: 26,
         name: wantPolice ? "Armero policial" : "Estante interior",
         kind: wantPolice ? "ammo" : "wood",
         items: rollShelfItems(wantPolice)
@@ -454,6 +528,7 @@ export function createMirafloresBuildings() {
       floorStyle: wantPolice ? "police" : ["wood", "tile", "pizza"][randInt(0, 2)],
       style: wantPolice ? "police" : randInt(0, 2),
       doors: [{ side: dSide, pos: dPos, len: dLen, locked }],
+      interiorWalls,
       furniture: furn,
       shelves,
       loot: []

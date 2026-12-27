@@ -5,18 +5,21 @@
 // campana+zumbido + número romano en fuego que viaja a la esquina inferior izquierda,
 // sin botiquín en multijugador (reanimación por compañero sin que ninguno dispare) y marcador final "Aceptar el fin".
 
-import { buildAllSprites, DIRS_8, PAL } from "./az_sprites.js?v=20261227d";
+import { buildAllSprites, DIRS_8, PAL } from "./az_sprites.js?v=20261227g";
 import {
   WORLD_W, WORLD_H, AV_AREQUIPA, PARQUE_KENNEDY, CALLE_PIZZAS,
   LAMP_POSTS, PARK_TREES,
   createMirafloresBuildings, createPoliceBodies, createWorldWeapons, MirafloresChunkRenderer, drawBuildingRoof
-} from "./az_map.js?v=20261227d";
+} from "./az_map.js?v=20261227g";
 import {
   ROUNDS_W, ROUNDS_H, MALL_W, MALL_H, PATIO_RECT, MP_MAPS, WEAPON_CATALOG,
   createRoundsHouse, buildRoundsHouseCanvas, createMallMap, buildMallFloorCanvas, drawHologramWeapon, drawAmmoCrate
-} from "./az_rounds.js?v=20261227d";
-import { GreenLabLobby } from "./az_lobby.js?v=20261227d";
-import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227d";
+} from "./az_rounds.js?v=20261227g";
+import { GreenLabLobby } from "./az_lobby.js?v=20261227g";
+import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227g";
+import {
+  buildCulledOccluders, computeVisibilityPolygon, hasLightLineOfSight, renderDarkwoodLighting
+} from "./az_lighting.js?v=20261227g";
 
 const VIEW_W = 1280;
 const VIEW_H = 720;
@@ -718,6 +721,8 @@ function getRoundFurniture(fl = player.floor || 0) {
   return roundsHouse.furniture;
 }
 const [fogCanvas, fogCtx] = makeCanvas(VIEW_W, VIEW_H);
+const [lightMaskCanvas, lightMaskCtx] = makeCanvas(VIEW_W, VIEW_H);
+let lastLightOccluders = [];
 
 let gameMode = "auth"; // "auth" | "menu" | "lobby" | "solo" | "rounds"
 let unlocked = false, paused = false, bagOpen = false, shelfModalOpen = false, gameOver = false, launchingMatch = false;
@@ -1346,7 +1351,7 @@ function getCycleState() {
       detectDist: 290,
       wakeDist: 126,
       alertHold: 7.2,
-      soloCap: 88,
+      soloCap: 132,
       soloMaxSpecials: 10,
       soloSpecialChance: 0.28,
       soloSpawnInterval: 1.4
@@ -1404,10 +1409,10 @@ function getCycleState() {
     detectDist: 145 + nightFactor * 145,        // Día: 145px · Noche: 290px
     wakeDist: 66 + nightFactor * 60,            // Día: 66px · Noche: 126px
     alertHold: 3.8 + nightFactor * 3.4,         // Día: 3.8s · Noche: 7.2s
-    soloCap: Math.round(38 + nightFactor * 50), // Día: 38 · Noche: 88
+    soloCap: Math.round(68 + nightFactor * 64), // Día: 68 · Noche: 132
     soloMaxSpecials: Math.round(2 + nightFactor * 8), // Día: 2 · Noche: 10
-    soloSpecialChance: 0.06 + nightFactor * 0.22,     // Día: 6% · Noche: 28%
-    soloSpawnInterval: 4.6 - nightFactor * 3.2        // Día: 4.6s · Noche: 1.4s
+    soloSpecialChance: 0.05 + nightFactor * 0.19,     // Día: 5% · Noche: 24% (más zombies normales!)
+    soloSpawnInterval: 3.4 - nightFactor * 2.2        // Día: 3.4s · Noche: 1.2s
   };
 }
 function syncTimeHUD() {
@@ -1425,9 +1430,59 @@ function syncTimeHUD() {
   elTimePill.title = `Ciclo día/noche (5 min) · Próximo amanecer en ${Math.floor(remainSec / 60)}:${String(remainSec % 60).padStart(2, "0")}`;
 }
 
-// ---- VISIBILIDAD EN CONO + PATIO SOLEADO ----
+// ---- VISIBILIDAD EN CONO + POLÍGONO 2D DARKWOOD + PATIO SOLEADO ----
+function collectLightingGeometry(ox, oy, maxRange) {
+  const minX = ox - maxRange, minY = oy - maxRange;
+  const maxX = ox + maxRange, maxY = oy + maxRange;
+  const walls = [];
+  const openings = [];
+
+  if (gameMode === "rounds" && roundsHouse) {
+    const fl = player.floor || 0;
+    const baseWalls = getRoundWalls(fl);
+    for (let i = 0; i < baseWalls.length; i++) {
+      const wl = baseWalls[i];
+      if (wl.x <= maxX && wl.x + wl.w >= minX && wl.y <= maxY && wl.y + wl.h >= minY) {
+        walls.push({ x: wl.x, y: wl.y, w: wl.w, h: wl.h, isOccluder: true });
+      }
+    }
+    const doors = roundsHouse.doors || [];
+    for (let i = 0; i < doors.length; i++) {
+      const d = doors[i];
+      if ((d.floor || 0) !== fl) continue;
+      if (d.x > maxX || d.x + d.w < minX || d.y > maxY || d.y + d.h < minY) continue;
+      if (!d.open && !d.broken) walls.push({ x: d.x, y: d.y, w: d.w, h: d.h, isOccluder: true });
+      else openings.push(d);
+    }
+    const wins = roundsHouse.windows || [];
+    for (let i = 0; i < wins.length; i++) {
+      const wn = wins[i];
+      if ((wn.floor || 0) !== fl) continue;
+      if (wn.x <= maxX && wn.x + wn.w >= minX && wn.y <= maxY && wn.y + wn.h >= minY) openings.push(wn);
+    }
+  } else {
+    for (let i = 0; i < buildings.length; i++) {
+      const b = buildings[i];
+      if (b.x > maxX + 16 || b.x + b.w < minX - 16 || b.y > maxY + 16 || b.y + b.h < minY - 16) continue;
+      const bw = b.walls || [];
+      for (let j = 0; j < bw.length; j++) walls.push({ x: bw[j].x, y: bw[j].y, w: bw[j].w, h: bw[j].h, isOccluder: true });
+      const bd = b.doors || [];
+      for (let j = 0; j < bd.length; j++) {
+        const d = bd[j];
+        if (!d.open && !d.broken) walls.push({ x: d.x, y: d.y, w: d.w, h: d.h, isOccluder: true });
+        else openings.push(d);
+      }
+      const bwin = b.windows || [];
+      for (let j = 0; j < bwin.length; j++) openings.push(bwin[j]);
+      const bbr = b.breaches || [];
+      for (let j = 0; j < bbr.length; j++) openings.push(bbr[j]);
+    }
+  }
+
+  return buildCulledOccluders(ox, oy, maxRange, walls, openings);
+}
 function getBaseConeRange() {
-  const base = gameMode === "rounds" ? 450 : BASE_CONE_RANGE;
+  const base = gameMode === "rounds" ? 470 : BASE_CONE_RANGE + 50;
   return player.injuries.head ? base * 0.78 : base;
 }
 function getConeRange() {
@@ -1476,15 +1531,20 @@ function isPointInVision(wx, wy, pad = 20) {
   if (isInPatio(wx, wy)) return true;
   const ads = isAimingADS();
   if (gameMode === "rounds") return Math.hypot(wx - player.x, wy - player.y) <= (ads ? 340 : 680);
-  if (player.insideBuilding && !isExteriorVisibleFromBuilding(player.insideBuilding, wx, wy, pad)) return false;
-  const dx = wx - player.x, dy = wy - (player.y - 20);
+  const ox = player.x, oy = player.y - 22;
+  const dx = wx - ox, dy = wy - oy;
   const dist = Math.hypot(dx, dy);
   const cycle = getCycleState();
   const baseAmbient = FEET_LIGHT_R + (1 - cycle.nightFactor) * 420;
   const ambientR = ads ? baseAmbient * 0.5 : baseAmbient;
-  if (dist <= ambientR + pad) return true;
-  if (dist > getConeRange() + pad) return false;
-  return Math.abs(angleDiff(Math.atan2(dy, dx), player.aimAngle)) <= getConeHalfAngle() + 0.14;
+  const inRange = dist <= ambientR + pad || (dist <= getConeRange() + pad && Math.abs(angleDiff(Math.atan2(dy, dx), player.aimAngle)) <= getConeHalfAngle() + 0.14);
+  if (!inRange) return false;
+  if (player.insideBuilding && !isExteriorVisibleFromBuilding(player.insideBuilding, wx, wy, pad)) return false;
+  // Bloquear visión detrás de paredes sólidas usando los oclusores ya cacheados!
+  if (dist > 34 && lastLightOccluders && lastLightOccluders.length > 0 && !hasLightLineOfSight(ox, oy, wx, wy, lastLightOccluders)) {
+    return false;
+  }
+  return true;
 }
 // Auto-ataque en modo Joystick: detecta enemigos en línea de tiro O a quemarropa (evita zombies pegados sin disparar!)
 function hasZombieInSightline() {
@@ -1616,13 +1676,13 @@ function populateInitialZombies() {
     zombies.push(createSoloZombie("hulk", tankSpot.x, tankSpot.y, cycle));
   }
   const initialCap = cycle.soloCap;
-  while (zombies.length < initialCap && tries < 900) {
+  while (zombies.length < initialCap && tries < 1600) {
     tries++;
     const x = 160 + Math.random() * (WORLD_W - 320);
     const y = 160 + Math.random() * (WORLD_H - 320);
     if (Math.hypot(x - player.x, y - player.y) < 340) continue;
     if (pointHitsWorld(x, y, 22)) continue;
-    const type = zombies.length < 18 ? "normal" : pickRareType(cycle);
+    const type = zombies.length < 36 ? "normal" : pickRareType(cycle);
     zombies.push(createSoloZombie(type, x, y, cycle));
   }
 }
@@ -4614,106 +4674,64 @@ function render(now) {
     for (let i = 0; i < drizzle.length; i++) { const d = drizzle[i]; ctx.fillStyle = `rgba(148,212,222,${d.alpha})`; ctx.fillRect(Math.round(d.x), Math.round(d.y), 1, d.len); }
   }
 
-  // ---- LINTERNA EN CONO + CICLO DÍA/NOCHE + ¡PATIO SOLEADO! (también cuando estás caído!) ----
+  // ---- ILUMINACIÓN 2D ESTILO DARKWOOD (2D VISIBILITY POLYGON · CERO ctx.filter BLUR!) ----
   const cycle = getCycleState();
   const nf = cycle.nightFactor;
   const fx = psx, fy = psy - 38;
+  const ox = player.x;
+  const oy = player.y - 24;
   const ads = isAimingADS();
   const range = getConeRange();
   const cAng = player.aimAngle + (player.injuries.head ? Math.sin(now * 0.008) * 0.07 : 0);
+  const baseFeet = gameMode === "rounds" ? (player.downed ? 190 : (player.dead ? 390 : 215)) : (player.downed ? 140 : FEET_LIGHT_R + 18);
+  const rawFeetR = baseFeet + (player.downed ? 0 : (1 - nf) * (gameMode === "rounds" ? 160 : 260));
+  const feetR = ads && !player.downed && !player.dead ? rawFeetR * 0.55 : rawFeetR;
+  const maxLightRange = Math.max(range * 1.06, feetR + 24);
 
-  // ¡Cuando estás caído AÚN mantienes el campo de visión limitado!
-  fogCtx.clearRect(0, 0, VIEW_W, VIEW_H);
-  fogCtx.globalCompositeOperation = "source-over";
+  // Culling por distancia + oclusión (ventanas, puertas abiertas/rotas y brechas dejan pasar rayos!)
+  const occluders = collectLightingGeometry(ox, oy, maxLightRange);
+  lastLightOccluders = occluders;
+  const visPoly = computeVisibilityPolygon(ox, oy, maxLightRange, occluders);
+
+  let darkStyle;
   if (gameMode === "rounds") {
     const r = Math.round(14 - nf * 10);
     const gC = Math.round(28 - nf * 18);
     const bC = Math.round(22 - nf * 8);
-    const a = player.downed ? 0.90 : (0.28 + nf * 0.58);
-    fogCtx.fillStyle = `rgba(${r}, ${gC}, ${bC}, ${a.toFixed(2)})`;
+    const a = player.downed ? 0.90 : (0.34 + nf * 0.58);
+    darkStyle = `rgba(${r}, ${gC}, ${bC}, ${a.toFixed(2)})`;
+  } else if (player.insideBuilding) {
+    // Dentro de una casa: exterior oscuro salvo a través de ventanas, puertas abiertas o brechas!
+    darkStyle = player.downed ? "rgba(4, 6, 12, 0.96)" : "rgba(4, 6, 12, 0.94)";
   } else {
     const r = Math.round(24 - nf * 18);
     const gC = Math.round(38 - nf * 30);
     const bC = Math.round(58 - nf * 38);
-    const a = player.downed ? 0.92 : (0.24 + nf * 0.70);
-    fogCtx.fillStyle = `rgba(${r}, ${gC}, ${bC}, ${a.toFixed(2)})`;
+    const a = player.downed ? 0.92 : (0.28 + nf * 0.68);
+    darkStyle = `rgba(${r}, ${gC}, ${bC}, ${a.toFixed(2)})`;
   }
-  fogCtx.fillRect(0, 0, VIEW_W, VIEW_H);
-  const wispScale = 0.35 + nf * 0.65;
-  fogWisps.forEach((fw) => {
-    const cxW = fw.x + fw.w / 2;
-    const rg = fogCtx.createRadialGradient(cxW, fw.y, 4, cxW, fw.y, fw.w * 0.55);
-    rg.addColorStop(0, `rgba(56,82,108,${(0.22 * wispScale).toFixed(2)})`);
-    rg.addColorStop(0.55, `rgba(42,62,86,${(0.09 * wispScale).toFixed(2)})`);
-    rg.addColorStop(1, "rgba(42,62,86,0)");
-    fogCtx.fillStyle = rg; fogCtx.fillRect(cxW - fw.w * 0.6, fw.y - fw.h, fw.w * 1.2, fw.h * 2);
+
+  const patioOn = gameMode === "rounds" && roundsHouse && roundsHouse.mapId === "mansion";
+  renderDarkwoodLighting(ctx, fogCanvas, fogCtx, lightMaskCanvas, lightMaskCtx, {
+    viewW: VIEW_W,
+    viewH: VIEW_H,
+    camX: cx,
+    camY: cy,
+    ox,
+    oy,
+    aimAngle: cAng,
+    coneRange: range,
+    coneHalfAngle: getConeHalfAngle(),
+    feetR,
+    poly: visPoly,
+    darkStyle,
+    fogWisps,
+    wispScale: 0.35 + nf * 0.65,
+    coneStrength: ads ? 0.98 : (0.56 + nf * 0.44),
+    showCone: !player.downed && !player.dead,
+    patioRect: patioOn ? PATIO_RECT : null,
+    patioAlpha: patioOn ? (0.98 - nf * 0.42) : 0
   });
-  fogCtx.globalCompositeOperation = "destination-out";
-
-  // ¡Recorte solar sobre el Patio Soleado (solo en La Mansión)!
-  if (gameMode === "rounds" && roundsHouse && roundsHouse.mapId === "mansion") {
-    const patioAlpha = (0.98 - nf * 0.42).toFixed(2);
-    fogCtx.fillStyle = `rgba(0,0,0,${patioAlpha})`;
-    fogCtx.fillRect(PATIO_RECT.x - cx, PATIO_RECT.y - cy, PATIO_RECT.w, PATIO_RECT.h);
-  }
-
-  const baseFeet = gameMode === "rounds" ? (player.downed ? 190 : (player.dead ? 390 : 225)) : (player.downed ? 140 : FEET_LIGHT_R);
-  const rawFeetR = baseFeet + (player.downed ? 0 : (1 - nf) * (gameMode === "rounds" ? 180 : 280));
-  const feetR = ads && !player.downed && !player.dead ? rawFeetR * 0.5 : rawFeetR;
-  const feetG = fogCtx.createRadialGradient(fx, fy + 18, 12, fx, fy + 18, feetR);
-  feetG.addColorStop(0, "rgba(0,0,0,0.95)"); feetG.addColorStop(1, "rgba(0,0,0,0)");
-  fogCtx.fillStyle = feetG; fogCtx.beginPath(); fogCtx.arc(fx, fy + 18, feetR, 0, Math.PI * 2); fogCtx.fill();
-
-  if (!player.downed && !player.dead) {
-    const halfAng = getConeHalfAngle();
-    const coneStrength = ads ? 0.96 : (0.42 + nf * 0.58);
-    [{ s: halfAng + 0.14, p: 0.24, r: 1.04 }, { s: halfAng + 0.06, p: 0.52, r: 1.02 }, { s: halfAng, p: 1.0, r: 1.0 }].forEach((cp) => {
-      const rp = range * cp.r;
-      const pEff = cp.p * coneStrength;
-      const cg = fogCtx.createRadialGradient(fx, fy, 10, fx, fy, rp);
-      cg.addColorStop(0, `rgba(0,0,0,${pEff.toFixed(2)})`); cg.addColorStop(0.55, `rgba(0,0,0,${(pEff * 0.86).toFixed(2)})`);
-      cg.addColorStop(0.84, `rgba(0,0,0,${(pEff * 0.36).toFixed(2)})`); cg.addColorStop(1, "rgba(0,0,0,0)");
-      fogCtx.fillStyle = cg; fogCtx.beginPath(); fogCtx.moveTo(fx, fy); fogCtx.arc(fx, fy, rp, cAng - cp.s, cAng + cp.s); fogCtx.closePath(); fogCtx.fill();
-    });
-  }
-  fogCtx.globalCompositeOperation = "source-over";
-  ctx.drawImage(fogCanvas, 0, 0);
-
-  // ¡Dentro de un edificio en Solo: NO ves el exterior salvo a través de ventanas, puertas abiertas o brechas!
-  if (gameMode === "solo" && player.insideBuilding) {
-    const b = player.insideBuilding;
-    fogCtx.clearRect(0, 0, VIEW_W, VIEW_H);
-    fogCtx.globalCompositeOperation = "source-over";
-    fogCtx.fillStyle = "rgba(4, 6, 12, 0.97)";
-    fogCtx.fillRect(0, 0, VIEW_W, VIEW_H);
-    fogCtx.globalCompositeOperation = "destination-out";
-    fogCtx.fillStyle = "rgba(0,0,0,1)";
-    fogCtx.fillRect(b.x - cx - 4, b.y - cy - 4, b.w + 8, b.h + 8);
-    const cutOpening = (op, len) => {
-      const ocx = op.x + op.w / 2 - cx;
-      const ocy = op.y + op.h / 2 - cy;
-      const nx = op.nx ?? (op.side === "west" ? -1 : (op.side === "east" ? 1 : 0));
-      const ny = op.ny ?? (op.side === "north" ? -1 : (op.side === "south" ? 1 : 0));
-      if (nx === 0 && ny === 0) return;
-      const ang = Math.atan2(ny, nx);
-      const og = fogCtx.createRadialGradient(ocx, ocy, 8, ocx, ocy, len);
-      og.addColorStop(0, "rgba(0,0,0,1)");
-      og.addColorStop(0.62, "rgba(0,0,0,0.88)");
-      og.addColorStop(1, "rgba(0,0,0,0)");
-      fogCtx.fillStyle = og;
-      fogCtx.beginPath();
-      fogCtx.moveTo(ocx - ny * 26, ocy + nx * 26);
-      fogCtx.arc(ocx, ocy, len, ang - 0.56, ang + 0.56);
-      fogCtx.lineTo(ocx + ny * 26, ocy - nx * 26);
-      fogCtx.closePath();
-      fogCtx.fill();
-    };
-    if (b.windows) b.windows.forEach((wn) => cutOpening(wn, 250));
-    if (b.doors) b.doors.forEach((d) => { if (d.open || d.broken) cutOpening(d, 210); });
-    if (b.breaches) b.breaches.forEach((br) => cutOpening(br, 240));
-    fogCtx.globalCompositeOperation = "source-over";
-    ctx.drawImage(fogCanvas, 0, 0);
-  }
 
   // ¡SEÑAL DE AUXILIO (VISIBLE SOBRE LA NIEBLA) PARA REANIMAR COMPAÑEROS CAÍDOS!
   if (gameMode === "rounds") {
