@@ -5,21 +5,22 @@
 // campana+zumbido + número romano en fuego que viaja a la esquina inferior izquierda,
 // sin botiquín en multijugador (reanimación por compañero sin que ninguno dispare) y marcador final "Aceptar el fin".
 
-import { buildAllSprites, DIRS_8, PAL } from "./az_sprites.js?v=20261227g";
+import { buildAllSprites, DIRS_8, PAL } from "./az_sprites.js?v=20261227h";
 import {
   WORLD_W, WORLD_H, AV_AREQUIPA, PARQUE_KENNEDY, CALLE_PIZZAS,
   LAMP_POSTS, PARK_TREES,
   createMirafloresBuildings, createPoliceBodies, createWorldWeapons, MirafloresChunkRenderer, drawBuildingRoof
-} from "./az_map.js?v=20261227g";
+} from "./az_map.js?v=20261227h";
 import {
   ROUNDS_W, ROUNDS_H, MALL_W, MALL_H, PATIO_RECT, MP_MAPS, WEAPON_CATALOG,
   createRoundsHouse, buildRoundsHouseCanvas, createMallMap, buildMallFloorCanvas, drawHologramWeapon, drawAmmoCrate
-} from "./az_rounds.js?v=20261227g";
-import { GreenLabLobby } from "./az_lobby.js?v=20261227g";
-import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227g";
+} from "./az_rounds.js?v=20261227h";
+import { GreenLabLobby } from "./az_lobby.js?v=20261227h";
+import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227h";
 import {
   buildCulledOccluders, computeVisibilityPolygon, hasLightLineOfSight, renderDarkwoodLighting
-} from "./az_lighting.js?v=20261227g";
+} from "./az_lighting.js?v=20261227h";
+import { AzAudioEngine } from "./az_audio.js?v=20261227h";
 
 const VIEW_W = 1280;
 const VIEW_H = 720;
@@ -117,7 +118,6 @@ ctx.imageSmoothingEnabled = false;
 
 const elHoloPanel = document.getElementById("az-holo-panel");
 const elHoloBodyWrap = document.getElementById("az-holo-body-wrap");
-const elHoloLungs = document.getElementById("holo-lungs");
 const elHoloZones = {
   head: document.getElementById("holo-head"),
   torso: document.getElementById("holo-torso"),
@@ -260,7 +260,6 @@ const elPauseKicker = document.getElementById("az-pause-kicker");
 const elPauseStats = document.getElementById("az-pause-stats");
 const elResumeBtn = document.getElementById("az-resume-btn");
 const elPauseJoyBtn = document.getElementById("az-pause-joy-btn");
-const elPauseBagBtn = document.getElementById("az-pause-bag-btn");
 const elPauseRestartBtn = document.getElementById("az-pause-restart-btn");
 const elPauseMenuBtn = document.getElementById("az-pause-menu-btn");
 
@@ -326,102 +325,31 @@ function rectHitsCircle(r, cx, cy, cr) {
   return cx + cr > r.x && cx - cr < r.x + r.w && cy + cr > r.y && cy - cr < r.y + r.h;
 }
 
-// ---- SFX PROCEDURALES ----
-let audioCtx = null;
-function ensureAudio() {
-  if (!audioCtx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (AC) audioCtx = new AC();
-  }
-  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
-}
-function playTone(type, f1, f2, dur, vol) {
-  ensureAudio();
-  if (!audioCtx) return;
-  const t = audioCtx.currentTime;
-  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-  o.type = type; o.frequency.setValueAtTime(f1, t);
-  o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + dur + 0.02);
-}
-function playGunshot(weaponId = "pistol") {
-  ensureAudio();
-  if (!audioCtx) return;
-  const t = audioCtx.currentTime;
-  const heavy = weaponId === "shotgun" || weaponId === "autoshot" || weaponId === "sniper";
-  const fast = weaponId === "smg" || weaponId === "lmg" || weaponId === "burst";
-  const len = weaponId === "sniper" ? 0.28 : (heavy ? 0.22 : (fast ? 0.1 : 0.14));
-  const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * len), audioCtx.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.24));
-  const src = audioCtx.createBufferSource(); src.buffer = buf;
-  const f = audioCtx.createBiquadFilter(); f.type = "bandpass";
-  f.frequency.setValueAtTime(weaponId === "sniper" ? 480 : (heavy ? 640 : 1180), t);
-  f.frequency.exponentialRampToValueAtTime(weaponId === "sniper" ? 110 : 220, t + len * 0.85);
-  const g = audioCtx.createGain(); g.gain.setValueAtTime(weaponId === "sniper" ? 0.36 : (heavy ? 0.32 : 0.24), t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + len);
-  src.connect(f).connect(g).connect(audioCtx.destination); src.start(t);
-  playTone("triangle", weaponId === "sniper" ? 95 : (weaponId === "revolver" ? 130 : 160), 34, weaponId === "sniper" ? 0.18 : 0.11, weaponId === "sniper" ? 0.28 : 0.22);
-}
-function playSuspenseBell() {
-  ensureAudio();
-  if (!audioCtx) return;
-  const t = audioCtx.currentTime;
-  [110, 220, 293.6, 466.16, 659.25].forEach((hz, idx) => {
-    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.type = idx === 0 ? "sawtooth" : (idx % 2 === 0 ? "triangle" : "sine");
-    o.frequency.setValueAtTime(hz, t);
-    o.frequency.exponentialRampToValueAtTime(hz * 0.96, t + 1.15);
-    const amp = idx === 0 ? 0.18 : 0.14 / (idx * 0.65 + 1);
-    g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(amp, t + 0.015);
-    g.gain.exponentialRampToValueAtTime(0.0008, t + (idx === 0 ? 1.2 : 1.05));
-    o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + 1.25);
-  });
-}
-// Campana + zumbido grave inquietante al cambiar de ronda!
-function playRoundBellAndHum() {
-  ensureAudio();
-  if (!audioCtx) return;
-  const t = audioCtx.currentTime;
-  // Campana metálica resonante
-  [196, 392, 587.33, 880].forEach((hz, i) => {
-    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.type = i % 2 === 0 ? "sine" : "triangle";
-    o.frequency.setValueAtTime(hz, t);
-    o.frequency.exponentialRampToValueAtTime(hz * 0.98, t + 2.1);
-    g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(0.16 / (i + 1), t + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0008, t + 2.2);
-    o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + 2.25);
-  });
-  // Zumbido grave
-  const drone = audioCtx.createOscillator(), dg = audioCtx.createGain(), df = audioCtx.createBiquadFilter();
-  drone.type = "sawtooth"; drone.frequency.setValueAtTime(58, t); drone.frequency.exponentialRampToValueAtTime(46, t + 2.4);
-  df.type = "lowpass"; df.frequency.setValueAtTime(190, t);
-  dg.gain.setValueAtTime(0.001, t);
-  dg.gain.linearRampToValueAtTime(0.14, t + 0.25);
-  dg.gain.exponentialRampToValueAtTime(0.001, t + 2.5);
-  drone.connect(df).connect(dg).connect(audioCtx.destination); drone.start(t); drone.stop(t + 2.55);
-}
-const playDryClick = () => playTone("square", 920, 320, 0.04, 0.07);
-const playDoorSfx = (broken) => playTone(broken ? "sawtooth" : "triangle", broken ? 190 : 280, broken ? 45 : 130, broken ? 0.22 : 0.1, broken ? 0.2 : 0.1);
-const playBuySfx = () => { playTone("triangle", 520, 760, 0.08, 0.12); setTimeout(() => playTone("triangle", 760, 1080, 0.12, 0.11), 70); };
-const playReloadSfx = () => { playTone("sawtooth", 380, 180, 0.08, 0.06); setTimeout(() => playTone("sawtooth", 640, 940, 0.09, 0.07), 380); };
-const playLootSfx = () => playTone("triangle", 520, 860, 0.1, 0.09);
-const playSlideSfx = () => playTone("sine", 240, 95, 0.22, 0.09);
+// ---- MOTOR DE AUDIO (AZ/audio/* + fade-in/fade-out >= 0.1s en TODO) ----
+const azAudio = new AzAudioEngine(elLobbyMusic, elRoundsMusic);
+function ensureAudio() { azAudio.ensureContext(); }
+function playTone(type, f1, f2, dur, vol) { azAudio.playTone(type, f1, f2, dur, vol); }
+function playGunshot(weaponId = "pistol") { azAudio.playGunshot(weaponId); }
+function playRoundCompleteSfx() { azAudio.playRoundComplete(); }
+function playSuspenseBell() { azAudio.playSuspenseBell(); }
+function playRoundBellAndHum() { azAudio.playRoundBellAndHum(); }
+const playDryClick = () => playTone("square", 920, 320, 0.24, 0.06);
+const playDoorSfx = (broken) => playTone(broken ? "sawtooth" : "triangle", broken ? 190 : 280, broken ? 45 : 130, broken ? 0.30 : 0.24, broken ? 0.18 : 0.09);
+const playBuySfx = () => { playTone("triangle", 520, 760, 0.24, 0.10); setTimeout(() => playTone("triangle", 760, 1080, 0.26, 0.09), 90); };
+const playReloadSfx = () => { playTone("sawtooth", 380, 180, 0.24, 0.05); setTimeout(() => playTone("sawtooth", 640, 940, 0.24, 0.06), 360); };
+const playLootSfx = () => playTone("triangle", 520, 860, 0.24, 0.08);
+const playSlideSfx = () => playTone("sine", 240, 95, 0.28, 0.08);
 const playHitSfx = (dead, spec, headshot) => {
-  if (headshot) playTone("sine", 1180, 560, 0.09, 0.14);
-  playTone(spec ? "sawtooth" : "triangle", dead ? 170 : 260, dead ? 45 : 100, dead ? 0.16 : 0.07, dead ? 0.16 : 0.09);
+  if (headshot) playTone("sine", 1180, 560, 0.24, 0.11);
+  playTone(spec ? "sawtooth" : "triangle", dead ? 170 : 260, dead ? 45 : 100, dead ? 0.26 : 0.24, dead ? 0.13 : 0.08);
 };
-const playHurtSfx = () => playTone("sawtooth", 140, 44, 0.2, 0.16);
-const playReviveSfx = () => { playTone("sine", 260, 520, 0.22, 0.14); setTimeout(() => playTone("triangle", 520, 780, 0.26, 0.13), 180); };
+const playHurtSfx = () => playTone("sawtooth", 140, 44, 0.28, 0.13);
+const playReviveSfx = () => { playTone("sine", 260, 520, 0.28, 0.12); setTimeout(() => playTone("triangle", 520, 780, 0.32, 0.11), 180); };
 const playTankStompSfx = (dist) => {
   const vol = Math.max(0.015, Math.min(0.14, 0.14 * (1 - dist / 460)));
-  playTone("sine", 78, 30, 0.18, vol);
+  playTone("sine", 78, 30, 0.28, vol);
 };
-const playSpecialCue = () => playTone("sawtooth", 90, 54, 0.36, 0.08);
+const playSpecialCue = () => playTone("sawtooth", 90, 54, 0.42, 0.08);
 
 // ---- MODO DE CONTROLES ----
 function detectTouchDefault() {
@@ -486,75 +414,39 @@ function applyJoyConfig(cfg = joyCfg) {
   if (elJoyRxVal) elJoyRxVal.textContent = `${joyCfg.rx}px`;
   if (elJoyRyVal) elJoyRyVal.textContent = `${joyCfg.ry}px`;
 }
-// ---- MÚSICA "Start_AZ" EN EL LOBBY MULTIJUGADOR ----
-const LOBBY_MUSIC_CANDIDATES = ["audio/Start_AZ.mp3", "Start_AZ.mp3", "audio/Start_AZ.ogg", "Start_AZ.ogg"];
-let lobbyMusicIdx = 0;
+// ---- MÚSICA MENÚ/LOBBY ("Menu start en AZ.mp3") & RONDAS ("Ambiente_rondas") ----
 let lobbyMusicMuted = false;
 try { lobbyMusicMuted = localStorage.getItem(STORAGE_LOBBY_MUSIC) === "0"; } catch {}
+azAudio.setMusicMuted(lobbyMusicMuted);
 function syncLobbyMusicBtn() {
   if (!elBtnLobbyMusic) return;
   elBtnLobbyMusic.textContent = lobbyMusicMuted ? "🔇 Música" : "🔊 Música";
   elBtnLobbyMusic.classList.toggle("muted", lobbyMusicMuted);
 }
-if (elLobbyMusic) {
-  elLobbyMusic.volume = 0.42;
-  elLobbyMusic.src = LOBBY_MUSIC_CANDIDATES[0];
-  elLobbyMusic.addEventListener("error", () => {
-    lobbyMusicIdx++;
-    if (lobbyMusicIdx < LOBBY_MUSIC_CANDIDATES.length) {
-      elLobbyMusic.src = LOBBY_MUSIC_CANDIDATES[lobbyMusicIdx];
-      if (gameMode === "lobby" && !lobbyMusicMuted) elLobbyMusic.play().catch(() => {});
-    }
-  });
-}
 function startLobbyMusic() {
   syncLobbyMusicBtn();
-  if (!elLobbyMusic || lobbyMusicMuted || lobbyMusicIdx >= LOBBY_MUSIC_CANDIDATES.length) return;
-  try {
-    if (elLobbyMusic.paused) elLobbyMusic.play().catch(() => {});
-  } catch {}
+  azAudio.startMenuMusic();
 }
-function stopLobbyMusic() {
-  if (!elLobbyMusic) return;
-  try { elLobbyMusic.pause(); elLobbyMusic.currentTime = 0; } catch {}
-}
-
-// ---- MÚSICA "Ambiente_rondas" AL ENTRAR A PARTIDA POR RONDAS ----
-const ROUNDS_MUSIC_CANDIDATES = ["audio/Ambiente_rondas.mp3", "Ambiente_rondas.mp3", "audio/Ambiente_rondas.ogg", "Ambiente_rondas.ogg"];
-let roundsMusicIdx = 0;
-if (elRoundsMusic) {
-  elRoundsMusic.volume = 0.36;
-  elRoundsMusic.src = ROUNDS_MUSIC_CANDIDATES[0];
-  elRoundsMusic.addEventListener("error", () => {
-    roundsMusicIdx++;
-    if (roundsMusicIdx < ROUNDS_MUSIC_CANDIDATES.length) {
-      elRoundsMusic.src = ROUNDS_MUSIC_CANDIDATES[roundsMusicIdx];
-      if (gameMode === "rounds" && !lobbyMusicMuted) elRoundsMusic.play().catch(() => {});
-    }
-  });
-}
-function startRoundsMusic() {
-  if (!elRoundsMusic || lobbyMusicMuted || roundsMusicIdx >= ROUNDS_MUSIC_CANDIDATES.length) return;
-  try {
-    if (elRoundsMusic.paused) elRoundsMusic.play().catch(() => {});
-  } catch {}
-}
-function stopRoundsMusic() {
-  if (!elRoundsMusic) return;
-  try { elRoundsMusic.pause(); elRoundsMusic.currentTime = 0; } catch {}
-}
+function stopLobbyMusic() { azAudio.stopMenuMusic(false); }
+function startRoundsMusic() { azAudio.startRoundsMusic(); }
+function stopRoundsMusic() { azAudio.stopRoundsMusic(true); }
 
 if (elBtnLobbyMusic) {
   elBtnLobbyMusic.addEventListener("click", () => {
     lobbyMusicMuted = !lobbyMusicMuted;
     try { localStorage.setItem(STORAGE_LOBBY_MUSIC, lobbyMusicMuted ? "0" : "1"); } catch {}
     syncLobbyMusicBtn();
-    if (lobbyMusicMuted) { stopLobbyMusic(); stopRoundsMusic(); }
-    else if (gameMode === "lobby") startLobbyMusic();
-    else if (gameMode === "rounds") startRoundsMusic();
+    azAudio.setMusicMuted(lobbyMusicMuted);
   });
 }
 syncLobbyMusicBtn();
+const unlockAudioOnce = () => {
+  ensureAudio();
+  if ((gameMode === "menu" || gameMode === "lobby") && !lobbyMusicMuted) azAudio.startMenuMusic();
+  else if (gameMode === "rounds" && !lobbyMusicMuted) azAudio.startRoundsMusic();
+};
+window.addEventListener("pointerdown", unlockAudioOnce, { once: true, passive: true });
+window.addEventListener("keydown", unlockAudioOnce, { once: true, passive: true });
 
 // ---- TECLAS REASIGNABLES (APARTADO TECLADO EN AJUSTES) ----
 const DEFAULT_KEYBINDS = {
@@ -767,7 +659,7 @@ let reviveProgress = 0;      // 0..1 progreso de reanimación
 const player = {
   x: 2780, y: 2220, floor: 0, floorCd: 0,
   hp: 100, maxHp: 100, stamina: 100, maxStamina: 100, exhausted: false,
-  hurtTimer: 0, knockVx: 0, knockVy: 0,
+  hurtTimer: 0, timeSinceDamage: 0, regenHudTimer: 0, knockVx: 0, knockVy: 0,
   slideTimer: 0, slideCd: 0, slideVx: 0, slideVy: 0,
   downed: false, dead: false, downCount: 0, reviveTimer: 0, bleedOutTimer: 0,
   dir: "down", aimAngle: -Math.PI / 2, moving: false, running: false,
@@ -944,7 +836,9 @@ function handleGamePacket(msg) {
     if (remotePeers[msg.id]) remotePeers[msg.id].muzzleTimer = 0.06;
   } else if (msg.ev === "door_open") {
     const d = roundsHouse.doors.find((item) => item.id === msg.doorId);
-    if (d && !d.open) { d.open = true; d.locked = false; syncDoorCosts(); playDoorSfx(false); }
+    if (d && onRoundsDoorOpened(d)) { playDoorSfx(d.kind === "barricade"); }
+  } else if (msg.ev === "round_clear" && !isMpHost()) {
+    playRoundCompleteSfx();
   } else if (msg.ev === "round_start" && !isMpHost()) {
     roundNum = msg.round;
     if (player.dead) respawnLocalForNextRound();
@@ -959,12 +853,10 @@ function handleGamePacket(msg) {
       syncHUD();
     }
     if (Array.isArray(msg.d)) {
-      let openedAny = false;
       msg.d.forEach((did) => {
         const d = roundsHouse.doors.find((item) => item.id === did);
-        if (d && !d.open) { d.open = true; d.locked = false; openedAny = true; }
+        if (d && !d.open) onRoundsDoorOpened(d);
       });
-      if (openedAny) syncDoorCosts();
     }
     if (Array.isArray(msg.list)) {
       const byUid = new Map(zombies.map((z) => [z.uid, z]));
@@ -1193,6 +1085,30 @@ function isLineBlockedByClosedWall(x1, y1, x2, y2, step = 18, floor = 0) {
   return false;
 }
 
+// Abre una puerta multijugador limpiando colisiones y reactivando zombies que quedaron atascados o vagando
+function onRoundsDoorOpened(d) {
+  if (!d) return false;
+  const wasClosed = !d.open;
+  d.open = true;
+  d.locked = false;
+  syncDoorCosts();
+  const cx = d.x + d.w * 0.5;
+  const cy = d.y + d.h * 0.5;
+  const horiz = d.w > d.h;
+  for (let i = 0; i < zombies.length; i++) {
+    const z = zombies[i];
+    if (z.state === "entering_window") continue;
+    z.stuckTime = 0;
+    z.steerHold = 0;
+    if (z.state === "wandering") z.state = "chasing";
+    if (Math.abs(z.x - cx) < (d.w * 0.5 + 34) && Math.abs(z.y - cy) < (d.h * 0.5 + 34)) {
+      if (horiz) z.x += (cx - z.x) * 0.35;
+      else z.y += (cy - z.y) * 0.35;
+    }
+  }
+  return wasClosed;
+}
+
 // Navegación por habitaciones en La Mansión (8 zonas, solo cruza puertas ABIERTAS!)
 function getRoundsRoom(x, y) {
   if (y < 510) {
@@ -1223,7 +1139,18 @@ function getNextRoundsDoorway(sx, sy, tx, ty) {
       const next = a === cur.room ? b : (b === cur.room ? a : null);
       if (!next || visited.has(next)) continue;
       const first = cur.firstDoor || d;
-      if (next === toR) return { x: first.x + first.w / 2, y: first.y + first.h / 2 };
+      if (next === toR) {
+        const cx = first.x + first.w / 2;
+        const cy = first.y + first.h / 2;
+        const horiz = first.w > first.h;
+        // Apuntar 52px más allá del umbral para que zombies y Coloso crucen sin trabarse!
+        if (horiz) {
+          const push = sy < cy ? 52 : -52;
+          return { x: cx, y: Math.abs(sx - cx) > 30 ? (sy < cy ? cy - 28 : cy + 28) : (cy + push) };
+        }
+        const push = sx < cx ? 52 : -52;
+        return { x: Math.abs(sy - cy) > 30 ? (sx < cx ? cx - 28 : cx + 28) : (cx + push), y: cy };
+      }
       visited.add(next);
       queue.push({ room: next, firstDoor: first });
     }
@@ -1530,7 +1457,7 @@ function isPointInVision(wx, wy, pad = 20) {
   if (gameMode === "rounds" && player.downed) return Math.hypot(wx - player.x, wy - player.y) <= 215;
   if (isInPatio(wx, wy)) return true;
   const ads = isAimingADS();
-  if (gameMode === "rounds") return Math.hypot(wx - player.x, wy - player.y) <= (ads ? 340 : 680);
+  if (gameMode === "rounds") return Math.hypot(wx - player.x, wy - player.y) <= (ads ? 370 : 740);
   const ox = player.x, oy = player.y - 22;
   const dx = wx - ox, dy = wy - oy;
   const dist = Math.hypot(dx, dy);
@@ -1741,8 +1668,8 @@ function queueRound(n) {
     const j = Math.floor(Math.random() * (i + 1));
     [spawnQueue[i], spawnQueue[j]] = [spawnQueue[j], spawnQueue[i]];
   }
-  // ¡No spawnean al segundo de aparecer! Pausa inicial antes de que empiecen a entrar por las ventanas.
-  spawnTick = n === 1 ? 4.5 : 2.6;
+  // ¡Breve pausa inicial antes de que empiecen a entrar por las ventanas!
+  spawnTick = n === 1 ? 1.8 : 1.5;
   playRoundBellAndHum();
   triggerRoundBanner(n);
   if (colossusCount > 0) showSpecialAlert(`¡${colossusCount} COLOSO${colossusCount > 1 ? "S" : ""}!`);
@@ -2120,8 +2047,8 @@ function hideAllScreens() {
   joyModalOpen = false;
 }
 function goToStartScreen() {
-  stopLobbyMusic();
   stopRoundsMusic();
+  azAudio.updateFootsteps({ moving: false, disabled: true });
   clearLoadingBarrierTimers();
   loadBarrierActive = false; loadCompleteCb = null;
   if (lobby) lobby.leave();
@@ -2139,6 +2066,7 @@ function goToStartScreen() {
   if (elBlinkOverlay) { elBlinkOverlay.classList.add("hidden"); elBlinkOverlay.classList.remove("animating"); }
   if (elStartScreen) elStartScreen.classList.remove("hidden");
   applyControlMode(controlMode);
+  startLobbyMusic();
   ctx.fillStyle = "#040c09"; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 }
 function toggleBag(force) {
@@ -2178,6 +2106,8 @@ function resetPlayerCommon(x, y, isMp) {
   stopLobbyMusic();
   player.x = x; player.y = y; player.floor = 0; player.floorCd = 0;
   player.hp = player.maxHp; player.stamina = player.maxStamina; player.exhausted = false; exhaustStartTime = 0;
+  player.timeSinceDamage = 0; player.regenHudTimer = 0;
+  azAudio.updateFootsteps({ moving: false, disabled: true });
   if (elHoloPanel) elHoloPanel.classList.remove("exhausted");
   if (elHoloBodyWrap) elHoloBodyWrap.classList.remove("zoom-chest");
   if (elBleedVignette) { elBleedVignette.classList.add("hidden"); elBleedVignette.style.opacity = "0"; }
@@ -2702,8 +2632,9 @@ function interactAction() {
     const d = findNearestDoor();
     if (d && !d.open) {
       if (points < d.cost) { playDryClick(); showSpecialAlert(`Necesitas ${d.cost} pts`); return; }
-      points -= d.cost; d.open = true; d.locked = false;
-      syncDoorCosts();
+      points -= d.cost;
+      onRoundsDoorOpened(d);
+      zombieSyncTimer = 0;
       playDoorSfx(d.kind === "barricade"); playBuySfx(); showSpecialAlert(d.kind === "barricade" ? `${d.name} despejada` : `${d.name} abierta`);
       if (lobby) lobby.sendGamePacket({ ev: "door_open", doorId: d.id });
       syncHUD();
@@ -3320,7 +3251,6 @@ if (elShelfClose) elShelfClose.addEventListener("click", () => closeShelfModal()
 if (elShelfCloseBtn) elShelfCloseBtn.addEventListener("click", () => closeShelfModal());
 if (elPauseBtn) elPauseBtn.addEventListener("click", () => togglePause());
 if (elResumeBtn) elResumeBtn.addEventListener("click", () => togglePause(false));
-if (elPauseBagBtn) elPauseBagBtn.addEventListener("click", () => toggleBag(true));
 if (elPauseRestartBtn) elPauseRestartBtn.addEventListener("click", () => gameMode === "rounds" ? startRoundsGame(false) : startSoloGame());
 if (elPauseMenuBtn) elPauseMenuBtn.addEventListener("click", () => goToStartScreen());
 if (elRetryBtn) elRetryBtn.addEventListener("click", () => { ensureAudio(); gameMode === "rounds" ? startRoundsGame(true) : startSoloGame(); });
@@ -3445,6 +3375,8 @@ function applyZombieHit(z, cfg) {
   z.atkCd = (z.type === "hulk" ? 1.25 : 0.92) * cycle.atkCdMult;
   z.attackTimer = 0.42;
   player.hurtTimer = 0.58;
+  player.timeSinceDamage = 0;
+  player.regenHudTimer = 0;
   player.hp = Math.max(0, player.hp - Math.round(cfg.dmg * cycle.dmgMult));
   playHurtSfx();
   // ¡Frase cuando te golpean!
@@ -3778,12 +3710,14 @@ function update(dt) {
         spawnTick -= dt;
         if (spawnTick <= 0 && zombies.length < maxParallel) {
           spawnRoundZombie(spawnQueue.shift());
-          // Entran de a pocos en las primeras rondas; gradualmente más rápido en rondas altas
-          spawnTick = roundNum === 1 ? 2.1 : (roundNum === 2 ? 1.7 : Math.max(0.55, 1.6 - roundNum * 0.12));
+          zombieSyncTimer = 0; // Sincronizar de inmediato con invitados
+          spawnTick = roundNum === 1 ? 1.35 : (roundNum === 2 ? 1.15 : Math.max(0.55, 1.4 - roundNum * 0.12));
         }
       } else if (zombies.length === 0) {
         if (roundWaitTimer <= 0) {
           roundWaitTimer = 3.2;
+          playRoundCompleteSfx();
+          if (lobby && lobby.inRoom) lobby.sendGamePacket({ ev: "round_clear", round: roundNum });
           const candidates = [
             { id: lobby?.localId || "local", local: true, x: player.x, y: player.y - 78 },
             ...Object.values(remotePeers).map((p) => ({ id: p.id, local: false, x: p.x, y: p.y - 78 }))
@@ -3834,6 +3768,33 @@ function update(dt) {
       if (nowMs - p.lastSeen > 15000) delete remotePeers[pid];
     });
   }
+
+  // ---- REGENERACIÓN LENTA TRAS 4s SIN RECIBIR DAÑO (ambos modos) ----
+  if (!player.downed && !player.dead) {
+    player.timeSinceDamage = (player.timeSinceDamage || 0) + dt;
+    if (player.timeSinceDamage >= 4.0 && player.hp < player.maxHp) {
+      const prevHp = player.hp;
+      player.hp = Math.min(player.maxHp, player.hp + dt * 4.5);
+      player.regenHudTimer = (player.regenHudTimer || 0) + dt;
+      if (player.regenHudTimer >= 0.2 || (prevHp < player.maxHp && player.hp >= player.maxHp)) {
+        player.regenHudTimer = 0;
+        syncHUD();
+      }
+    } else {
+      player.regenHudTimer = 0;
+    }
+  }
+
+  // ---- PASOS ("pasos corriendo.flac" al 25%, más lento al caminar, con eco según ubicación) ----
+  const stepLoc = gameMode === "rounds"
+    ? (roundsHouse && roundsHouse.mapId === "mall" ? "mall" : "mansion")
+    : (player.insideBuilding ? "indoor_small" : "outdoors");
+  azAudio.updateFootsteps({
+    moving: player.moving,
+    running: player.running,
+    locationKey: stepLoc,
+    disabled: player.downed || player.dead || gameOver || isSearchingShelf() || player.slideTimer > 0
+  });
 
   // Timers
   if (player.injuries.torso && !player.downed && !player.dead) {
@@ -3964,6 +3925,8 @@ function update(dt) {
         z.state = "chasing";
         z.x = z.winEndX;
         z.y = z.winEndY;
+        z.stuckTime = 0;
+        z.steerHold = 0;
         if (cfg.isSpecial && !z.alertedCue) {
           z.alertedCue = true;
           showSpecialAlert(cfg.name, 2.2);
@@ -3973,6 +3936,7 @@ function update(dt) {
       continue;
     }
 
+    z.navigatingDoor = false;
     if (gameMode === "rounds") {
       // Anfitrión: perseguir al jugador VIVO más cercano (prioriza mismo piso; si está en otro piso usa escaleras!)
       let tx = player.x, ty = player.y, tFloor = player.floor || 0, bestScore = (player.downed || player.dead) ? Infinity : (dist + ((z.floor || 0) === tFloor ? 0 : 900));
@@ -3990,7 +3954,7 @@ function update(dt) {
           if (ed < bestED) { bestED = ed; bestEsc = es; }
         }
         const ecx = bestEsc.x + bestEsc.w / 2, ecy = bestEsc.y + bestEsc.h / 2;
-        z.state = "chasing"; z.targetX = ecx; z.targetY = ecy;
+        z.state = "chasing"; z.targetX = ecx; z.targetY = ecy; z.navigatingDoor = true;
         if (bestED < 48 && !(z.floorCd > 0)) {
           z.floor = tFloor; z.floorCd = 2.0;
         }
@@ -4000,6 +3964,7 @@ function update(dt) {
           z.state = "chasing"; z.targetX = tx; z.targetY = ty;
         } else if (doorway !== null) {
           z.state = "chasing"; z.targetX = doorway.x; z.targetY = doorway.y;
+          z.navigatingDoor = true;
         } else {
           if (z.state === "chasing") { z.state = "wandering"; z.wanderTimer = 0; }
         }
@@ -4040,7 +4005,7 @@ function update(dt) {
         // Jugador dentro de un edificio: solo entrar si hay puerta abierta/rota cercana, si no dispersarse
         const openDoor = findNearestOpenDoorway(pHouse, z.x, z.y, 260);
         if (openDoor && (z.state === "chasing" || z.state === "alerted")) {
-          z.state = "alerted"; z.targetX = openDoor.x; z.targetY = openDoor.y;
+          z.state = "alerted"; z.targetX = openDoor.x; z.targetY = openDoor.y; z.navigatingDoor = true;
         } else if (z.state === "chasing" || z.state === "alerted") {
           z.state = "dispersing";
           const ang = Math.atan2(z.y - player.y, z.x - player.x) + (Math.random() - 0.5) * 1.1;
@@ -4051,16 +4016,23 @@ function update(dt) {
       } else if (!pHouse && zHouse && (z.state === "chasing" || z.state === "alerted")) {
         const exitDoor = findNearestOpenDoorway(zHouse, z.x, z.y, 320);
         if (exitDoor) {
-          z.state = "alerted"; z.targetX = exitDoor.x; z.targetY = exitDoor.y;
+          z.state = "alerted"; z.targetX = exitDoor.x; z.targetY = exitDoor.y; z.navigatingDoor = true;
         } else {
           z.state = "wandering"; z.wanderTimer = 0;
         }
       }
     }
 
+    // Gruñido ocasional y limitado para evitar saturación en oleadas
+    if (sameFloor && z.state === "chasing" && dist < 500 && Math.random() < dt * 0.28) {
+      azAudio.tryPlayZombieGrowl(dist, 500, cfg.isSpecial);
+    }
+
     // En multijugador: velocidad estrictamente caminar o correr (sin multiplicador adicional!)
     const effSpeed = gameMode === "rounds" ? z.speed : z.speed * cycle.speedMult;
-    const combatStop = (gameMode === "rounds" || z.state === "chasing") ? (cfg.radius + PLAYER_R + 2) : 10;
+    const combatStop = z.navigatingDoor
+      ? 4
+      : ((gameMode === "rounds" || z.state === "chasing") ? (cfg.radius + PLAYER_R + 2) : 10);
     if (z.state === "chasing" || z.state === "alerted") {
       z.alertHold -= dt;
       moveZombieToward(z, z.targetX, z.targetY, effSpeed, dt, cfg.radius, combatStop);
@@ -4069,12 +4041,14 @@ function update(dt) {
         z.stuckTime = 0;
         z.slideSign = -(z.slideSign || 1);
         z.steerHold = 0.7;
-        const ang = Math.atan2(z.y - z.targetY, z.x - z.targetX) + (Math.random() - 0.5) * 1.8;
-        z.targetX = Math.max(80, Math.min(ww - 80, z.x + Math.cos(ang) * 150));
-        z.targetY = Math.max(80, Math.min(wh - 80, z.y + Math.sin(ang) * 150));
-        if (gameMode === "solo") {
-          z.state = "wandering";
-          z.wanderTimer = 2.6 + Math.random() * 2.2;
+        if (!z.navigatingDoor) {
+          const ang = Math.atan2(z.y - z.targetY, z.x - z.targetX) + (Math.random() - 0.5) * 1.8;
+          z.targetX = Math.max(80, Math.min(ww - 80, z.x + Math.cos(ang) * 150));
+          z.targetY = Math.max(80, Math.min(wh - 80, z.y + Math.sin(ang) * 150));
+          if (gameMode === "solo") {
+            z.state = "wandering";
+            z.wanderTimer = 2.6 + Math.random() * 2.2;
+          }
         }
       } else if (gameMode === "solo" && Math.hypot(z.targetX - z.x, z.targetY - z.y) <= 12 && (z.state === "alerted" || z.alertHold <= 0)) {
         z.state = "wandering"; z.wanderTimer = 2 + Math.random() * 3;
@@ -4683,7 +4657,7 @@ function render(now) {
   const ads = isAimingADS();
   const range = getConeRange();
   const cAng = player.aimAngle + (player.injuries.head ? Math.sin(now * 0.008) * 0.07 : 0);
-  const baseFeet = gameMode === "rounds" ? (player.downed ? 190 : (player.dead ? 390 : 215)) : (player.downed ? 140 : FEET_LIGHT_R + 18);
+  const baseFeet = gameMode === "rounds" ? (player.downed ? 190 : (player.dead ? 390 : 240)) : (player.downed ? 140 : FEET_LIGHT_R + 18);
   const rawFeetR = baseFeet + (player.downed ? 0 : (1 - nf) * (gameMode === "rounds" ? 160 : 260));
   const feetR = ads && !player.downed && !player.dead ? rawFeetR * 0.55 : rawFeetR;
   const maxLightRange = Math.max(range * 1.06, feetR + 24);
@@ -4941,7 +4915,6 @@ function loop(now) {
 // ---- INVITAR AMIGOS DEL PORTAL (SIN AGREGAR EN AZ · EN LÍNEA / TODOS) ----
 const elBtnLobbyFriends = document.getElementById("btn-lobby-friends");
 const elAzFriendsBadge = document.getElementById("az-friends-badge");
-const elPauseFriendsBtn = document.getElementById("az-pause-friends-btn");
 const elAzFriendsModal = document.getElementById("az-friends-modal");
 const elBtnAzFriendsClose = document.getElementById("btn-az-friends-close");
 const elBtnAzFriendsCloseX = document.getElementById("btn-az-friends-close-x");
@@ -5083,7 +5056,6 @@ const azFriends = new FriendsService({
 function syncFriendsPresence() {
   const st = gameMode === "rounds" ? "playing" : (gameMode === "lobby" ? "lobby" : "online");
   azFriends.setPresence({ status: st, roomCode: currentRoomCode || "", mapId: selectedMpMap });
-  if (elPauseFriendsBtn) elPauseFriendsBtn.classList.toggle("hidden", gameMode !== "rounds" && gameMode !== "lobby");
 }
 
 function openAzFriendsModal(open) {
@@ -5120,7 +5092,6 @@ function handleAzFriendListClick(e) {
 }
 
 if (elBtnLobbyFriends) elBtnLobbyFriends.addEventListener("click", () => openAzFriendsModal(true));
-if (elPauseFriendsBtn) elPauseFriendsBtn.addEventListener("click", () => openAzFriendsModal(true));
 if (elBtnAzFriendsClose) elBtnAzFriendsClose.addEventListener("click", () => openAzFriendsModal(false));
 if (elBtnAzFriendsCloseX) elBtnAzFriendsCloseX.addEventListener("click", () => openAzFriendsModal(false));
 if (elAzFriendsModal) elAzFriendsModal.addEventListener("click", (e) => { if (e.target === elAzFriendsModal) openAzFriendsModal(false); });

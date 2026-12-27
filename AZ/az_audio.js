@@ -1,0 +1,558 @@
+// A-Z · Motor de Audio con fade-in/fade-out >= 0.1s en TODOS los sonidos
+// - Mapea los archivos de AZ/audio/:
+//   * Disparo.mpeg          -> "disparo" (pistola, revólver, francotirador)
+//   * ametralladora.mpeg    -> armas automáticas (smg, burst, rifle, lmg)
+//   * escopeta.mpeg         -> escopetas (shotgun, autoshot)
+//   * completaste ronda.mp3 -> al completar ronda
+//   * Menu start en AZ.mp3  -> música del menú start y lobby de AZ
+//   * pasos corriendo.flac  -> "pasos" (25% vol, más lento al caminar, eco según ubicación)
+//   * gruñido.{mp3,...}     -> ruido de zombies (throttle global + máx. 2 en paralelo + fallback synth)
+//   * Ambiente_rondas.*     -> música ambiente en partida multijugador
+
+export const MIN_FADE = 0.12;          // >= 0.1s fade-in y fade-out garantizado
+export const FOOTSTEP_VOLUME = 0.25;   // 25% volumen solicitado
+export const FOOTSTEP_RATE_WALK = 0.62;
+export const FOOTSTEP_RATE_RUN = 1.0;
+export const MAX_PARALLEL_GROWLS = 2;
+export const GROWL_COOLDOWN_MIN = 3.2;
+export const GROWL_COOLDOWN_MAX = 5.2;
+
+const SFX_CANDIDATES = {
+  disparo: ["audio/Disparo.mpeg"],
+  ametralladora: ["audio/ametralladora.mpeg"],
+  escopeta: ["audio/escopeta.mpeg"],
+  completaste_ronda: ["audio/completaste ronda.mp3"],
+  pasos: ["audio/pasos corriendo.flac"],
+  gruñido: ["audio/gruñido.mp3"]
+};
+
+const MENU_MUSIC_CANDIDATES = [
+  "audio/Menu start en AZ.mp3"
+];
+
+const ROUNDS_MUSIC_CANDIDATES = [
+  "audio/Ambiente_rondas.mp3",
+  "Ambiente_rondas.mp3"
+];
+
+const ECHO_PRESETS = {
+  outdoors:     { delay: 0.09, feedback: 0.12, wet: 0.08, cutoff: 1900 },
+  indoor_small: { delay: 0.13, feedback: 0.28, wet: 0.24, cutoff: 1550 },
+  mansion:      { delay: 0.19, feedback: 0.38, wet: 0.34, cutoff: 1350 },
+  mall:         { delay: 0.26, feedback: 0.46, wet: 0.44, cutoff: 1200 }
+};
+
+function encodePath(p) {
+  return p.includes("%") ? p : encodeURI(p);
+}
+
+export class AzAudioEngine {
+  constructor(menuAudioEl, roundsAudioEl) {
+    this.ctx = null;
+    this.buffers = new Map();
+    this.missing = new Set();
+    this.loading = new Map();
+    this.preloadStarted = false;
+
+    // Música con fade suave >= 0.1s
+    this.menuEl = menuAudioEl || null;
+    this.roundsEl = roundsAudioEl || null;
+    this.menuIdx = 0;
+    this.roundsIdx = 0;
+    this.menuTargetVol = 0.40;
+    this.roundsTargetVol = 0.34;
+    this.musicMuted = false;
+    this.activeTrack = null; // "menu" | "rounds" | null
+    this.fadeTimers = new WeakMap();
+
+    // Footstep loop con eco según ubicación
+    this.stepSource = null;
+    this.stepGain = null;
+    this.stepDry = null;
+    this.stepWet = null;
+    this.stepDelay = null;
+    this.stepFeedback = null;
+    this.stepFilter = null;
+    this.stepActive = false;
+    this.stepStopTimer = null;
+    this.currentLocation = "outdoors";
+
+    // Throttle de gruñidos de zombies
+    this.activeGrowls = 0;
+    this.nextGrowlAt = 0;
+
+    // Límite de disparos en paralelo para no saturar
+    this.activeShots = 0;
+
+    this._initMusicElement(this.menuEl, MENU_MUSIC_CANDIDATES, () => this.menuIdx, (v) => { this.menuIdx = v; }, "menu");
+    this._initMusicElement(this.roundsEl, ROUNDS_MUSIC_CANDIDATES, () => this.roundsIdx, (v) => { this.roundsIdx = v; }, "rounds");
+  }
+
+  _initMusicElement(el, list, getIdx, setIdx, key) {
+    if (!el) return;
+    el.loop = true;
+    el.volume = 0;
+    el.src = encodePath(list[0]);
+    el.addEventListener("error", () => {
+      const next = getIdx() + 1;
+      setIdx(next);
+      if (next < list.length) {
+        el.src = encodePath(list[next]);
+        if (this.activeTrack === key && !this.musicMuted) {
+          this._playMusicWithFade(el, key === "menu" ? this.menuTargetVol : this.roundsTargetVol, 0.25);
+        }
+      }
+    });
+  }
+
+  _fadeElementVolume(el, toVol, durSec = MIN_FADE, onDone = null) {
+    if (!el) { if (onDone) onDone(); return; }
+    const prev = this.fadeTimers.get(el);
+    if (prev) cancelAnimationFrame(prev);
+    const fromVol = Number.isFinite(el.volume) ? el.volume : 0;
+    const durMs = Math.max(MIN_FADE, durSec) * 1000;
+    const start = performance.now();
+    const tick = (now) => {
+      const t = Math.max(0, Math.min(1, (now - start) / durMs));
+      el.volume = Math.max(0, Math.min(1, fromVol + (toVol - fromVol) * t));
+      if (t < 1) {
+        this.fadeTimers.set(el, requestAnimationFrame(tick));
+      } else {
+        this.fadeTimers.delete(el);
+        if (onDone) onDone();
+      }
+    };
+    this.fadeTimers.set(el, requestAnimationFrame(tick));
+  }
+
+  _playMusicWithFade(el, targetVol, fadeSec = 0.25) {
+    if (!el || this.musicMuted) return;
+    try {
+      if (el.paused) {
+        el.volume = 0;
+        const p = el.play();
+        if (p && typeof p.then === "function") {
+          p.then(() => this._fadeElementVolume(el, targetVol, Math.max(MIN_FADE, fadeSec))).catch(() => {});
+        } else {
+          this._fadeElementVolume(el, targetVol, Math.max(MIN_FADE, fadeSec));
+        }
+      } else {
+        this._fadeElementVolume(el, targetVol, Math.max(MIN_FADE, fadeSec));
+      }
+    } catch {}
+  }
+
+  _stopMusicWithFade(el, resetTime = false, fadeSec = 0.2) {
+    if (!el) return;
+    if (el.paused) {
+      if (resetTime) { try { el.currentTime = 0; } catch {} }
+      return;
+    }
+    this._fadeElementVolume(el, 0, Math.max(MIN_FADE, fadeSec), () => {
+      try {
+        el.pause();
+        if (resetTime) el.currentTime = 0;
+      } catch {}
+    });
+  }
+
+  setMusicMuted(muted) {
+    this.musicMuted = !!muted;
+    if (this.musicMuted) {
+      this._stopMusicWithFade(this.menuEl, false, MIN_FADE);
+      this._stopMusicWithFade(this.roundsEl, false, MIN_FADE);
+    } else if (this.activeTrack === "menu") {
+      this.startMenuMusic();
+    } else if (this.activeTrack === "rounds") {
+      this.startRoundsMusic();
+    }
+  }
+
+  startMenuMusic() {
+    this.activeTrack = "menu";
+    this._stopMusicWithFade(this.roundsEl, true, 0.2);
+    if (this.musicMuted || !this.menuEl || this.menuIdx >= MENU_MUSIC_CANDIDATES.length) return;
+    this._playMusicWithFade(this.menuEl, this.menuTargetVol, 0.35);
+  }
+
+  stopMenuMusic(resetTime = false) {
+    if (this.activeTrack === "menu") this.activeTrack = null;
+    this._stopMusicWithFade(this.menuEl, resetTime, 0.22);
+  }
+
+  startRoundsMusic() {
+    this.activeTrack = "rounds";
+    this._stopMusicWithFade(this.menuEl, false, 0.22);
+    if (this.musicMuted || !this.roundsEl || this.roundsIdx >= ROUNDS_MUSIC_CANDIDATES.length) return;
+    this._playMusicWithFade(this.roundsEl, this.roundsTargetVol, 0.35);
+  }
+
+  stopRoundsMusic(resetTime = true) {
+    if (this.activeTrack === "rounds") this.activeTrack = null;
+    this._stopMusicWithFade(this.roundsEl, resetTime, 0.22);
+  }
+
+  ensureContext() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) this.ctx = new AC();
+    }
+    if (this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume().catch(() => {});
+    }
+    if (this.ctx && !this.preloadStarted) {
+      this.preloadStarted = true;
+      this.preloadAll();
+    }
+    return this.ctx;
+  }
+
+  async _fetchAndDecode(key) {
+    if (this.buffers.has(key)) return this.buffers.get(key);
+    if (this.missing.has(key)) return null;
+    if (this.loading.has(key)) return this.loading.get(key);
+    const list = SFX_CANDIDATES[key];
+    if (!list || !this.ctx) return null;
+
+    const job = (async () => {
+      for (let i = 0; i < list.length; i++) {
+        try {
+          const res = await fetch(encodePath(list[i]));
+          if (!res.ok) continue;
+          const arr = await res.arrayBuffer();
+          const buf = await this.ctx.decodeAudioData(arr);
+          this.buffers.set(key, buf);
+          return buf;
+        } catch {
+          // Intentar siguiente candidato silenciosamente
+        }
+      }
+      this.missing.add(key);
+      return null;
+    })();
+    this.loading.set(key, job);
+    const res = await job;
+    this.loading.delete(key);
+    return res;
+  }
+
+  preloadAll() {
+    Object.keys(SFX_CANDIDATES).forEach((k) => { this._fetchAndDecode(k).catch(() => {}); });
+  }
+
+  // Reproducir cualquier AudioBuffer con fade-in y fade-out garantizados >= 0.12s
+  _playBufferWithFades(buf, opts = {}) {
+    const ctx = this.ctx;
+    if (!ctx || !buf) return null;
+    const t = ctx.currentTime;
+    const vol = Math.max(0.001, Math.min(1, opts.volume ?? 0.5));
+    const rate = Math.max(0.25, Math.min(2.5, opts.playbackRate ?? 1));
+    const fadeIn = Math.max(MIN_FADE, opts.fadeIn ?? MIN_FADE);
+    const fadeOut = Math.max(MIN_FADE, opts.fadeOut ?? MIN_FADE);
+    const rawDur = buf.duration / rate;
+    const dur = Math.max(fadeIn + fadeOut + 0.02, opts.maxDuration ? Math.min(rawDur, opts.maxDuration) : rawDur);
+
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.setValueAtTime(rate, t);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + Math.min(fadeIn, dur * 0.45));
+    const fadeOutStart = Math.max(t + Math.min(fadeIn, dur * 0.45), t + dur - Math.min(fadeOut, dur * 0.45));
+    g.gain.setValueAtTime(vol, fadeOutStart);
+    g.gain.linearRampToValueAtTime(0.0001, t + dur);
+
+    if (opts.lowpassHz) {
+      const f = ctx.createBiquadFilter();
+      f.type = "lowpass";
+      f.frequency.setValueAtTime(opts.lowpassHz, t);
+      src.connect(f).connect(g).connect(ctx.destination);
+    } else {
+      src.connect(g).connect(ctx.destination);
+    }
+
+    src.start(t);
+    src.stop(t + dur + 0.03);
+    if (opts.onEnded) src.onended = opts.onEnded;
+    return src;
+  }
+
+  // Tono sintetizado siempre con fade-in y fade-out >= 0.1s (sin golpes secos!)
+  playTone(type, f1, f2, dur, vol) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const safeDur = Math.max(0.24, dur);
+    const fadeIn = Math.max(0.10, Math.min(0.14, safeDur * 0.35));
+    const fadeOut = Math.max(0.10, Math.min(0.18, safeDur * 0.42));
+    const safeVol = Math.max(0.001, Math.min(0.6, vol));
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(Math.max(20, f1), t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + safeDur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(safeVol, t + fadeIn);
+    const outAt = Math.max(t + fadeIn, t + safeDur - fadeOut);
+    g.gain.setValueAtTime(safeVol, outAt);
+    g.gain.linearRampToValueAtTime(0.0001, t + safeDur);
+    o.connect(g).connect(ctx.destination);
+    o.start(t);
+    o.stop(t + safeDur + 0.02);
+  }
+
+  playGunshot(weaponId = "pistol") {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    if (this.activeShots >= 5) return; // Evita colapso en ráfagas muy rápidas
+
+    const isShotgun = weaponId === "shotgun" || weaponId === "autoshot";
+    const isAuto = weaponId === "smg" || weaponId === "burst" || weaponId === "rifle" || weaponId === "lmg";
+    const key = isShotgun ? "escopeta" : (isAuto ? "ametralladora" : "disparo");
+    const buf = this.buffers.get(key);
+
+    if (buf) {
+      this.activeShots++;
+      const vol = isShotgun ? 0.52 : (isAuto ? 0.36 : 0.44);
+      const rate = weaponId === "sniper" ? 0.80 : (weaponId === "revolver" ? 0.92 : (weaponId === "smg" ? 1.08 : 1.0));
+      const maxD = isAuto ? 0.42 : (isShotgun ? 0.95 : 0.65);
+      this._playBufferWithFades(buf, {
+        volume: vol,
+        playbackRate: rate,
+        fadeIn: MIN_FADE,
+        fadeOut: MIN_FADE,
+        maxDuration: maxD,
+        onEnded: () => { this.activeShots = Math.max(0, this.activeShots - 1); }
+      });
+      return;
+    }
+    this._fetchAndDecode(key).catch(() => {});
+
+    // Respaldo sintético suave con fade-in/out >= 0.1s mientras carga el archivo
+    const t = ctx.currentTime;
+    const len = isShotgun ? 0.34 : (isAuto ? 0.28 : 0.30);
+    const nbuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * len), ctx.sampleRate);
+    const d = nbuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.35));
+    const src = ctx.createBufferSource(); src.buffer = nbuf;
+    const f = ctx.createBiquadFilter(); f.type = "bandpass";
+    f.frequency.setValueAtTime(weaponId === "sniper" ? 480 : (isShotgun ? 640 : 1120), t);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(isShotgun ? 0.28 : 0.20, t + 0.10);
+    g.gain.linearRampToValueAtTime(0.0001, t + len);
+    src.connect(f).connect(g).connect(ctx.destination);
+    src.start(t); src.stop(t + len + 0.02);
+  }
+
+  playRoundComplete() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const buf = this.buffers.get("completaste_ronda");
+    if (buf) {
+      this._playBufferWithFades(buf, { volume: 0.48, fadeIn: 0.15, fadeOut: 0.28 });
+      return;
+    }
+    this._fetchAndDecode("completaste_ronda").then((loaded) => {
+      if (loaded) this._playBufferWithFades(loaded, { volume: 0.48, fadeIn: 0.15, fadeOut: 0.28 });
+    }).catch(() => {});
+  }
+
+  // ---- PASOS ("pasos corriendo.flac" al 25%, más lento al caminar, con eco según ubicación) ----
+  _ensureStepGraph() {
+    const ctx = this.ctx;
+    if (!ctx || this.stepGain) return;
+    this.stepGain = ctx.createGain();
+    this.stepGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+
+    this.stepDry = ctx.createGain();
+    this.stepWet = ctx.createGain();
+    this.stepDelay = ctx.createDelay(0.6);
+    this.stepFeedback = ctx.createGain();
+    this.stepFilter = ctx.createBiquadFilter();
+    this.stepFilter.type = "lowpass";
+
+    this.stepGain.connect(this.stepDry).connect(ctx.destination);
+    this.stepGain.connect(this.stepDelay);
+    this.stepDelay.connect(this.stepFilter);
+    this.stepFilter.connect(this.stepFeedback);
+    this.stepFeedback.connect(this.stepDelay);
+    this.stepFilter.connect(this.stepWet).connect(ctx.destination);
+
+    this._applyEchoPreset(this.currentLocation);
+  }
+
+  _applyEchoPreset(locationKey) {
+    const p = ECHO_PRESETS[locationKey] || ECHO_PRESETS.outdoors;
+    this.currentLocation = locationKey;
+    if (!this.ctx || !this.stepDelay) return;
+    const t = this.ctx.currentTime;
+    this.stepDelay.delayTime.setTargetAtTime(p.delay, t, 0.08);
+    this.stepFeedback.gain.setTargetAtTime(p.feedback, t, 0.08);
+    this.stepFilter.frequency.setTargetAtTime(p.cutoff, t, 0.08);
+    this.stepWet.gain.setTargetAtTime(p.wet, t, 0.08);
+    this.stepDry.gain.setTargetAtTime(Math.max(0.55, 1 - p.wet * 0.45), t, 0.08);
+  }
+
+  updateFootsteps({ moving, running, locationKey = "outdoors", disabled = false }) {
+    if (disabled || !moving) {
+      this._stopFootsteps();
+      return;
+    }
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== "running") return;
+    const buf = this.buffers.get("pasos");
+    if (!buf) {
+      this._fetchAndDecode("pasos").catch(() => {});
+      return;
+    }
+
+    this._ensureStepGraph();
+    if (locationKey !== this.currentLocation) this._applyEchoPreset(locationKey);
+
+    if (this.stepStopTimer) {
+      clearTimeout(this.stepStopTimer);
+      this.stepStopTimer = null;
+    }
+
+    const t = ctx.currentTime;
+    const targetRate = running ? FOOTSTEP_RATE_RUN : FOOTSTEP_RATE_WALK;
+
+    if (!this.stepActive || !this.stepSource) {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      src.playbackRate.setValueAtTime(targetRate, t);
+      src.connect(this.stepGain);
+      this.stepGain.gain.cancelScheduledValues(t);
+      this.stepGain.gain.setValueAtTime(0.0001, t);
+      this.stepGain.gain.linearRampToValueAtTime(FOOTSTEP_VOLUME, t + MIN_FADE);
+      src.start(t);
+      this.stepSource = src;
+      this.stepActive = true;
+    } else {
+      this.stepSource.playbackRate.setTargetAtTime(targetRate, t, 0.07);
+      this.stepGain.gain.cancelScheduledValues(t);
+      this.stepGain.gain.setValueAtTime(Math.max(0.0001, this.stepGain.gain.value), t);
+      this.stepGain.gain.linearRampToValueAtTime(FOOTSTEP_VOLUME, t + MIN_FADE);
+    }
+  }
+
+  _stopFootsteps() {
+    if (!this.stepActive || !this.ctx || !this.stepGain) return;
+    this.stepActive = false;
+    const t = this.ctx.currentTime;
+    this.stepGain.gain.cancelScheduledValues(t);
+    this.stepGain.gain.setValueAtTime(Math.max(0.0001, this.stepGain.gain.value), t);
+    this.stepGain.gain.linearRampToValueAtTime(0.0001, t + MIN_FADE);
+    const srcToStop = this.stepSource;
+    this.stepSource = null;
+    if (this.stepStopTimer) clearTimeout(this.stepStopTimer);
+    this.stepStopTimer = setTimeout(() => {
+      this.stepStopTimer = null;
+      if (srcToStop) { try { srcToStop.stop(); srcToStop.disconnect(); } catch {} }
+    }, Math.ceil((MIN_FADE + 0.04) * 1000));
+  }
+
+  // ---- GRUÑIDO DE ZOMBIES (con cooldown global + máx. 2 simultáneos para no colapsar SFX) ----
+  tryPlayZombieGrowl(distance, maxHearDist = 520, isSpecial = false) {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== "running") return false;
+    const nowSec = performance.now() * 0.001;
+    if (nowSec < this.nextGrowlAt || this.activeGrowls >= MAX_PARALLEL_GROWLS) return false;
+    if (distance > maxHearDist) return false;
+
+    const falloff = Math.max(0.15, Math.min(1, 1 - distance / maxHearDist));
+    const vol = (isSpecial ? 0.28 : 0.20) * falloff;
+    this.nextGrowlAt = nowSec + GROWL_COOLDOWN_MIN + Math.random() * (GROWL_COOLDOWN_MAX - GROWL_COOLDOWN_MIN);
+    this.activeGrowls++;
+
+    const buf = this.buffers.get("gruñido");
+    if (buf) {
+      this._playBufferWithFades(buf, {
+        volume: vol,
+        playbackRate: isSpecial ? 0.78 : (0.9 + Math.random() * 0.22),
+        fadeIn: 0.14,
+        fadeOut: 0.18,
+        onEnded: () => { this.activeGrowls = Math.max(0, this.activeGrowls - 1); }
+      });
+      return true;
+    }
+
+    // Respaldo WebAudio grave tipo gruñido (con fade-in/out >= 0.12s!)
+    const t = ctx.currentTime;
+    const dur = isSpecial ? 0.85 : 0.65;
+    const osc = ctx.createOscillator();
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    const filt = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    osc.type = "sawtooth";
+    const baseHz = isSpecial ? 68 : (82 + Math.random() * 24);
+    osc.frequency.setValueAtTime(baseHz, t);
+    osc.frequency.linearRampToValueAtTime(baseHz * 0.72, t + dur);
+    lfo.type = "sine";
+    lfo.frequency.setValueAtTime(isSpecial ? 14 : 19, t);
+    lfoGain.gain.setValueAtTime(12, t);
+    lfo.connect(lfoGain).connect(osc.frequency);
+
+    filt.type = "lowpass";
+    filt.frequency.setValueAtTime(isSpecial ? 260 : 340, t);
+
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol * 0.55, t + 0.14);
+    g.gain.setValueAtTime(vol * 0.55, t + dur - 0.18);
+    g.gain.linearRampToValueAtTime(0.0001, t + dur);
+
+    osc.connect(filt).connect(g).connect(ctx.destination);
+    osc.start(t); lfo.start(t);
+    osc.stop(t + dur + 0.03); lfo.stop(t + dur + 0.03);
+    osc.onended = () => { this.activeGrowls = Math.max(0, this.activeGrowls - 1); };
+    return true;
+  }
+
+  playSuspenseBell() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    [110, 220, 293.6, 466.16, 659.25].forEach((hz, idx) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = idx === 0 ? "sawtooth" : (idx % 2 === 0 ? "triangle" : "sine");
+      o.frequency.setValueAtTime(hz, t);
+      o.frequency.exponentialRampToValueAtTime(hz * 0.96, t + 1.2);
+      const amp = idx === 0 ? 0.16 : 0.12 / (idx * 0.65 + 1);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(amp, t + 0.11);
+      g.gain.setValueAtTime(amp * 0.85, t + 0.35);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + (idx === 0 ? 1.2 : 1.05));
+      o.connect(g).connect(ctx.destination);
+      o.start(t); o.stop(t + 1.25);
+    });
+  }
+
+  playRoundBellAndHum() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    [196, 392, 587.33, 880].forEach((hz, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = i % 2 === 0 ? "sine" : "triangle";
+      o.frequency.setValueAtTime(hz, t);
+      o.frequency.exponentialRampToValueAtTime(hz * 0.98, t + 2.1);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.14 / (i + 1), t + 0.12);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + 2.2);
+      o.connect(g).connect(ctx.destination);
+      o.start(t); o.stop(t + 2.25);
+    });
+    const drone = ctx.createOscillator(), dg = ctx.createGain(), df = ctx.createBiquadFilter();
+    drone.type = "sawtooth"; drone.frequency.setValueAtTime(58, t); drone.frequency.exponentialRampToValueAtTime(46, t + 2.4);
+    df.type = "lowpass"; df.frequency.setValueAtTime(190, t);
+    dg.gain.setValueAtTime(0.0001, t);
+    dg.gain.linearRampToValueAtTime(0.13, t + 0.25);
+    dg.gain.linearRampToValueAtTime(0.0001, t + 2.5);
+    drone.connect(df).connect(dg).connect(ctx.destination);
+    drone.start(t); drone.stop(t + 2.55);
+  }
+}

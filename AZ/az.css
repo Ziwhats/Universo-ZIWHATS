@@ -2052,32 +2052,6 @@ body.mode-joystick.mode-rounds .az-holo-panel {
   width: 94vw;
   gap: 11px;
 }
-.az-friends-code-box {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 9px 12px;
-  border-radius: 8px;
-  border: 1px solid rgba(74, 222, 128, 0.35);
-  background: rgba(6, 18, 22, 0.82);
-}
-.az-friends-code-val {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 17px;
-  letter-spacing: 0.1em;
-  color: #86efac;
-}
-.az-friends-add-form {
-  display: grid;
-  grid-template-columns: 1fr 1fr auto;
-  gap: 7px;
-}
-.az-friends-add-form .az-input {
-  min-width: 0;
-  padding: 8px 9px;
-  font-size: 12px;
-}
 .az-friends-sec-head {
   display: flex;
   align-items: center;
@@ -2234,12 +2208,6 @@ body.mode-joystick.mode-rounds .az-holo-panel {
   font-size: 12px;
 }
 @media (max-width: 520px) {
-  .az-friends-add-form {
-    grid-template-columns: 1fr 1fr;
-  }
-  .az-friends-add-form button[type="submit"] {
-    grid-column: 1 / -1;
-  }
   .az-invite-toast {
     left: 10px;
     right: 10px;
