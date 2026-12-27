@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23121427' stroke='%23438594' stroke-width='4'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='28' font-weight='700' text-anchor='middle' fill='%23bfe8eb'%3EAZ%3C/text%3E%3C/svg%3E" />
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
-  <link rel="stylesheet" href="az.css?v=20261227n" />
+  <link rel="stylesheet" href="az.css?v=20261227s" />
 </head>
 <body>
   <audio id="az-lobby-music" loop preload="auto"></audio>
@@ -135,6 +135,7 @@
       <div class="az-shells" id="az-shells"></div>
       <div class="az-ammo-txt">
         <strong id="az-ammo-count">4</strong><span id="az-mags-count"> / 4</span>
+        <span class="az-grenade-badge" id="az-grenade-badge" title="Granadas [G]">💣 <b id="az-grenade-count">2</b></span>
         <em class="az-reload-tag hidden" id="az-reload-tag">RECARGANDO...</em>
       </div>
       <div class="az-stam-wrap" title="Energía (Shift correr · Cuerpo a cuerpo)">
@@ -150,6 +151,7 @@
       <span>Q / 1-2 arma</span><span class="dot">·</span>
       <span>E interactuar</span><span class="dot">·</span>
       <span>R recargar</span><span class="dot">·</span>
+      <span>G granada</span><span class="dot">·</span>
       <span>ESC pausa</span>
     </div>
 
@@ -166,6 +168,7 @@
         <button type="button" class="az-tbtn" id="tbtn-swap" title="Cambiar arma (Pistola / Cuchillo)">⚔</button>
         <button type="button" class="az-tbtn" id="tbtn-run" aria-pressed="false" title="Correr">⚡</button>
         <button type="button" class="az-tbtn" id="tbtn-door" title="Interactuar / Reanimar">E</button>
+        <button type="button" class="az-tbtn" id="tbtn-grenade" title="Lanzar granada">💣</button>
         <button type="button" class="az-tbtn" id="tbtn-reload" title="Recargar">R</button>
       </div>
 
@@ -438,6 +441,7 @@
           <div class="az-keybind-row"><span>Correr</span><button type="button" class="az-keybind-btn" data-bind="run">SHIFT</button></div>
           <div class="az-keybind-row"><span>Interactuar / Revivir</span><button type="button" class="az-keybind-btn" data-bind="interact">E</button></div>
           <div class="az-keybind-row"><span>Recargar</span><button type="button" class="az-keybind-btn" data-bind="reload">R</button></div>
+          <div class="az-keybind-row"><span>Granada</span><button type="button" class="az-keybind-btn" data-bind="grenade">G</button></div>
           <div class="az-keybind-row"><span>Cambiar arma</span><button type="button" class="az-keybind-btn" data-bind="swap">Q</button></div>
           <div class="az-keybind-row"><span>Mochila</span><button type="button" class="az-keybind-btn" data-bind="bag">I</button></div>
           <div class="az-keybind-row"><span>Pantalla completa</span><button type="button" class="az-keybind-btn" data-bind="fullscreen">F</button></div>
@@ -591,6 +595,6 @@
       }, 3500);
     })();
   </script>
-  <script type="module" src="az.js?v=20261227q"></script>
+  <script type="module" src="az.js?v=20261227t"></script>
 </body>
 </html>

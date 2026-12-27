@@ -43,7 +43,14 @@ const SFX_CANDIDATES = {
   bala_pared: ["audio/BALA PARED.mp3", "audio/bala pared.mp3", "audio/Bala pared.mp3"],
   recoger_balas_caja: ["audio/RECOGER BALAS CAJA.mp3", "audio/recoger balas caja.mp3"],
   headshot: ["audio/HEADSHOT.mp3", "audio/headshot.mp3"],
-  aviso: ["audio/AVISO.mp3", "audio/aviso.mp3"]
+  aviso: ["audio/AVISO.mp3", "audio/aviso.mp3"],
+  zombie_death: ["audio/ZOMBIE DEATH.mp3", "audio/zombie death.mp3"],
+  zombie_death_2: ["audio/ZOMBIE DEATH 2.mp3", "audio/zombie death 2.mp3"],
+  player_death: ["audio/PLAYER DEATH.mp3", "audio/player death.mp3"],
+  granade: ["audio/GRANADE.mp3", "audio/granade.mp3", "audio/grenade.mp3"],
+  escavar: ["audio/ESCAVAR.mp3", "audio/escavar.mp3", "audio/excavar.mp3"],
+  coloso_1: ["audio/COLOSO.mp3", "audio/coloso.mp3"],
+  coloso_2: ["audio/COLOSO 2.mp3", "audio/coloso 2.mp3"]
 };
 
 const MENU_MUSIC_CANDIDATES = [
@@ -84,9 +91,20 @@ export class AzAudioEngine {
     this.stepActive = false;
     this.stepStopTimer = null;
 
-    // Throttle de gruñidos de zombies
+    // Posición del oyente para audio posicional por proximidad (y estéreo!)
+    this.listener = { x: 0, y: 0, floor: 0 };
+
+    // Loop de excavación (ESCAVAR.mp3)
+    this.digSource = null;
+    this.digGain = null;
+    this.digPan = null;
+    this.digActive = false;
+    this.digStopTimer = null;
+
+    // Throttle y seguimiento por zombie de voces activas (para cortarlas al morir!)
     this.activeGrowls = 0;
     this.nextGrowlAt = 0;
+    this.zombieVoices = new Map();
 
     // Límite de disparos en paralelo para no saturar
     this.activeShots = 0;
@@ -301,6 +319,28 @@ export class AzAudioEngine {
     return conv;
   }
 
+  setListenerPos(x, y, floor = 0) {
+    this.listener.x = Number.isFinite(x) ? x : 0;
+    this.listener.y = Number.isFinite(y) ? y : 0;
+    this.listener.floor = floor || 0;
+  }
+
+  _calcSpatial(pos, maxDist = 860) {
+    if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) {
+      return { gain: 1, pan: 0, dist: 0 };
+    }
+    const dx = pos.x - this.listener.x;
+    const dy = pos.y - this.listener.y;
+    const dist = Math.hypot(dx, dy);
+    const sameFloor = (pos.fl ?? pos.floor ?? 0) === (this.listener.floor || 0);
+    const effMax = sameFloor ? maxDist : maxDist * 0.65;
+    if (dist >= effMax) return { gain: 0, pan: 0, dist };
+    const ratio = Math.max(0, Math.min(1, 1 - dist / effMax));
+    const gain = Math.max(0.05, Math.pow(ratio, 1.35)) * (sameFloor ? 1 : 0.45);
+    const pan = Math.max(-0.82, Math.min(0.82, dx / 420));
+    return { gain, pan, dist };
+  }
+
   // Reproducir cualquier AudioBuffer con fade-in y fade-out garantizados >= 0.12s
   _playBufferWithFades(buf, opts = {}) {
     const ctx = this.ctx;
@@ -334,6 +374,14 @@ export class AzAudioEngine {
       src.connect(g);
     }
 
+    let dest = ctx.destination;
+    if (typeof opts.pan === "number" && Math.abs(opts.pan) > 0.02 && typeof ctx.createStereoPanner === "function") {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(Math.max(-1, Math.min(1, opts.pan)), t);
+      panner.connect(ctx.destination);
+      dest = panner;
+    }
+
     if (opts.reverb && opts.reverb > 0) {
       const conv = this._getShotgunReverbNode();
       if (conv) {
@@ -341,15 +389,16 @@ export class AzAudioEngine {
         const wetG = ctx.createGain();
         dryG.gain.setValueAtTime(0.94, t);
         wetG.gain.setValueAtTime(opts.reverb, t);
-        chainOut.connect(dryG).connect(ctx.destination);
-        chainOut.connect(conv).connect(wetG).connect(ctx.destination);
+        chainOut.connect(dryG).connect(dest);
+        chainOut.connect(conv).connect(wetG).connect(dest);
       } else {
-        chainOut.connect(ctx.destination);
+        chainOut.connect(dest);
       }
     } else {
-      chainOut.connect(ctx.destination);
+      chainOut.connect(dest);
     }
 
+    src._gainNode = g;
     src.start(t);
     src.stop(t + dur + 0.03);
     if (opts.onEnded) src.onended = opts.onEnded;
@@ -380,10 +429,12 @@ export class AzAudioEngine {
     o.stop(t + safeDur + 0.02);
   }
 
-  playGunshot(weaponId = "pistol") {
+  playGunshot(weaponId = "pistol", pos = null) {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    if (this.activeShots >= 5) return; // Evita colapso en ráfagas muy rápidas
+    const sp = this._calcSpatial(pos, 980);
+    if (sp.gain <= 0.01) return;
+    if (this.activeShots >= 6) return; // Evita colapso en ráfagas muy rápidas
 
     const isShotgun = weaponId === "shotgun" || weaponId === "autoshot";
     const isAuto = weaponId === "smg" || weaponId === "burst" || weaponId === "rifle" || weaponId === "lmg";
@@ -392,11 +443,12 @@ export class AzAudioEngine {
 
     if (buf) {
       this.activeShots++;
-      const vol = isShotgun ? SHOTGUN_VOLUME : (isAuto ? 0.36 : 0.44);
+      const vol = (isShotgun ? SHOTGUN_VOLUME : (isAuto ? 0.36 : 0.44)) * sp.gain;
       const rate = weaponId === "sniper" ? 0.80 : (weaponId === "revolver" ? 0.92 : (weaponId === "smg" ? 1.08 : 1.0));
       const maxD = isAuto ? 0.42 : (isShotgun ? 0.98 : 0.65);
       this._playBufferWithFades(buf, {
         volume: vol,
+        pan: sp.pan,
         playbackRate: rate,
         fadeIn: MIN_FADE,
         fadeOut: MIN_FADE,
@@ -491,9 +543,7 @@ export class AzAudioEngine {
       this.stepSource = src;
       this.stepActive = true;
     } else {
-      this.stepGain.gain.cancelScheduledValues(t);
-      this.stepGain.gain.setValueAtTime(Math.max(0.0001, this.stepGain.gain.value), t);
-      this.stepGain.gain.linearRampToValueAtTime(FOOTSTEP_VOLUME, t + MIN_FADE);
+      this.stepGain.gain.setTargetAtTime(FOOTSTEP_VOLUME, t, 0.04);
     }
   }
 
@@ -503,14 +553,81 @@ export class AzAudioEngine {
     const t = this.ctx.currentTime;
     this.stepGain.gain.cancelScheduledValues(t);
     this.stepGain.gain.setValueAtTime(Math.max(0.0001, this.stepGain.gain.value), t);
-    this.stepGain.gain.linearRampToValueAtTime(0.0001, t + MIN_FADE);
+    this.stepGain.gain.linearRampToValueAtTime(0.0001, t + 0.08);
     const srcToStop = this.stepSource;
     this.stepSource = null;
     if (this.stepStopTimer) clearTimeout(this.stepStopTimer);
     this.stepStopTimer = setTimeout(() => {
       this.stepStopTimer = null;
       if (srcToStop) { try { srcToStop.stop(); srcToStop.disconnect(); } catch {} }
-    }, Math.ceil((MIN_FADE + 0.04) * 1000));
+    }, 105);
+  }
+
+  // ---- EXCAVACIÓN DE ESCOMBROS ("ESCAVAR.mp3" en loop con proximidad) ----
+  updateDiggingSound(isDigging, pos = null) {
+    if (!isDigging) {
+      this._stopDigging();
+      return;
+    }
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== "running") return;
+    const sp = this._calcSpatial(pos, 720);
+    if (sp.gain <= 0.02) {
+      this._stopDigging();
+      return;
+    }
+    const buf = this.buffers.get("escavar");
+    if (!buf) {
+      this._fetchAndDecode("escavar").catch(() => {});
+      return;
+    }
+    if (!this.digGain) {
+      this.digGain = ctx.createGain();
+      this.digGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      if (typeof ctx.createStereoPanner === "function") {
+        this.digPan = ctx.createStereoPanner();
+        this.digGain.connect(this.digPan).connect(ctx.destination);
+      } else {
+        this.digGain.connect(ctx.destination);
+      }
+    }
+    if (this.digStopTimer) {
+      clearTimeout(this.digStopTimer);
+      this.digStopTimer = null;
+    }
+    const t = ctx.currentTime;
+    const targetVol = 0.50 * sp.gain;
+    if (this.digPan) this.digPan.pan.setTargetAtTime(sp.pan, t, 0.08);
+    if (!this.digActive || !this.digSource) {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      src.connect(this.digGain);
+      this.digGain.gain.cancelScheduledValues(t);
+      this.digGain.gain.setValueAtTime(0.0001, t);
+      this.digGain.gain.linearRampToValueAtTime(targetVol, t + MIN_FADE);
+      src.start(t);
+      this.digSource = src;
+      this.digActive = true;
+    } else {
+      this.digGain.gain.setTargetAtTime(targetVol, t, 0.08);
+    }
+  }
+
+  _stopDigging() {
+    if (!this.digActive || !this.ctx || !this.digGain) return;
+    this.digActive = false;
+    const t = this.ctx.currentTime;
+    this.digGain.gain.cancelScheduledValues(t);
+    this.digGain.gain.setValueAtTime(Math.max(0.0001, this.digGain.gain.value), t);
+    this.digGain.gain.linearRampToValueAtTime(0.0001, t + 0.10);
+    const srcToStop = this.digSource;
+    this.digSource = null;
+    if (this.digStopTimer) clearTimeout(this.digStopTimer);
+    this.digStopTimer = setTimeout(() => {
+      this.digStopTimer = null;
+      if (srcToStop) { try { srcToStop.stop(); srcToStop.disconnect(); } catch {} }
+    }, 125);
   }
 
   _playKey(key, opts = {}, fallbackFn = null) {
@@ -534,45 +651,93 @@ export class AzAudioEngine {
     this._playKey("shutdown", { volume: 0.65, fadeIn: 0.12, fadeOut: 0.25 });
   }
 
+  _getReloadKey(weaponId = "pistol") {
+    if (weaponId === "shotgun" || weaponId === "autoshot") return "recarga_escopeta";
+    // Todas las pistolas y subfusiles comparten RECARGA PISTOLA.mp3
+    if (weaponId === "pistol" || weaponId === "revolver" || weaponId === "smg") return "recarga_pistola";
+    return null;
+  }
+
   getReloadDuration(weaponId = "pistol", fallbackDur = 1.05) {
-    const isShotgun = weaponId === "shotgun" || weaponId === "autoshot";
-    const key = isShotgun ? "recarga_escopeta" : ((weaponId === "pistol" || weaponId === "revolver") ? "recarga_pistola" : null);
+    const key = this._getReloadKey(weaponId);
     if (!key) return fallbackDur;
     const buf = this.buffers.get(key);
     if (buf && Number.isFinite(buf.duration) && buf.duration > 0.2) return buf.duration;
     return fallbackDur;
   }
 
-  playReload(weaponId = "pistol", fallbackFn = null) {
-    const isShotgun = weaponId === "shotgun" || weaponId === "autoshot";
-    const key = isShotgun ? "recarga_escopeta" : ((weaponId === "pistol" || weaponId === "revolver") ? "recarga_pistola" : null);
+  playReload(weaponId = "pistol", fallbackFn = null, pos = null) {
+    const sp = this._calcSpatial(pos, 720);
+    if (sp.gain <= 0.02) return;
+    const key = this._getReloadKey(weaponId);
     if (!key) {
-      if (fallbackFn) fallbackFn();
+      if (fallbackFn && sp.gain > 0.3) fallbackFn();
       return;
     }
+    const opts = { volume: 0.56 * sp.gain, pan: sp.pan, fadeIn: 0.10, fadeOut: 0.10 };
     const buf = this.buffers.get(key);
     if (buf) {
-      this._playBufferWithFades(buf, { volume: 0.56, fadeIn: 0.10, fadeOut: 0.10 });
+      this._playBufferWithFades(buf, opts);
       return;
     }
     this._fetchAndDecode(key).then((loaded) => {
-      if (loaded) this._playBufferWithFades(loaded, { volume: 0.56, fadeIn: 0.10, fadeOut: 0.10 });
-      else if (fallbackFn) fallbackFn();
+      if (loaded) this._playBufferWithFades(loaded, opts);
+      else if (fallbackFn && sp.gain > 0.3) fallbackFn();
     }).catch(() => {
-      if (fallbackFn) fallbackFn();
+      if (fallbackFn && sp.gain > 0.3) fallbackFn();
     });
   }
 
-  playWallHit() {
+  playWallHit(pos = null) {
+    const sp = this._calcSpatial(pos, 780);
+    if (sp.gain <= 0.02) return;
     const nowMs = performance.now();
     if (this._lastWallHitMs && nowMs - this._lastWallHitMs < 85) return;
     this._lastWallHitMs = nowMs;
     this._playKey("bala_pared", {
-      volume: 0.42,
+      volume: 0.42 * sp.gain,
+      pan: sp.pan,
       playbackRate: 0.94 + Math.random() * 0.12,
       fadeIn: 0.10,
       fadeOut: 0.10
     });
+  }
+
+  playGrenade(pos = null) {
+    // Primeros 4 segundos de GRANADE.mp3 (iniciado 1s antes de la explosión)
+    const sp = this._calcSpatial(pos, 1080);
+    if (sp.gain <= 0.02) return;
+    this._playKey("granade", {
+      volume: 0.72 * sp.gain,
+      pan: sp.pan,
+      maxDuration: 4.0,
+      fadeIn: 0.10,
+      fadeOut: 0.18
+    });
+  }
+
+  playExplosion(pos = null) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const sp = this._calcSpatial(pos, 1180);
+    if (sp.gain <= 0.02) return;
+    const t = ctx.currentTime;
+    const len = 0.62;
+    const nbuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * len), ctx.sampleRate);
+    const d = nbuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.2);
+    const src = ctx.createBufferSource(); src.buffer = nbuf;
+    const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.setValueAtTime(520, t);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.46 * sp.gain, t + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + len);
+    let dest = ctx.destination;
+    if (Math.abs(sp.pan) > 0.02 && typeof ctx.createStereoPanner === "function") {
+      const pn = ctx.createStereoPanner(); pn.pan.setValueAtTime(sp.pan, t); pn.connect(ctx.destination); dest = pn;
+    }
+    src.connect(f).connect(g).connect(dest);
+    src.start(t); src.stop(t + len + 0.04);
   }
 
   playCratePickup() {
@@ -599,21 +764,57 @@ export class AzAudioEngine {
     this._playKey("aviso", { volume: 0.52, fadeIn: 0.10, fadeOut: 0.16 });
   }
 
-  // ---- VOCES DE ZOMBIES (normal: ZOMBIE 1/2/3 · demon: DEMONIO · especiales: ZOMBIE ESPECIAL) ----
-  tryPlayZombieGrowl(distance, maxHearDist = 520, isSpecial = false, zombieType = "normal") {
+  stopZombieVoice(zombieId) {
+    if (!zombieId || !this.zombieVoices.has(zombieId)) return false;
+    const entry = this.zombieVoices.get(zombieId);
+    this.zombieVoices.delete(zombieId);
+    if (!entry || entry.ended) return false;
+    entry.ended = true;
+    this.activeGrowls = Math.max(0, this.activeGrowls - 1);
+    const ctx = this.ctx;
+    try {
+      if (ctx && entry.gain) {
+        const t = ctx.currentTime;
+        entry.gain.gain.cancelScheduledValues(t);
+        entry.gain.gain.setValueAtTime(Math.max(0.0001, entry.gain.gain.value), t);
+        entry.gain.gain.linearRampToValueAtTime(0.0001, t + 0.035);
+      }
+      if (entry.src) entry.src.stop(ctx ? ctx.currentTime + 0.04 : undefined);
+      if (entry.aux) entry.aux.stop(ctx ? ctx.currentTime + 0.04 : undefined);
+    } catch {}
+    return true;
+  }
+
+  playZombieDeath(pos = null) {
+    const sp = this._calcSpatial(pos, 760);
+    if (sp.gain <= 0.02) return;
+    const key = Math.random() < 0.5 ? "zombie_death" : "zombie_death_2";
+    this._playKey(key, { volume: 0.52 * sp.gain, pan: sp.pan, fadeIn: 0.10, fadeOut: 0.14 });
+  }
+
+  playPlayerDeath(pos = null) {
+    const sp = this._calcSpatial(pos, 960);
+    if (sp.gain <= 0.02) return;
+    this._playKey("player_death", { volume: 0.66 * sp.gain, pan: sp.pan, fadeIn: 0.10, fadeOut: 0.22 });
+  }
+
+  playColossusSpawn() {
+    const key = Math.random() < 0.5 ? "coloso_1" : "coloso_2";
+    this._playKey(key, { volume: 0.68, fadeIn: 0.12, fadeOut: 0.25 }, () => {
+      this.playSuspenseBell();
+    });
+  }
+
+  // ---- VOCES DE ZOMBIES (normal: ZOMBIE 1/2/3 · demon: DEMONIO · especiales: ZOMBIE ESPECIAL +30%) ----
+  tryPlayZombieGrowl(distance, maxHearDist = 520, isSpecial = false, zombieType = "normal", zombieId = null, pos = null) {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== "running") return false;
     const nowSec = performance.now() * 0.001;
     if (nowSec < this.nextGrowlAt || this.activeGrowls >= MAX_PARALLEL_GROWLS) return false;
     if (distance > maxHearDist) return false;
 
-    const falloff = Math.max(0.18, Math.min(1, 1 - distance / maxHearDist));
-    const isDemon = zombieType === "demon";
-    const vol = (isDemon ? 0.36 : (isSpecial ? 0.34 : 0.26)) * falloff;
-    this.nextGrowlAt = nowSec + GROWL_COOLDOWN_MIN + Math.random() * (GROWL_COOLDOWN_MAX - GROWL_COOLDOWN_MIN);
-    this.activeGrowls++;
-
     let key;
+    const isDemon = zombieType === "demon";
     if (isDemon) key = "demonio";
     else if (isSpecial) key = "zombie_especial";
     else {
@@ -621,15 +822,43 @@ export class AzAudioEngine {
       key = normals[Math.floor(Math.random() * normals.length)];
     }
 
+    const falloff = Math.max(0.18, Math.min(1, 1 - distance / maxHearDist));
+    // Zombie especial +30% volumen (0.408 * 1.30 = 0.53); ZOMBIE 3.mp3 -30% volumen!
+    const sp = pos ? this._calcSpatial(pos, maxHearDist) : { gain: falloff, pan: 0 };
+    if (sp.gain <= 0.01) return false;
+    let baseVol = isDemon ? 0.36 : (isSpecial ? 0.53 : 0.26);
+    if (key === "zombie_3") baseVol *= 0.70;
+    const vol = baseVol * sp.gain;
+
+    this.nextGrowlAt = nowSec + GROWL_COOLDOWN_MIN + Math.random() * (GROWL_COOLDOWN_MAX - GROWL_COOLDOWN_MIN);
+    this.activeGrowls++;
+
+    if (zombieId && this.zombieVoices.has(zombieId)) this.stopZombieVoice(zombieId);
+    const entry = { src: null, aux: null, gain: null, key, ended: false };
+    const finish = () => {
+      if (entry.ended) return;
+      entry.ended = true;
+      this.activeGrowls = Math.max(0, this.activeGrowls - 1);
+      if (zombieId && this.zombieVoices.get(zombieId) === entry) this.zombieVoices.delete(zombieId);
+    };
+    if (zombieId) this.zombieVoices.set(zombieId, entry);
+
     const buf = this.buffers.get(key);
     if (buf) {
-      this._playBufferWithFades(buf, {
+      const src = this._playBufferWithFades(buf, {
         volume: vol,
+        pan: sp.pan,
         playbackRate: isDemon ? (0.98 + Math.random() * 0.10) : (isSpecial ? (0.94 + Math.random() * 0.10) : (0.92 + Math.random() * 0.16)),
         fadeIn: 0.10,
         fadeOut: 0.14,
-        onEnded: () => { this.activeGrowls = Math.max(0, this.activeGrowls - 1); }
+        onEnded: finish
       });
+      if (src) {
+        entry.src = src;
+        entry.gain = src._gainNode || null;
+      } else {
+        finish();
+      }
       return true;
     }
     this._fetchAndDecode(key).catch(() => {});
@@ -660,9 +889,12 @@ export class AzAudioEngine {
     g.gain.linearRampToValueAtTime(0.0001, t + dur);
 
     osc.connect(filt).connect(g).connect(ctx.destination);
+    entry.src = osc;
+    entry.aux = lfo;
+    entry.gain = g;
     osc.start(t); lfo.start(t);
     osc.stop(t + dur + 0.03); lfo.stop(t + dur + 0.03);
-    osc.onended = () => { this.activeGrowls = Math.max(0, this.activeGrowls - 1); };
+    osc.onended = finish;
     return true;
   }
 

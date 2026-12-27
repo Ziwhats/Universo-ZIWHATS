@@ -21,7 +21,7 @@ import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227m";
 import {
   buildCulledOccluders, computeVisibilityPolygon, hasLightLineOfSight, renderDarkwoodLighting
 } from "./az_lighting.js?v=20261227m";
-import { AzAudioEngine } from "./az_audio.js?v=20261227q";
+import { AzAudioEngine } from "./az_audio.js?v=20261227s";
 
 const VIEW_W = 1280;
 const VIEW_H = 720;
@@ -54,7 +54,13 @@ const RUBBLE_DIG_DURATION = 5.0;   // Excavar escombros: 5s solo · 2.5s en equi
 const BASE_CONE_RANGE = 370;
 const CONE_HALF_ANGLE = 0.42;
 const ADS_CONE_HALF_ANGLE = 0.105; // Cono mucho más estrecho (~12° total)
-const ADS_WINDUP_SEC = 0.70;       // Tiempo de mira reducido a 0.70s (+0.30s si hay brazo fracturado)
+const ADS_WINDUP_SEC = 0.50;       // Tiempo de mira reducido -0.2s (0.50s; +0.30s con brazo fracturado)
+const GRENADE_FUSE_SEC = 1.45;     // GRANADE.mp3 (4s) arranca 1.0s antes de detonar
+const GRENADE_BLAST_R = 148;
+const MAX_CRATERS = 24;
+const AUTO_SHOVE_CD = 3.0;         // Cooldown de 3s para empuje cuerpo a cuerpo antes de disparar
+const AUTO_SHOVE_RANGE = 58;
+const AUTO_SHOVE_HALF_ANG = 1.05;
 const FEET_LIGHT_R = 58;
 const POWERUP_DROP_CHANCE = 0.07055; // Exactamente la mitad de Max Ammo sin alterar los otros buffs
 const POWERUP_LIFE = 20.0;
@@ -92,7 +98,8 @@ const ZOMBIE_TYPES = {
   horned:  { name: "Infectado Astado",  hp: 8,  speed: [54, 66], mpWalk: 52, mpRun: 102, dmg: 20, radius: 15, drawSize: DRAW_SPECIAL, footOff: 100, headOffY: 66, headR: 18, bounty: 10, isSpecial: true  },
   flayed:  { name: "Coloso Desollado",  hp: 14, speed: [42, 50], mpWalk: 42, mpRun: 88,  dmg: 24, radius: 18, drawSize: DRAW_SPECIAL, footOff: 102, headOffY: 68, headR: 20, bounty: 10, isSpecial: true  },
   hulk:    { name: "Bruto Musgoso",     hp: 20, speed: [34, 42], mpWalk: 36, mpRun: 68,  dmg: 28, radius: 22, drawSize: 122,          footOff: 112, headOffY: 78, headR: 24, bounty: 32, isSpecial: true  },
-  demon:   { name: "Demonio Errático",  hp: 1,  speed: [96, 114], mpWalk: 224, mpRun: 224, dmg: 14, radius: 10, drawSize: 56,         footOff: 48,  headOffY: 27, headR: 10, bounty: 12, isSpecial: true  }
+  demon:   { name: "Demonio Errático",  hp: 1,  speed: [96, 114], mpWalk: 224, mpRun: 224, dmg: 14, radius: 10, drawSize: 56,         footOff: 48,  headOffY: 27, headR: 10, bounty: 12, isSpecial: true  },
+  boss:    { name: "Coloso Mutado",     hp: 58, speed: [40, 48],  mpWalk: 42,  mpRun: 82,  dmg: 38, radius: 26, drawSize: 156,        footOff: 140, headOffY: 100, headR: 28, bounty: 120, isSpecial: true, isBoss: true }
 };
 
 const ITEM_DEFS = {
@@ -196,6 +203,7 @@ const elWeaponPill = document.getElementById("az-weapon-pill");
 const elShells = document.getElementById("az-shells");
 const elAmmoCount = document.getElementById("az-ammo-count");
 const elMagsCount = document.getElementById("az-mags-count");
+const elGrenadeCount = document.getElementById("az-grenade-count");
 const elReloadTag = document.getElementById("az-reload-tag");
 const elStamLbl = document.getElementById("az-stam-lbl");
 const elStamFill = document.getElementById("az-stam-fill");
@@ -208,6 +216,7 @@ const elAimJoy = document.getElementById("touch-aim-joy");
 const elAimKnob = document.getElementById("touch-aim-knob");
 const elTbtnRun = document.getElementById("tbtn-run");
 const elTbtnDoor = document.getElementById("tbtn-door");
+const elTbtnGrenade = document.getElementById("tbtn-grenade");
 const elTbtnReload = document.getElementById("tbtn-reload");
 const elTbtnSwap = document.getElementById("tbtn-swap");
 const elTbtnAds = document.getElementById("tbtn-ads");
@@ -366,18 +375,18 @@ function rectHitsCircle(r, cx, cy, cr) {
 const azAudio = new AzAudioEngine(elLobbyMusic, elRoundsMusic);
 function ensureAudio() { azAudio.ensureContext(); }
 function playTone(type, f1, f2, dur, vol) { azAudio.playTone(type, f1, f2, dur, vol); }
-function playGunshot(weaponId = "pistol") { azAudio.playGunshot(weaponId); }
+function playGunshot(weaponId = "pistol", pos = null) { azAudio.playGunshot(weaponId, pos); }
 function playRoundCompleteSfx() { azAudio.playRoundComplete(); }
 function playSuspenseBell() { azAudio.playSuspenseBell(); }
 function playRoundBellAndHum() { azAudio.playRoundBellAndHum(); }
 const playDryClick = () => playTone("square", 920, 320, 0.24, 0.06);
 const playDoorSfx = (broken) => playTone(broken ? "sawtooth" : "triangle", broken ? 190 : 280, broken ? 45 : 130, broken ? 0.30 : 0.24, broken ? 0.18 : 0.09);
 const playBuySfx = () => { playTone("triangle", 520, 760, 0.24, 0.10); setTimeout(() => playTone("triangle", 760, 1080, 0.26, 0.09), 90); };
-const playReloadSfx = (weaponId = "pistol") => {
+const playReloadSfx = (weaponId = "pistol", pos = null) => {
   azAudio.playReload(weaponId, () => {
     playTone("sawtooth", 380, 180, 0.24, 0.05);
     setTimeout(() => playTone("sawtooth", 640, 940, 0.24, 0.06), 360);
-  });
+  }, pos);
 };
 const playLootSfx = () => playTone("triangle", 520, 860, 0.24, 0.08);
 const playHitSfx = (dead, spec, headshot) => {
@@ -494,7 +503,7 @@ window.addEventListener("keydown", unlockAudioOnce, { once: true, passive: true 
 const DEFAULT_KEYBINDS = {
   up: "w", down: "s", left: "a", right: "d",
   run: "shift", interact: "e",
-  reload: "r", swap: "q", bag: "i", fullscreen: "f"
+  reload: "r", grenade: "g", swap: "q", bag: "i", fullscreen: "f"
 };
 let keybinds = { ...DEFAULT_KEYBINDS };
 let rebindAction = null;
@@ -722,15 +731,17 @@ const player = {
   ammo: SOLO_START_LOADED, reserveAmmo: SOLO_START_RESERVE, soloWeapon: "pistol",
   soloOwned: { pistol: SOLO_START_LOADED, knife: 0 },
   reloading: false, reloadTimer: 0, reloadTotal: BASE_RELOAD_TIME,
-  fireCd: 0, recoil: 0, muzzleTimer: 0,
+  fireCd: 0, shoveCd: 0, recoil: 0, muzzleTimer: 0,
   weaponId: "pistol", ownedWeapons: {},
   kills: 0, insideBuilding: null,
   hurtFlash: emptyHurtFlash(),
   injuries: emptyInjuries(),
-  bag: { bandage: 0, medkit: 0, energy: 0 }
+  bag: { bandage: 0, medkit: 0, energy: 0 },
+  grenades: 2
 };
 
 let zombies = [], corpses = [], tracers = [], particles = [], noiseRings = [], popups = [], quotes = [];
+let grenades = [], craters = [];
 const mouse = { sx: VIEW_W * 0.5, sy: VIEW_H * 0.35, wx: 2780, wy: 2150, down: false, onHead: false };
 
 const drizzle = Array.from({ length: 82 }, () => ({
@@ -867,6 +878,7 @@ function refillAllWeaponsForMaxAmmo() {
     if (curDef && !curDef.melee) player.ammo = curDef.magSize;
     player.reserveAmmo = Math.max(player.reserveAmmo, 48);
   }
+  player.grenades = Math.max(player.grenades || 0, 2);
   player.reloading = false;
   buildShellsUI();
   syncHUD();
@@ -877,6 +889,7 @@ function triggerNukeLocal(isLocalTrigger = false) {
   for (let i = 0; i < list.length; i++) {
     const z = list[i];
     if (!z) continue;
+    onZombieKilledAudio(z);
     const cfg = ZOMBIE_TYPES[z.type] || ZOMBIE_TYPES.normal;
     addCorpse(z, cfg);
     for (let k = 0; k < 8; k++) {
@@ -934,8 +947,14 @@ function applyPowerupEffect(kind, pickerId, pickerName = "Aliado") {
   }
 }
 
+function onZombieKilledAudio(z) {
+  if (!z) return;
+  const wasSpeaking = azAudio.stopZombieVoice(z.uid || z);
+  if (wasSpeaking) azAudio.playZombieDeath({ x: z.x, y: z.y, fl: z.floor || 0 });
+}
 function applyZombieDeathFx(z, killerId, bounty) {
   if (!z) return;
+  onZombieKilledAudio(z);
   const cfg = ZOMBIE_TYPES[z.type];
   addCorpse(z, cfg);
   zombies = zombies.filter((item) => item !== z);
@@ -993,7 +1012,7 @@ function handleGamePacket(msg) {
     };
     if (!wasDown && nowDown && !msg.dead) {
       showSpecialAlert(`✚ ¡${remotePeers[msg.id].name} cayó! Ve a reanimarlo`, 3.4);
-      playSuspenseBell();
+      azAudio.playPlayerDeath({ x: msg.x, y: msg.y, fl: msg.fl || 0 });
     }
     checkAllPlayersDowned();
   } else if (msg.ev === "player_died") {
@@ -1001,24 +1020,40 @@ function handleGamePacket(msg) {
       remotePeers[msg.id].dead = true;
       remotePeers[msg.id].downed = false;
       showSpecialAlert(`☠ ${remotePeers[msg.id].name} murió · Reaparece la próxima ronda`, 3.2);
+      azAudio.playPlayerDeath({ x: remotePeers[msg.id].x, y: remotePeers[msg.id].y, fl: remotePeers[msg.id].floor || 0 });
     }
     checkAllPlayersDowned();
   } else if (msg.ev === "shot") {
     if ((msg.fl || 0) === (player.floor || 0)) {
       tracers.push({ x1: msg.x1, y1: msg.y1, x2: msg.x2, y2: msg.y2, life: 0.08, color: msg.color || "#86efac" });
     }
+    playGunshot(msg.wId || "pistol", { x: msg.x1, y: msg.y1, fl: msg.fl || 0 });
     if (remotePeers[msg.id]) remotePeers[msg.id].muzzleTimer = 0.06;
+  } else if (msg.ev === "reload") {
+    playReloadSfx(msg.wId || "pistol", { x: msg.x, y: msg.y, fl: msg.fl || 0 });
+  } else if (msg.ev === "wall_hit") {
+    azAudio.playWallHit({ x: msg.x, y: msg.y, fl: msg.fl || 0 });
+  } else if (msg.ev === "grenade_throw") {
+    grenades.push({
+      x: msg.x, y: msg.y, vx: msg.vx, vy: msg.vy, z: 22, vz: 110,
+      floor: msg.fl || 0, fuseLeft: GRENADE_FUSE_SEC, soundPlayed: false, isLocal: false
+    });
   } else if (msg.ev === "door_open") {
     const d = roundsHouse.doors.find((item) => item.id === msg.doorId);
     if (d && onRoundsDoorOpened(d)) { playDoorSfx(d.kind === "barricade"); }
   } else if (msg.ev === "round_clear" && !isMpHost()) {
     playRoundCompleteSfx();
+  } else if (msg.ev === "boss_spawn") {
+    azAudio.playColossusSpawn();
+    shake = Math.max(shake, 12);
+    showSpecialAlert("⚠ ¡ALERTA DE BOSS: COLOSO MUTADO!", 4.5);
   } else if (msg.ev === "round_start" && !isMpHost()) {
     roundNum = msg.round;
     if (player.dead) respawnLocalForNextRound();
     playRoundBellAndHum();
     triggerRoundBanner(msg.round);
-    if (msg.colossusCount > 0) showSpecialAlert(`¡${msg.colossusCount} COLOSO${msg.colossusCount > 1 ? "S" : ""}!`);
+    if (msg.hasBoss) showSpecialAlert("⚠ ¡ALERTA DE BOSS: COLOSO MUTADO!", 4.5);
+    else if (msg.colossusCount > 0) showSpecialAlert(`¡${msg.colossusCount} COLOSO${msg.colossusCount > 1 ? "S" : ""}!`);
     syncHUD();
   } else if (msg.ev === "z_sync" && !isMpHost()) {
     if (typeof msg.r === "number" && msg.r !== roundNum) {
@@ -1125,7 +1160,7 @@ function handleGamePacket(msg) {
 // ---- UTILIDADES ----
 function applyZombieKnockback(z, dx, dy, kbForce = 9) {
   if (!z) return;
-  const mult = z.type === "hulk" ? 0.34 : (z.type === "flayed" ? 0.58 : (z.type === "horned" ? 0.78 : 1));
+  const mult = z.type === "boss" ? 0.18 : (z.type === "hulk" ? 0.34 : (z.type === "flayed" ? 0.58 : (z.type === "horned" ? 0.78 : 1)));
   const eff = kbForce * mult;
   z.kbVx = (z.kbVx || 0) + dx * eff * 6.8;
   z.kbVy = (z.kbVy || 0) + dy * eff * 6.8;
@@ -1776,7 +1811,7 @@ function getBaseConeRange() {
 }
 function getConeRange() {
   const base = getBaseConeRange();
-  return base * (1.0 + adsProgress); // Sube suavemente hasta DOBLE de rango en 1.30s
+  return base * (1.0 + adsProgress * 1.6); // +30% más de visión en mira (2.0x -> 2.6x)
 }
 function getConeHalfAngle() {
   return CONE_HALF_ANGLE + (ADS_CONE_HALF_ANGLE - CONE_HALF_ANGLE) * adsProgress;
@@ -2033,6 +2068,9 @@ function queueRound(n) {
   for (let i = 0; i < demonCount; i++) spawnQueue.push("demon");
   const colossusCount = (n % 4 === 0) ? Math.floor(n / 4) : 0;
   for (let i = 0; i < colossusCount; i++) spawnQueue.push("hulk");
+  if (n > 1) player.grenades = Math.min(4, (player.grenades || 0) + 1);
+  const hasBoss = n >= 10 && n % 10 === 0;
+  if (hasBoss) spawnQueue.push("boss");
   for (let i = spawnQueue.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [spawnQueue[i], spawnQueue[j]] = [spawnQueue[j], spawnQueue[i]];
@@ -2041,10 +2079,11 @@ function queueRound(n) {
   spawnTick = n === 1 ? 1.8 : 1.5;
   playRoundBellAndHum();
   triggerRoundBanner(n);
-  if (colossusCount > 0) showSpecialAlert(`¡${colossusCount} COLOSO${colossusCount > 1 ? "S" : ""}!`);
+  if (hasBoss) showSpecialAlert("⚠ ¡ALERTA DE BOSS: COLOSO MUTADO!", 4.5);
+  else if (colossusCount > 0) showSpecialAlert(`¡${colossusCount} COLOSO${colossusCount > 1 ? "S" : ""}!`);
   else if (n === 5) showSpecialAlert("¡NUEVO MUTANTE: DEMONIO ERRÁTICO!", 3.2);
   if (lobby && lobby.inRoom && isMpHost()) {
-    lobby.sendGamePacket({ ev: "round_start", round: n, colossusCount });
+    lobby.sendGamePacket({ ev: "round_start", round: n, colossusCount, hasBoss });
   }
   syncHUD();
 }
@@ -2086,6 +2125,12 @@ function spawnRoundZombie(type) {
   const isRunner = type === "demon" ? true : (Math.random() < runnerChance);
   // ¡Velocidad discreta: SOLO caminan o corren!
   const fixedSpeed = type === "demon" ? (ZOMBIE_TYPES.normal.mpRun * 2) : (isRunner ? (cfg.mpRun || 112) : (cfg.mpWalk || 50));
+  if (type === "boss") {
+    azAudio.playColossusSpawn();
+    shake = Math.max(shake, 12);
+    showSpecialAlert("⚠ ¡ALERTA DE BOSS: COLOSO MUTADO!", 4.5);
+    if (lobby && lobby.inRoom) lobby.sendGamePacket({ ev: "boss_spawn" });
+  }
 
   // SOLO habitaciones desbloqueadas y las ventanas exteriores más cercanas a jugadores activos!
   const allWins = (roundsHouse && roundsHouse.windows) ? roundsHouse.windows : [];
@@ -2128,7 +2173,7 @@ function spawnRoundZombie(type) {
       winEndX: wn.inX, winEndY: wn.inY,
       winMidX: wn.x + wn.w / 2, winMidY: wn.y + wn.h / 2,
       entryProg: 0,
-      entryDur: type === "hulk" ? 2.2 : (cfg.isSpecial ? 1.65 : 1.35),
+      entryDur: type === "boss" ? 2.6 : (type === "hulk" ? 2.2 : (cfg.isSpecial ? 1.65 : 1.35)),
       entryBurstDone: false,
       targetX: wn.inX, targetY: wn.inY,
       wanderTimer: 0, alertHold: 99, walkTime: Math.random() * 4, lastStepIdx: -1,
@@ -2166,6 +2211,7 @@ function syncHUD() {
   if (elHpFill) { elHpFill.style.width = `${hpPct}%`; elHpFill.classList.toggle("low", hpPct <= 35); }
   if (elKills) elKills.textContent = `☠ ${player.kills}`;
   if (elBagCount) elBagCount.textContent = String(getTotalBagItems());
+  if (elGrenadeCount) elGrenadeCount.textContent = String(player.grenades || 0);
   if (elZonePill) elZonePill.textContent = getCurrentZoneName();
   syncTimeHUD();
   if (elBuffPill) {
@@ -2692,7 +2738,7 @@ function resetPlayerCommon(x, y, isMp) {
   player.hurtTimer = 0; player.knockVx = 0; player.knockVy = 0;
   player.downed = false; player.dead = false; player.downCount = 0; player.reviveTimer = 0; player.bleedOutTimer = 0;
   player.reloading = false; player.reloadTimer = 0;
-  player.fireCd = 0; player.recoil = 0; player.muzzleTimer = 0; player.kills = 0;
+  player.fireCd = 0; player.shoveCd = 0; player.recoil = 0; player.muzzleTimer = 0; player.kills = 0;
   player.insideBuilding = null;
   player.hurtFlash = emptyHurtFlash();
   player.injuries = emptyInjuries();
@@ -2700,6 +2746,7 @@ function resetPlayerCommon(x, y, isMp) {
   player.bag = { bandage: 0, medkit: 0, energy: 0 };
   tracers = []; particles = []; noiseRings = []; corpses = []; popups = []; quotes = [];
   powerups = []; instaKillTimer = 0; nukeFlash = 0; nextPowerupUid = 1;
+  grenades = []; craters = []; player.grenades = 2;
   paused = false; bagOpen = false; shelfModalOpen = false; joyModalOpen = false; gameOver = false; alertTimer = 0; shake = 0;
   revivingTargetId = null; reviveProgress = 0;
   helpingPeerId = null; helpProgress = 0;
@@ -3294,6 +3341,63 @@ function addCorpse(z, cfg) {
   if (corpses.length > MAX_CORPSES) corpses.shift();
 }
 
+// ---- GRANADAS (daño en área + cráteres en el mapa + GRANADE.mp3 1s antes) ----
+function throwGrenade() {
+  if ((gameMode !== "solo" && gameMode !== "rounds") || gameOver || paused || shelfModalOpen || player.downed || player.dead || isLocalReviving() || isBeingRevivedByPeer() || isSearchingShelf() || helpingPeerId || diggingRubbleId) return;
+  if ((player.grenades || 0) <= 0) { playDryClick(); showSpecialAlert("Sin granadas", 1.2); return; }
+  player.grenades--;
+  const vx = Math.cos(player.aimAngle) * 405;
+  const vy = Math.sin(player.aimAngle) * 405;
+  const gx = player.x + Math.cos(player.aimAngle) * 18;
+  const gy = player.y - 12 + Math.sin(player.aimAngle) * 12;
+  grenades.push({
+    x: gx, y: gy, vx, vy, z: 22, vz: 110,
+    floor: player.floor || 0, fuseLeft: GRENADE_FUSE_SEC, soundPlayed: false, isLocal: true
+  });
+  if (gameMode === "rounds" && lobby && lobby.inRoom) {
+    lobby.sendGamePacket({ ev: "grenade_throw", x: Math.round(gx), y: Math.round(gy), vx: Math.round(vx), vy: Math.round(vy), fl: player.floor || 0 });
+  }
+  playTone("triangle", 280, 140, 0.24, 0.08);
+  syncHUD();
+}
+function detonateGrenade(gr) {
+  const pos = { x: gr.x, y: gr.y, fl: gr.floor || 0 };
+  azAudio.playExplosion(pos);
+  const dPlayer = Math.hypot(player.x - gr.x, player.y - gr.y);
+  if (dPlayer < 520) shake = Math.max(shake, Math.round(18 * (1 - dPlayer / 520)));
+  noiseRings.push({ x: gr.x, y: gr.y, r: 16, maxR: GRENADE_BLAST_R * 1.35, life: 0.58 });
+  // Daño visible al mapa: cráter / marca de quemadura persistente
+  craters.push({ x: gr.x, y: gr.y, floor: gr.floor || 0, r: 42 + Math.random() * 14, rot: Math.random() * Math.PI * 2 });
+  if (craters.length > MAX_CRATERS) craters.shift();
+  // Escombros, chispas y humo
+  for (let k = 0; k < 28; k++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 45 + Math.random() * 175;
+    particles.push({
+      x: gr.x, y: gr.y - 6,
+      vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 36,
+      g: 210, life: 0.45 + Math.random() * 0.4,
+      color: k % 3 === 0 ? "#fde047" : (k % 3 === 1 ? "#fb923c" : "#57534e"),
+      size: k % 4 === 0 ? 5 : 3
+    });
+  }
+  // Daño en área a zombies (solo anfitrión o modo solo aplica daño real)
+  if (gameMode === "solo" || isMpHost()) {
+    const snap = [...zombies];
+    for (let i = 0; i < snap.length; i++) {
+      const z = snap[i];
+      if (!z || z.hp <= 0 || (gameMode === "rounds" && (z.floor || 0) !== (gr.floor || 0))) continue;
+      const dx = z.x - gr.x, dy = z.y - gr.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > GRENADE_BLAST_R + ZOMBIE_TYPES[z.type].radius) continue;
+      const fall = Math.max(0.35, 1 - (dist / GRENADE_BLAST_R) * 0.65);
+      const dmg = 18 * fall;
+      const ux = dx / Math.max(1, dist), uy = dy / Math.max(1, dist);
+      handleZombieDamage(z, dmg, z.x, z.y - 26, ux, uy, !!gr.isLocal, false, Math.round(52 * fall));
+    }
+  }
+}
+
 // ---- RECARGA CON ANIMACIÓN + DISPARO ----
 function startReload() {
   if (gameOver || paused || shelfModalOpen || player.downed || isLocalReviving() || isSearchingShelf() || player.reloading) return;
@@ -3312,7 +3416,11 @@ function startReload() {
   resetADS();
   player.reloadTotal = getCurrentReloadTime();
   player.reloadTimer = player.reloadTotal;
-  playReloadSfx(getActiveWeaponDef().id || "pistol");
+  const rWId = getActiveWeaponDef().id || "pistol";
+  playReloadSfx(rWId);
+  if (gameMode === "rounds" && lobby && lobby.inRoom) {
+    lobby.sendGamePacket({ ev: "reload", wId: rWId, x: Math.round(player.x), y: Math.round(player.y), fl: player.floor || 0 });
+  }
   // ¡Cargador vacío saliendo volando hacia el suelo!
   particles.push({
     x: player.x + Math.cos(player.aimAngle) * 8,
@@ -3366,6 +3474,7 @@ function handleZombieDamage(z, dmg, hitX, hitY, dx, dy, isPlayerShot, isHeadshot
   }
 
   if (dead) {
+    onZombieKilledAudio(z);
     addCorpse(z, cfg);
     zombies = zombies.filter((item) => item !== z);
     if (gameMode === "rounds" && lobby && lobby.inRoom) {
@@ -3415,10 +3524,41 @@ function meleeAttack() {
   if (hitCount > 0) shake = Math.max(shake, wDef.id === "bat" ? 6.5 : 3.5);
 }
 
+function tryAutoShoveBeforeShot() {
+  if ((player.shoveCd || 0) > 0) return false;
+  const targets = [];
+  for (let i = 0; i < zombies.length; i++) {
+    const z = zombies[i];
+    if (!z || z.hp <= 0 || (gameMode === "rounds" && (z.floor || 0) !== (player.floor || 0))) continue;
+    const dx = z.x - player.x, dy = z.y - player.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > AUTO_SHOVE_RANGE + (ZOMBIE_TYPES[z.type]?.radius || 13)) continue;
+    if (Math.abs(angleDiff(Math.atan2(dy, dx), player.aimAngle)) > AUTO_SHOVE_HALF_ANG) continue;
+    targets.push({ z, dx, dy, dist });
+  }
+  if (!targets.length) return false;
+  player.shoveCd = AUTO_SHOVE_CD;
+  player.fireCd = 0.24;
+  player.recoil = 4;
+  meleeSwingTimer = 0.20;
+  meleeSwingAngle = player.aimAngle;
+  playTone("sawtooth", 240, 76, 0.24, 0.11);
+  emitNoise(player.x, player.y, 56);
+  shake = Math.max(shake, 4.5);
+  for (let i = 0; i < targets.length; i++) {
+    const { z, dx, dy, dist } = targets[i];
+    const ux = dx / Math.max(1, dist), uy = dy / Math.max(1, dist);
+    handleZombieDamage(z, 1.0, z.x, z.y - 30, ux, uy, true, false, 60);
+  }
+  return true;
+}
+
 function shoot() {
   // ¡Ni el reanimado, ni el reanimante, ni quien revisa un estante pueden disparar! (Con mochila abierta SÍ!)
   if ((gameMode !== "solo" && gameMode !== "rounds") || gameOver || paused || shelfModalOpen || player.downed || player.dead || isLocalReviving() || isBeingRevivedByPeer() || isSearchingShelf() || helpingPeerId || diggingRubbleId || player.reloading || player.fireCd > 0) return;
   if (isSoloMelee()) { meleeAttack(); return; }
+  // Si hay zombies justo en frente y no está en cooldown (3s), da un empuje cuerpo a cuerpo antes de disparar
+  if (tryAutoShoveBeforeShot()) return;
   if (player.ammo <= 0) { player.fireCd = 0.2; playDryClick(); syncHUD(); return; }
 
   const ads = isAimingADS();
@@ -3445,8 +3585,8 @@ function shoot() {
   const rawMaxDist = wDef.id === "sniper"
     ? baseRange * 2.4
     : (wDef.id === "shotgun" || wDef.id === "autoshot" ? baseRange * 0.85 : baseRange + 40);
-  // ¡Al colocar la mira (ADS) el alcance se DUPLICA!
-  const maxDist = Math.round(rawMaxDist * (ads ? 2.0 : 1.0));
+  // ¡Al colocar la mira (ADS) el alcance sube a 2.6x (+30% visión en mira)!
+  const maxDist = Math.round(rawMaxDist * (ads ? 2.6 : 1.0));
   const maxPierce = Math.max(1, wDef.pierce || 1);
   const ox = player.x + Math.cos(player.aimAngle) * 16;
   const oy = player.y - 40 + Math.sin(player.aimAngle) * 10;
@@ -3507,7 +3647,7 @@ function shoot() {
 
     tracers.push({ x1: ox, y1: oy, x2: hitX, y2: hitY, life: 0.08, color: wDef.color || "#e0f7fa" });
     if (gameMode === "rounds" && lobby) {
-      lobby.sendGamePacket({ ev: "shot", x1: ox, y1: oy, x2: hitX, y2: hitY, fl: player.floor || 0, color: wDef.color });
+      lobby.sendGamePacket({ ev: "shot", wId: wDef.id || "pistol", x1: ox, y1: oy, x2: hitX, y2: hitY, fl: player.floor || 0, color: wDef.color });
     }
 
     if (piercedHits.length > 0) {
@@ -3533,7 +3673,10 @@ function shoot() {
         emitNoise(hitDoor.x + hitDoor.w / 2, hitDoor.y + hitDoor.h / 2, 460, "¡PUERTA DERRIBADA!");
       } else playDoorSfx(false);
     } else if (piercedHits.length === 0 && hitStep < maxDist) {
-      azAudio.playWallHit();
+      azAudio.playWallHit({ x: hitX, y: hitY, fl: player.floor || 0 });
+      if (gameMode === "rounds" && lobby && lobby.inRoom) {
+        lobby.sendGamePacket({ ev: "wall_hit", x: Math.round(hitX), y: Math.round(hitY), fl: player.floor || 0 });
+      }
       for (let k = 0; k < 4; k++) particles.push({ x: hitX, y: hitY, vx: -dx * 25 + (Math.random() - 0.5) * 40, vy: -dy * 25 + (Math.random() - 0.5) * 40, g: 90, life: 0.2, color: "#9ce6eb", size: 2 });
     }
   }
@@ -3600,6 +3743,7 @@ window.addEventListener("keydown", (e) => {
   keys.add(k);
   if (paused || joyModalOpen || player.dead) return;
   if (k === keybinds.reload) startReload();
+  if (k === keybinds.grenade) throwGrenade();
   if (k === keybinds.interact) interactAction();
   if (k === keybinds.swap) toggleSoloWeapon();
   if (gameMode === "solo") {
@@ -3691,6 +3835,7 @@ if (elTbtnRun) {
   });
 }
 if (elTbtnDoor) elTbtnDoor.addEventListener("click", () => { ensureAudio(); interactAction(); });
+if (elTbtnGrenade) elTbtnGrenade.addEventListener("click", () => { ensureAudio(); throwGrenade(); });
 if (elTbtnReload) elTbtnReload.addEventListener("click", () => { ensureAudio(); startReload(); });
 if (elTbtnSwap) elTbtnSwap.addEventListener("click", () => { ensureAudio(); toggleSoloWeapon(); });
 if (elTbtnAds) {
@@ -3873,6 +4018,7 @@ backLinks.forEach((a) => a.addEventListener("click", () => {
 
 // ---- FIN DE PARTIDA, REANIMACIÓN EN EQUIPO Y FRASES ----
 function triggerSoloGameOver() {
+  if (!gameOver) azAudio.playPlayerDeath();
   gameOver = true; player.downed = false;
   if (elDownedOverlay) elDownedOverlay.classList.add("hidden");
   if (elGoStats) elGoStats.textContent = `Zombies eliminados: ${player.kills}`;
@@ -3881,6 +4027,7 @@ function triggerSoloGameOver() {
 }
 function triggerMpGameOver() {
   if (gameOver) return;
+  azAudio.playPlayerDeath();
   gameOver = true; player.downed = false;
   if (elDownedOverlay) elDownedOverlay.classList.add("hidden");
   if (elMpGoRound) elMpGoRound.textContent = `Ronda alcanzada: ${toRoman(roundNum)}`;
@@ -3910,6 +4057,7 @@ function checkAllPlayersDowned() {
 }
 function dieFromBleedOut() {
   if (gameMode !== "rounds" || player.dead) return;
+  azAudio.playPlayerDeath();
   player.downed = false;
   player.dead = true;
   player.bleedOutTimer = 0;
@@ -3984,7 +4132,7 @@ function completeLocalMpRevive(helperName) {
 function applyZombieHit(z, cfg) {
   if (player.downed || player.dead) return;
   const cycle = getCycleState();
-  z.atkCd = (z.type === "hulk" ? 1.25 : 0.92) * cycle.atkCdMult;
+  z.atkCd = (z.type === "hulk" || z.type === "boss" ? 1.25 : 0.92) * cycle.atkCdMult;
   z.attackTimer = 0.42;
   player.hurtTimer = 0.58;
   player.timeSinceDamage = 0;
@@ -3997,7 +4145,7 @@ function applyZombieHit(z, cfg) {
     lobby.sendGamePacket({ ev: "quote", x: player.x, y: player.y - 78, text: "Ahg!!", color: "#fca5a5" });
   }
 
-  if (z.type === "hulk") {
+  if (z.type === "hulk" || z.type === "boss") {
     const pushAng = Math.atan2(player.y - z.y, player.x - z.x);
     player.knockVx = Math.cos(pushAng) * 520;
     player.knockVy = Math.sin(pushAng) * 520;
@@ -4014,7 +4162,7 @@ function applyZombieHit(z, cfg) {
   // ¡El doble de difícil sufrir una fractura!
   if (Math.random() < (cfg.isSpecial ? 0.29 : 0.13)) {
     player.injuries[hitZone] = true;
-    if (z.type !== "hulk") showSpecialAlert(`FRACTURA: ${INJURY_META[hitZone].name}`);
+    if (z.type !== "hulk" && z.type !== "boss") showSpecialAlert(`FRACTURA: ${INJURY_META[hitZone].name}`);
   }
 
   if (player.hp <= 0) {
@@ -4022,6 +4170,7 @@ function applyZombieHit(z, cfg) {
       // ¡En multijugador NO hay botiquín! 12s invisibles (pantalla cada vez más roja) hasta morir.
       player.downed = true;
       player.bleedOutTimer = BLEED_OUT_DURATION;
+      azAudio.playPlayerDeath();
       mouse.down = false;
       const alivePeers = Object.values(remotePeers).filter((p) => !p.downed && !p.dead);
       if (alivePeers.length === 0) {
@@ -4038,6 +4187,7 @@ function applyZombieHit(z, cfg) {
       // Solo Miraflores: botiquín auto-reanima hasta 2 veces
       if (player.downCount < 2 && (player.bag.medkit || 0) > 0) {
         player.downed = true; player.reviveTimer = REVIVE_SOLO_DURATION; player.bag.medkit--; mouse.down = false;
+        azAudio.playPlayerDeath();
         if (elDownedTitle) elDownedTitle.textContent = "REANIMANDO...";
         if (elDownedSub) elDownedSub.textContent = `Usando botiquín · Caída ${player.downCount + 1}/2 (te levantas con 50% vida)`;
         if (elDownedOverlay) elDownedOverlay.classList.remove("hidden");
@@ -4055,6 +4205,30 @@ function update(dt) {
     return;
   }
   if (wakeTimer > 0) wakeTimer = Math.max(0, wakeTimer - dt);
+  azAudio.setListenerPos(player.x, player.y, player.floor || 0);
+
+  // Física y detonación de granadas (GRANADE.mp3 primeros 4s -> 1s antes de explotar!)
+  for (let i = grenades.length - 1; i >= 0; i--) {
+    const gr = grenades[i];
+    gr.fuseLeft -= dt;
+    if (gr.z > 0 || gr.vz > 0) {
+      gr.vz -= 420 * dt;
+      gr.z += gr.vz * dt;
+      if (gr.z <= 0) { gr.z = 0; gr.vz = Math.abs(gr.vz) > 45 ? Math.abs(gr.vz) * 0.34 : 0; gr.vx *= 0.56; gr.vy *= 0.56; }
+    }
+    const nx = gr.x + gr.vx * dt, ny = gr.y + gr.vy * dt;
+    if (!pointHitsWorld(nx, gr.y, 6, true, gr.floor || 0)) gr.x = nx; else gr.vx *= -0.42;
+    if (!pointHitsWorld(gr.x, ny, 6, true, gr.floor || 0)) gr.y = ny; else gr.vy *= -0.42;
+    gr.vx *= Math.pow(0.28, dt); gr.vy *= Math.pow(0.28, dt);
+    if (!gr.soundPlayed && gr.fuseLeft <= 1.0) {
+      gr.soundPlayed = true;
+      azAudio.playGrenade({ x: gr.x, y: gr.y, fl: gr.floor || 0 });
+    }
+    if (gr.fuseLeft <= 0) {
+      grenades.splice(i, 1);
+      detonateGrenade(gr);
+    }
+  }
 
   // ---- MIRA (ADS): 0.70s (+0.30s con brazo fracturado) ----
   if (wantsADS()) {
@@ -4499,6 +4673,19 @@ function update(dt) {
     locationKey: stepLoc,
     disabled: player.downed || player.dead || gameOver || isSearchingShelf() || !!helpingPeerId || !!diggingRubbleId
   });
+  // Audio continuo de excavación (ESCAVAR.mp3) local o por proximidad de un compañero
+  let digPos = null;
+  if (diggingRubbleId && roundsHouse) {
+    const rd = roundsHouse.doors.find((item) => item.id === diggingRubbleId);
+    if (rd) digPos = { x: rd.x + rd.w / 2, y: rd.y + rd.h / 2, fl: rd.floor || 0 };
+  } else if (gameMode === "rounds" && roundsHouse) {
+    const digPeer = Object.values(remotePeers).find((rp) => rp.diggingId);
+    if (digPeer) {
+      const rd = roundsHouse.doors.find((item) => item.id === digPeer.diggingId);
+      if (rd) digPos = { x: rd.x + rd.w / 2, y: rd.y + rd.h / 2, fl: rd.floor || 0 };
+    }
+  }
+  azAudio.updateDiggingSound(!!digPos, digPos);
 
   // Timers
   if (player.injuries.torso && !player.downed && !player.dead) {
@@ -4514,6 +4701,7 @@ function update(dt) {
   });
   if (flashCleared) syncHUD();
   if (player.fireCd > 0) player.fireCd = Math.max(0, player.fireCd - dt);
+  if (player.shoveCd > 0) player.shoveCd = Math.max(0, player.shoveCd - dt);
   if (player.recoil > 0) player.recoil = Math.max(0, player.recoil - dt * 28);
   if (player.muzzleTimer > 0) player.muzzleTimer = Math.max(0, player.muzzleTimer - dt);
   if (meleeSwingTimer > 0) meleeSwingTimer = Math.max(0, meleeSwingTimer - dt);
@@ -4584,7 +4772,7 @@ function update(dt) {
         z.x += (z.netX - z.x) * Math.min(1, dt * 14);
         z.y += (z.netY - z.y) * Math.min(1, dt * 14);
       }
-      if (sameFloor && z.type === "hulk" && dist < 440) {
+      if (sameFloor && (z.type === "hulk" || z.type === "boss") && dist < 440) {
         const stepIdx = Math.floor(z.walkTime / 2);
         if (stepIdx !== z.lastStepIdx) {
           z.lastStepIdx = stepIdx;
@@ -4604,10 +4792,10 @@ function update(dt) {
       const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
       z.x = z.winStartX + (z.winEndX - z.winStartX) * ease;
       z.y = z.winStartY + (z.winEndY - z.winStartY) * ease;
-      z.walkTime += dt * (z.type === "hulk" ? 5.2 : 6.4);
+      z.walkTime += dt * (z.type === "hulk" || z.type === "boss" ? 5.2 : 6.4);
       if (p >= 0.36 && !z.entryBurstDone) {
         z.entryBurstDone = true;
-        const isHulk = z.type === "hulk";
+        const isHulk = z.type === "hulk" || z.type === "boss";
         const bx = z.winMidX ?? z.x, by = z.winMidY ?? z.y;
         const count = isHulk ? 20 : (cfg.isSpecial ? 10 : 6);
         for (let k = 0; k < count; k++) {
@@ -4730,7 +4918,7 @@ function update(dt) {
 
     // Gruñido ocasional y limitado para evitar saturación en oleadas
     if (sameFloor && z.state === "chasing" && dist < 500 && Math.random() < dt * 0.28) {
-      azAudio.tryPlayZombieGrowl(dist, 500, cfg.isSpecial, z.type);
+      azAudio.tryPlayZombieGrowl(dist, 560, cfg.isSpecial, z.type, z.uid || z, { x: z.x, y: z.y, fl: z.floor || 0 });
     }
 
     // En multijugador: velocidad estrictamente caminar o correr (sin multiplicador adicional!)
@@ -4774,7 +4962,7 @@ function update(dt) {
       z.walkTime += dt * 3.0 * (0.82 + cycle.nightFactor * 0.32) * (didWander ? 1 : 0.15);
     }
 
-    if (sameFloor && z.type === "hulk" && dist < 440) {
+    if (sameFloor && (z.type === "hulk" || z.type === "boss") && dist < 440) {
       const stepIdx = Math.floor(z.walkTime / 2);
       if (stepIdx !== z.lastStepIdx) {
         z.lastStepIdx = stepIdx;
@@ -4954,6 +5142,15 @@ function drawWeapon(g, px, py, ang, muzzle, wColor, isReloading, reloadProg, isL
   }
   if (muzzle) { R(g, barrelLen - 2, -4, 8, 8, "rgba(255,224,130,0.92)"); R(g, barrelLen, -2, 10, 4, "#fff"); }
   g.restore();
+  if (isLocal && meleeSwingTimer > 0) {
+    g.save();
+    g.strokeStyle = `rgba(226, 232, 240, ${(Math.min(1, meleeSwingTimer / 0.2) * 0.85).toFixed(2)})`;
+    g.lineWidth = 3.5;
+    g.beginPath();
+    g.arc(Math.round(px), Math.round(py - 32), AUTO_SHOVE_RANGE - 10, meleeSwingAngle - 0.92, meleeSwingAngle + 0.92);
+    g.stroke();
+    g.restore();
+  }
 }
 function drawTree(g, sx, sy) {
   R(g, sx - 7, sy - 16, 14, 18, "#2c1e1a");
@@ -5277,7 +5474,8 @@ function render(now) {
     const cp = corpses[i];
     if (!isPointInVision(cp.x, cp.y, 40)) continue;
     const csx = Math.round(cp.x - cx), csy = Math.round(cp.y - cy);
-    const frame = cp.type === "normal" ? sprites.classic.sleep : sprites[cp.type][cp.flip].walk[0];
+    const cpSprKey = cp.type === "boss" ? "hulk" : cp.type;
+    const frame = cp.type === "normal" ? sprites.classic.sleep : sprites[cpSprKey][cp.flip].walk[0];
     ctx.save();
     ctx.globalAlpha = Math.max(0, (cp.life / cp.maxLife) * 0.68);
     ctx.translate(csx, csy);
@@ -5324,11 +5522,12 @@ function render(now) {
           frame = anim[Math.abs(Math.floor(z.walkTime)) % 4];
         }
       } else {
-        const dSet = sprites[z.type][z.x > player.x ? "left" : "right"];
+        const sprKey = z.type === "boss" ? "hulk" : z.type;
+        const dSet = sprites[sprKey][z.x > player.x ? "left" : "right"];
         frame = (isAtk ? dSet.attack : dSet.walk)[Math.abs(Math.floor(z.walkTime)) % 4];
       }
       const isEntering = z.state === "entering_window";
-      const climbHop = isEntering ? Math.sin((z.entryProg || 0.5) * Math.PI) * (z.type === "hulk" ? 10 : 16) : 0;
+      const climbHop = isEntering ? Math.sin((z.entryProg || 0.5) * Math.PI) * (z.type === "hulk" || z.type === "boss" ? 10 : 16) : 0;
       ctx.save();
       if (isEntering) {
         ctx.translate(zsx, zsy - climbHop);
@@ -5348,7 +5547,19 @@ function render(now) {
       }
       ctx.restore();
       if (z.state === "sleeping") { ctx.fillStyle = "rgba(186,230,253,0.68)"; ctx.font = "bold 11px monospace"; ctx.fillText("z", zsx + 12, zsy - 26 - ((now * 0.015) % 8)); }
-      if (z.hp < z.maxHp) {
+      if (z.type === "boss") {
+        // Aura mutante y barra de jefe sobre el Coloso Mutado
+        ctx.save();
+        ctx.strokeStyle = "rgba(168, 85, 247, 0.72)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.ellipse(zsx, zsy - 2, 34, 14, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#14081d"; ctx.fillRect(zsx - 38, zsy - cfg.footOff - 10, 76, 6);
+        ctx.fillStyle = "#c084fc"; ctx.fillRect(zsx - 37, zsy - cfg.footOff - 9, Math.round(74 * Math.max(0, z.hp / z.maxHp)), 4);
+        ctx.font = "bold 9px monospace"; ctx.textAlign = "center"; ctx.fillStyle = "#f3e8ff";
+        ctx.fillText("BOSS · COLOSO MUTADO", zsx, zsy - cfg.footOff - 14);
+        ctx.textAlign = "left";
+        ctx.restore();
+      } else if (z.hp < z.maxHp) {
         ctx.fillStyle = "#160d1c"; ctx.fillRect(zsx - 18, zsy - cfg.footOff - 4, 36, 4);
         ctx.fillStyle = "#f25e52"; ctx.fillRect(zsx - 18, zsy - cfg.footOff - 4, Math.round(36 * (z.hp / z.maxHp)), 4);
       }
@@ -5439,6 +5650,41 @@ function render(now) {
     });
   }
 
+  // Cráteres / marcas de explosión en el mapa (visibles dentro del cono)
+  for (let i = 0; i < craters.length; i++) {
+    const cr = craters[i];
+    if (gameMode === "rounds" && (cr.floor || 0) !== (player.floor || 0)) continue;
+    if (!isPointInVision(cr.x, cr.y, cr.r + 12)) continue;
+    const crx = Math.round(cr.x - cx), cry = Math.round(cr.y - cy);
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 7, 10, 0.72)";
+    ctx.beginPath(); ctx.ellipse(crx, cry, cr.r, cr.r * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(38, 22, 14, 0.62)";
+    ctx.beginPath(); ctx.ellipse(crx, cry, cr.r * 0.65, cr.r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(120, 113, 108, 0.35)";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(crx, cry, cr.r * 0.9, cr.r * 0.64, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+  // Granadas volando / rebotando con aviso rojo antes de detonar
+  for (let i = 0; i < grenades.length; i++) {
+    const gr = grenades[i];
+    if (gameMode === "rounds" && (gr.floor || 0) !== (player.floor || 0)) continue;
+    const gx = Math.round(gr.x - cx), gy = Math.round(gr.y - cy - (gr.z || 0));
+    ctx.save();
+    ctx.fillStyle = "rgba(0,0,0,0.4)";
+    ctx.beginPath(); ctx.ellipse(gx, Math.round(gr.y - cy), 7, 4, 0, 0, Math.PI * 2); ctx.fill();
+    if (gr.fuseLeft <= 1.0) {
+      const p = 0.45 + 0.55 * Math.abs(Math.sin(now * 0.025));
+      ctx.strokeStyle = `rgba(248, 113, 113, ${p.toFixed(2)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(gx, gy, 11 + (1 - gr.fuseLeft) * 8, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.fillStyle = "#3f6212";
+    ctx.beginPath(); ctx.arc(gx, gy, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#ecfccb"; ctx.lineWidth = 1; ctx.stroke();
+    ctx.restore();
+  }
   for (let i = 0; i < tracers.length; i++) { const tr = tracers[i]; ctx.strokeStyle = tr.color || "#e0f7fa"; ctx.globalAlpha = Math.min(1, tr.life * 14); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(tr.x1 - cx, tr.y1 - cy); ctx.lineTo(tr.x2 - cx, tr.y2 - cy); ctx.stroke(); }
   ctx.globalAlpha = 1;
   for (let i = 0; i < particles.length; i++) { const p = particles[i]; ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2.4)); R(ctx, p.x - cx, p.y - cy, p.size, p.size, p.color); }

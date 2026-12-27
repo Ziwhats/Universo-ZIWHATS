@@ -484,6 +484,21 @@ body {
 
 .az-ammo-txt strong { color: #e0f2fe; font-size: 14px; }
 
+.az-grenade-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(163, 230, 53, 0.45);
+  background: rgba(26, 46, 5, 0.72);
+  color: #d9f99d;
+  font-size: 11px;
+  font-weight: 800;
+}
+.az-grenade-badge b { color: #ecfccb; }
+
 .az-reload-tag {
   font-style: normal;
   font-size: 10px;
