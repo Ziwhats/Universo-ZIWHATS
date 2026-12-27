@@ -3,7 +3,7 @@
 //  2) Centro Comercial (2400x1520, 2 pisos!) — Obstáculos/barricadas comprables en reemplazo de puertas y escaleras mecánicas entre Piso 1 y Piso 2.
 // Todas las armas comprables cuestan mínimo 150 pts.
 
-import { PAL } from "./az_sprites.js?v=20261227h";
+import { PAL } from "./az_sprites.js?v=20261227j";
 
 export const ROUNDS_W = 3020;
 export const ROUNDS_H = 1520;
@@ -18,56 +18,56 @@ export const MP_MAPS = {
 // Patio soleado entre dos zonas cerradas (Laboratorio Oeste | Cocina Este)
 export const PATIO_RECT = { x: 780, y: 20, w: 720, h: 480 };
 
-// Catálogo de armas (mínimo 150 pts en armas comprables; pistola y cuchillo inicial = 0)
+// Catálogo de armas (mínimo 150 pts en armas comprables; pistola y cuchillo inicial = 0; mayor calibre = mayor pierce)
 export const WEAPON_CATALOG = {
   knife: {
     id: "knife", name: "Cuchillo táctico", price: 0, melee: true, icon: "🔪",
-    range: 64, fireCd: 0.34, dmg: 1.7, kb: 28, noise: 44, color: "#e2e8f0"
+    range: 64, fireCd: 0.34, dmg: 1.7, kb: 28, noise: 44, pierce: 1, color: "#e2e8f0"
   },
   pistol: {
     id: "pistol", name: "Pistola 9mm", price: 0,
     magSize: 8, maxMags: 6, fireCd: 0.2, reloadTime: 1.05,
-    dmg: 1, headMult: 2.3, pellets: 1, spread: 0.02, kb: 9, color: "#67e8f9"
+    dmg: 1, headMult: 2.3, pellets: 1, spread: 0.02, kb: 9, pierce: 1, color: "#67e8f9"
   },
   smg: {
     id: "smg", name: "Subfusil MP", price: 150,
     magSize: 18, maxMags: 6, fireCd: 0.1, reloadTime: 1.25,
-    dmg: 1, headMult: 2.1, pellets: 1, spread: 0.06, kb: 7, color: "#5eead4"
+    dmg: 1, headMult: 2.1, pellets: 1, spread: 0.06, kb: 7, pierce: 1, color: "#5eead4"
   },
   shotgun: {
     id: "shotgun", name: "Escopeta Táctica", price: 185,
     magSize: 6, maxMags: 5, fireCd: 0.48, reloadTime: 1.45,
-    dmg: 1.25, headMult: 2.0, pellets: 5, spread: 0.24, kb: 48, color: "#fbbf24"
+    dmg: 1.25, headMult: 2.0, pellets: 5, spread: 0.24, kb: 48, pierce: 2, color: "#fbbf24"
   },
   burst: {
     id: "burst", name: "Carabina M16", price: 205,
     magSize: 21, maxMags: 6, fireCd: 0.11, reloadTime: 1.4,
-    dmg: 1.5, headMult: 2.4, pellets: 1, spread: 0.025, kb: 20, color: "#38bdf8"
+    dmg: 1.5, headMult: 2.4, pellets: 1, spread: 0.025, kb: 20, pierce: 2, color: "#38bdf8"
   },
   revolver: {
     id: "revolver", name: "Revólver Pesado", price: 225,
     magSize: 6, maxMags: 8, fireCd: 0.36, reloadTime: 1.35,
-    dmg: 2.1, headMult: 2.8, pellets: 1, spread: 0.015, kb: 36, color: "#fda4af"
+    dmg: 2.1, headMult: 2.8, pellets: 1, spread: 0.015, kb: 36, pierce: 2, color: "#fda4af"
   },
   autoshot: {
     id: "autoshot", name: "Escopeta Doble", price: 250,
     magSize: 2, maxMags: 8, fireCd: 0.28, reloadTime: 1.25,
-    dmg: 1.65, headMult: 2.2, pellets: 8, spread: 0.28, kb: 62, color: "#fb923c"
+    dmg: 1.65, headMult: 2.2, pellets: 8, spread: 0.28, kb: 62, pierce: 3, color: "#fb923c"
   },
   rifle: {
     id: "rifle", name: "Rifle de Asalto", price: 270,
     magSize: 24, maxMags: 7, fireCd: 0.12, reloadTime: 1.5,
-    dmg: 1.45, headMult: 2.3, pellets: 1, spread: 0.03, kb: 26, color: "#a5b4fc"
+    dmg: 1.45, headMult: 2.3, pellets: 1, spread: 0.03, kb: 26, pierce: 2, color: "#a5b4fc"
   },
   sniper: {
     id: "sniper", name: "Francotirador .50", price: 310,
     magSize: 5, maxMags: 6, fireCd: 0.72, reloadTime: 1.65,
-    dmg: 4.8, headMult: 3.4, pellets: 1, spread: 0.004, kb: 56, color: "#f472b6"
+    dmg: 4.8, headMult: 3.4, pellets: 1, spread: 0.004, kb: 56, pierce: 5, color: "#f472b6"
   },
   lmg: {
     id: "lmg", name: "Ametralladora Pesada", price: 340,
     magSize: 36, maxMags: 5, fireCd: 0.085, reloadTime: 2.0,
-    dmg: 1.3, headMult: 2.0, pellets: 1, spread: 0.075, kb: 18, color: "#fde047"
+    dmg: 1.3, headMult: 2.0, pellets: 1, spread: 0.075, kb: 18, pierce: 3, color: "#fde047"
   }
 };
 
@@ -319,8 +319,8 @@ export function createRoundsHouse() {
   };
 }
 
-function drawFurnitureSet(g, list) {
-  list.forEach((f) => {
+export function drawRoundsFurnitureItem(g, f) {
+  {
     R(g, f.x + 5, f.y + 7, f.w, f.h, "rgba(0,0,0,0.42)");
     R(g, f.x, f.y, f.w, f.h, PAL.outline);
     switch (f.kind) {
@@ -482,7 +482,7 @@ function drawFurnitureSet(g, list) {
         R(g, f.x + 2, f.y + 2, f.w - 4, f.h - 4, f.kind === "table" || f.kind === "desk" || f.kind === "bench" ? "#5a3c32" : "#3a4559");
         R(g, f.x + 2, f.y + 2, f.w - 4, 5, "#876558");
     }
-  });
+  }
 }
 
 function drawExteriorWindowFrames(g, windows, floorIdx = 0) {
@@ -588,7 +588,7 @@ export function buildRoundsHouseCanvas(house) {
     }
   });
 
-  drawFurnitureSet(g, house.furniture);
+  // Muebles/obstáculos se dibujan dinámicamente en az.js solo dentro del cono de visión (estilo Darkwood)
 
   house.walls.forEach((w) => {
     R(g, w.x, w.y, w.w, w.h, PAL.wallDeep);
@@ -923,7 +923,7 @@ export function buildMallFloorCanvas(mall, floorIdx = 0) {
     g.textAlign = "left";
   });
 
-  drawFurnitureSet(g, f.furniture);
+  // Muebles/obstáculos se dibujan dinámicamente en az.js solo dentro del cono de visión (estilo Darkwood)
 
   f.walls.forEach((w) => {
     R(g, w.x, w.y, w.w, w.h, "#0f172a");

@@ -5,22 +5,23 @@
 // campana+zumbido + número romano en fuego que viaja a la esquina inferior izquierda,
 // sin botiquín en multijugador (reanimación por compañero sin que ninguno dispare) y marcador final "Aceptar el fin".
 
-import { buildAllSprites, DIRS_8, PAL } from "./az_sprites.js?v=20261227h";
+import { buildAllSprites, DIRS_8, PAL } from "./az_sprites.js?v=20261227j";
 import {
   WORLD_W, WORLD_H, AV_AREQUIPA, PARQUE_KENNEDY, CALLE_PIZZAS,
   LAMP_POSTS, PARK_TREES,
   createMirafloresBuildings, createPoliceBodies, createWorldWeapons, MirafloresChunkRenderer, drawBuildingRoof
-} from "./az_map.js?v=20261227h";
+} from "./az_map.js?v=20261227j";
 import {
   ROUNDS_W, ROUNDS_H, MALL_W, MALL_H, PATIO_RECT, MP_MAPS, WEAPON_CATALOG,
-  createRoundsHouse, buildRoundsHouseCanvas, createMallMap, buildMallFloorCanvas, drawHologramWeapon, drawAmmoCrate
-} from "./az_rounds.js?v=20261227h";
-import { GreenLabLobby } from "./az_lobby.js?v=20261227h";
-import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227h";
+  createRoundsHouse, buildRoundsHouseCanvas, createMallMap, buildMallFloorCanvas,
+  drawHologramWeapon, drawAmmoCrate, drawRoundsFurnitureItem
+} from "./az_rounds.js?v=20261227j";
+import { GreenLabLobby } from "./az_lobby.js?v=20261227j";
+import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227j";
 import {
   buildCulledOccluders, computeVisibilityPolygon, hasLightLineOfSight, renderDarkwoodLighting
-} from "./az_lighting.js?v=20261227h";
-import { AzAudioEngine } from "./az_audio.js?v=20261227h";
+} from "./az_lighting.js?v=20261227j";
+import { AzAudioEngine } from "./az_audio.js?v=20261227j";
 
 const VIEW_W = 1280;
 const VIEW_H = 720;
@@ -60,17 +61,17 @@ const SHELF_SEARCH_DURATION = 3.0; // Segundos que tarda revisar un estante
 const CRATE_SEARCH_DURATION = 2.2; // Segundos que tarda rebuscar munición en MP
 
 const SOLO_WEAPONS = {
-  pistol:   { id: "pistol",   name: "Pistola 9mm",         icon: "🔫", melee: false, magSize: 8,  fireCd: 0.19,  reloadTime: 1.05, dmg: 1.0,  headMult: 2.2, pellets: 1, spread: 0.068, adsSpread: 0.004, kb: 9,  noise: 380, bonusAmmo: 6,  color: "#67e8f9" },
-  knife:    { id: "knife",    name: "Cuchillo táctico",    icon: "🔪", melee: true,  range: 58,   fireCd: 0.34,  dmg: 1.5, kb: 24, noise: 44,  color: "#e2e8f0" },
-  bat:      { id: "bat",      name: "Bate de béisbol",     icon: "🏏", melee: true,  range: 74,   fireCd: 0.52,  dmg: 2.6, kb: 58, noise: 68,  color: "#d97706" },
-  smg:      { id: "smg",      name: "Subfusil MP",         icon: "🔫", melee: false, magSize: 20, fireCd: 0.095, reloadTime: 1.25, dmg: 0.95, headMult: 2.0, pellets: 1, spread: 0.10,  adsSpread: 0.025, kb: 7,  noise: 400, bonusAmmo: 14, color: "#5eead4" },
-  shotgun:  { id: "shotgun",  name: "Escopeta Táctica",    icon: "💥", melee: false, magSize: 5,  fireCd: 0.62,  reloadTime: 1.45, dmg: 1.35, headMult: 2.0, pellets: 6, spread: 0.24,  adsSpread: 0.11,  kb: 48, noise: 520, bonusAmmo: 6,  color: "#fbbf24" },
-  burst:    { id: "burst",    name: "Carabina M16",        icon: "⚡", melee: false, magSize: 21, fireCd: 0.11,  reloadTime: 1.4,  dmg: 1.55, headMult: 2.4, pellets: 1, spread: 0.032, adsSpread: 0.004, kb: 20, noise: 430, bonusAmmo: 12, color: "#38bdf8" },
-  revolver: { id: "revolver", name: "Revólver .357",       icon: "🔥", melee: false, magSize: 6,  fireCd: 0.42,  reloadTime: 1.35, dmg: 3.1,  headMult: 2.8, pellets: 1, spread: 0.04,  adsSpread: 0.002, kb: 36, noise: 460, bonusAmmo: 6,  color: "#fda4af" },
-  autoshot: { id: "autoshot", name: "Escopeta Doble",      icon: "💣", melee: false, magSize: 2,  fireCd: 0.28,  reloadTime: 1.25, dmg: 1.7,  headMult: 2.2, pellets: 8, spread: 0.28,  adsSpread: 0.14,  kb: 62, noise: 560, bonusAmmo: 6,  color: "#fb923c" },
-  rifle:    { id: "rifle",    name: "Rifle Táctico",       icon: "🎯", melee: false, magSize: 16, fireCd: 0.14,  reloadTime: 1.5,  dmg: 2.2,  headMult: 2.4, pellets: 1, spread: 0.045, adsSpread: 0.003, kb: 26, noise: 480, bonusAmmo: 10, color: "#a5b4fc" },
-  sniper:   { id: "sniper",   name: "Francotirador .50",   icon: "🔭", melee: false, magSize: 5,  fireCd: 0.72,  reloadTime: 1.65, dmg: 4.8,  headMult: 3.4, pellets: 1, spread: 0.008, adsSpread: 0.001, kb: 56, noise: 620, bonusAmmo: 5,  color: "#f472b6" },
-  lmg:      { id: "lmg",      name: "Ametralladora Pesada",icon: "🟡", melee: false, magSize: 36, fireCd: 0.085, reloadTime: 2.0,  dmg: 1.35, headMult: 2.0, pellets: 1, spread: 0.08,  adsSpread: 0.025, kb: 18, noise: 540, bonusAmmo: 20, color: "#fde047" }
+  pistol:   { id: "pistol",   name: "Pistola 9mm",         icon: "🔫", melee: false, magSize: 8,  fireCd: 0.19,  reloadTime: 1.05, dmg: 1.0,  headMult: 2.2, pellets: 1, spread: 0.068, adsSpread: 0.004, kb: 9,  pierce: 1, noise: 380, bonusAmmo: 6,  color: "#67e8f9" },
+  knife:    { id: "knife",    name: "Cuchillo táctico",    icon: "🔪", melee: true,  range: 58,   fireCd: 0.34,  dmg: 1.5, kb: 24, pierce: 1, noise: 44,  color: "#e2e8f0" },
+  bat:      { id: "bat",      name: "Bate de béisbol",     icon: "🏏", melee: true,  range: 74,   fireCd: 0.52,  dmg: 2.6, kb: 58, pierce: 1, noise: 68,  color: "#d97706" },
+  smg:      { id: "smg",      name: "Subfusil MP",         icon: "🔫", melee: false, magSize: 20, fireCd: 0.095, reloadTime: 1.25, dmg: 0.95, headMult: 2.0, pellets: 1, spread: 0.10,  adsSpread: 0.025, kb: 7,  pierce: 1, noise: 400, bonusAmmo: 14, color: "#5eead4" },
+  shotgun:  { id: "shotgun",  name: "Escopeta Táctica",    icon: "💥", melee: false, magSize: 5,  fireCd: 0.62,  reloadTime: 1.45, dmg: 1.35, headMult: 2.0, pellets: 6, spread: 0.24,  adsSpread: 0.11,  kb: 48, pierce: 2, noise: 520, bonusAmmo: 6,  color: "#fbbf24" },
+  burst:    { id: "burst",    name: "Carabina M16",        icon: "⚡", melee: false, magSize: 21, fireCd: 0.11,  reloadTime: 1.4,  dmg: 1.55, headMult: 2.4, pellets: 1, spread: 0.032, adsSpread: 0.004, kb: 20, pierce: 2, noise: 430, bonusAmmo: 12, color: "#38bdf8" },
+  revolver: { id: "revolver", name: "Revólver .357",       icon: "🔥", melee: false, magSize: 6,  fireCd: 0.42,  reloadTime: 1.35, dmg: 3.1,  headMult: 2.8, pellets: 1, spread: 0.04,  adsSpread: 0.002, kb: 36, pierce: 2, noise: 460, bonusAmmo: 6,  color: "#fda4af" },
+  autoshot: { id: "autoshot", name: "Escopeta Doble",      icon: "💣", melee: false, magSize: 2,  fireCd: 0.28,  reloadTime: 1.25, dmg: 1.7,  headMult: 2.2, pellets: 8, spread: 0.28,  adsSpread: 0.14,  kb: 62, pierce: 3, noise: 560, bonusAmmo: 6,  color: "#fb923c" },
+  rifle:    { id: "rifle",    name: "Rifle Táctico",       icon: "🎯", melee: false, magSize: 16, fireCd: 0.14,  reloadTime: 1.5,  dmg: 2.2,  headMult: 2.4, pellets: 1, spread: 0.045, adsSpread: 0.003, kb: 26, pierce: 2, noise: 480, bonusAmmo: 10, color: "#a5b4fc" },
+  sniper:   { id: "sniper",   name: "Francotirador .50",   icon: "🔭", melee: false, magSize: 5,  fireCd: 0.72,  reloadTime: 1.65, dmg: 4.8,  headMult: 3.4, pellets: 1, spread: 0.008, adsSpread: 0.001, kb: 56, pierce: 5, noise: 620, bonusAmmo: 5,  color: "#f472b6" },
+  lmg:      { id: "lmg",      name: "Ametralladora Pesada",icon: "🟡", melee: false, magSize: 36, fireCd: 0.085, reloadTime: 2.0,  dmg: 1.35, headMult: 2.0, pellets: 1, spread: 0.08,  adsSpread: 0.025, kb: 18, pierce: 3, noise: 540, bonusAmmo: 20, color: "#fde047" }
 };
 const SOLO_WEAPON_ORDER = ["pistol", "knife", "bat", "smg", "shotgun", "burst", "revolver", "autoshot", "rifle", "sniper", "lmg"];
 const MP_WEAPON_ORDER = ["pistol", "knife", "smg", "shotgun", "burst", "revolver", "autoshot", "rifle", "sniper", "lmg"];
@@ -1567,7 +1568,7 @@ function getBaseConeRange() {
 }
 function getConeRange() {
   const base = getBaseConeRange();
-  return isAimingADS() ? base * 0.5 : base; // ¡Modo mira reduce a la mitad el rango de visión!
+  return isAimingADS() ? base * 2.0 : base; // ¡Modo mira = DOBLE de rango visual!
 }
 function getConeHalfAngle() {
   return isAimingADS() ? ADS_CONE_HALF_ANGLE : CONE_HALF_ANGLE;
@@ -1607,19 +1608,23 @@ function isExteriorVisibleFromBuilding(b, wx, wy, pad = 20) {
 }
 function isPointInVision(wx, wy, pad = 20) {
   if (gameMode === "rounds" && player.dead) return Math.hypot(wx - player.x, wy - player.y) <= 440;
-  if (gameMode === "rounds" && player.downed) return Math.hypot(wx - player.x, wy - player.y) <= 215;
-  if (isInPatio(wx, wy)) return true;
+  if (gameMode === "rounds" && player.downed) return Math.hypot(wx - player.x, wy - player.y) <= 190;
   const ads = isAimingADS();
-  if (gameMode === "rounds") return Math.hypot(wx - player.x, wy - player.y) <= (ads ? 370 : 740);
-  const ox = player.x, oy = player.y - 22;
+  if (!ads && isInPatio(wx, wy)) return true;
+  const ox = player.x, oy = player.y - 24;
   const dx = wx - ox, dy = wy - oy;
   const dist = Math.hypot(dx, dy);
   const cycle = getCycleState();
-  const baseAmbient = FEET_LIGHT_R + (1 - cycle.nightFactor) * 420;
-  const ambientR = ads ? baseAmbient * 0.5 : baseAmbient;
-  const inRange = dist <= ambientR + pad || (dist <= getConeRange() + pad && Math.abs(angleDiff(Math.atan2(dy, dx), player.aimAngle)) <= getConeHalfAngle() + 0.14);
+  // En modo mira (ADS) todo lo que está fuera del cono es prácticamente invisible estilo Darkwood!
+  const baseAmbient = gameMode === "rounds"
+    ? (150 + (1 - cycle.nightFactor) * 140)
+    : (FEET_LIGHT_R + (1 - cycle.nightFactor) * 420);
+  const ambientR = ads ? 46 : baseAmbient;
+  const conePad = ads ? 0.04 : 0.10;
+  const inRange = dist <= ambientR + (ads ? Math.min(pad, 14) : pad) ||
+    (dist <= getConeRange() + pad && Math.abs(angleDiff(Math.atan2(dy, dx), player.aimAngle)) <= getConeHalfAngle() + conePad);
   if (!inRange) return false;
-  if (player.insideBuilding && !isExteriorVisibleFromBuilding(player.insideBuilding, wx, wy, pad)) return false;
+  if (gameMode === "solo" && player.insideBuilding && !isExteriorVisibleFromBuilding(player.insideBuilding, wx, wy, pad)) return false;
   // Bloquear visión detrás de paredes sólidas usando los oclusores ya cacheados!
   if (dist > 34 && lastLightOccluders && lastLightOccluders.length > 0 && !hasLightLineOfSight(ox, oy, wx, wy, lastLightOccluders)) {
     return false;
@@ -3196,15 +3201,21 @@ function shoot() {
   const baseDmg = (wDef.dmg || 1) * (gameMode === "solo" && ads ? 1.25 : 1);
   const kbPerPellet = wDef.kb ? (pellets > 1 ? Math.round(wDef.kb / 2.2) : wDef.kb) : 9;
   const baseRange = getBaseConeRange();
-  // ¡En modo mira la bala viaja mucho más lejos!
-  const maxDist = wDef.id === "sniper" ? Math.round(baseRange * 2.4) : (ads ? Math.round(baseRange * 1.95) : (wDef.id === "shotgun" || wDef.id === "autoshot" ? Math.round(baseRange * 0.85) : Math.round(baseRange + 40)));
+  const rawMaxDist = wDef.id === "sniper"
+    ? baseRange * 2.4
+    : (wDef.id === "shotgun" || wDef.id === "autoshot" ? baseRange * 0.85 : baseRange + 40);
+  // ¡Al colocar la mira (ADS) el alcance se DUPLICA!
+  const maxDist = Math.round(rawMaxDist * (ads ? 2.0 : 1.0));
+  const maxPierce = Math.max(1, wDef.pierce || 1);
   const ox = player.x + Math.cos(player.aimAngle) * 16;
   const oy = player.y - 40 + Math.sin(player.aimAngle) * 10;
 
   for (let p = 0; p < pellets; p++) {
     const ang = player.aimAngle + (Math.random() - 0.5) * spread;
     const dx = Math.cos(ang), dy = Math.sin(ang);
-    let hitX = ox + dx * maxDist, hitY = oy + dy * maxDist, hitZ = null, hitDoor = null, hitStep = maxDist;
+    let hitX = ox + dx * maxDist, hitY = oy + dy * maxDist, hitDoor = null, hitStep = maxDist;
+    const piercedHits = [];
+    const seenZ = new Set();
 
     for (let d = 0; d <= maxDist; d += 5) {
       const px = ox + dx * d, py = oy + dy * d;
@@ -3236,17 +3247,21 @@ function shoot() {
       if (hitDoor || hitStep < maxDist) break;
       for (let i = 0; i < zombies.length; i++) {
         const z = zombies[i];
-        if (z.hp <= 0 || (gameMode === "rounds" && (z.floor || 0) !== (player.floor || 0))) continue;
-        // En modo mira la bala sí alcanza enemigos más allá del rango visual reducido
+        if (z.hp <= 0 || seenZ.has(z) || (gameMode === "rounds" && (z.floor || 0) !== (player.floor || 0))) continue;
         if (!ads && !isPointInVision(z.x, z.y, 26)) continue;
         const cfg = ZOMBIE_TYPES[z.type];
         const bodyY = z.y - (z.state === "sleeping" ? 14 : 38);
         const headY = z.y - (z.state === "sleeping" ? 18 : cfg.headOffY);
         if (Math.hypot(px - z.x, py - bodyY) <= cfg.radius + 11 || Math.hypot(px - z.x, py - headY) <= cfg.headR + 6) {
-          hitZ = z; hitX = px; hitY = py; hitStep = d; break;
+          seenZ.add(z);
+          piercedHits.push({ z, x: px, y: py, dist: d });
+          if (piercedHits.length >= maxPierce) {
+            hitX = px; hitY = py; hitStep = d;
+            break;
+          }
         }
       }
-      if (hitZ) break;
+      if (piercedHits.length >= maxPierce) break;
     }
 
     tracers.push({ x1: ox, y1: oy, x2: hitX, y2: hitY, life: 0.08, color: wDef.color || "#e0f7fa" });
@@ -3254,6 +3269,20 @@ function shoot() {
       lobby.sendGamePacket({ ev: "shot", x1: ox, y1: oy, x2: hitX, y2: hitY, fl: player.floor || 0, color: wDef.color });
     }
 
+    if (piercedHits.length > 0) {
+      for (let hi = 0; hi < piercedHits.length; hi++) {
+        const h = piercedHits[hi];
+        const cfg = ZOMBIE_TYPES[h.z.type];
+        const headY = h.z.y - (h.z.state === "sleeping" ? 18 : cfg.headOffY);
+        // ¡Con la mira puesta (ADS), SIEMPRE es headshot!
+        const isHeadshot = ads ? true : (controlMode === "keyboard"
+          ? Math.hypot(mouse.wx - h.z.x, mouse.wy - headY) <= cfg.headR + 9
+          : Math.hypot(h.x - h.z.x, h.y - headY) <= cfg.headR + 8);
+        const pierceMult = Math.max(0.55, 1 - hi * 0.14);
+        const dmg = (isHeadshot ? baseDmg * (wDef.headMult || 2.2) : baseDmg) * pierceMult;
+        handleZombieDamage(h.z, dmg, h.x, h.y, dx, dy, true, isHeadshot, Math.round(kbPerPellet * pierceMult));
+      }
+    }
     if (hitDoor) {
       hitDoor.hp--;
       for (let k = 0; k < 8; k++) particles.push({ x: hitX, y: hitY, vx: (Math.random() - 0.5) * 90, vy: (Math.random() - 0.5) * 90 - 20, g: 140, life: 0.4, color: k % 2 === 0 ? "#8c5b3e" : "#fde68a", size: 3 });
@@ -3262,15 +3291,7 @@ function shoot() {
         playDoorSfx(true);
         emitNoise(hitDoor.x + hitDoor.w / 2, hitDoor.y + hitDoor.h / 2, 460, "¡PUERTA DERRIBADA!");
       } else playDoorSfx(false);
-    } else if (hitZ) {
-      const cfg = ZOMBIE_TYPES[hitZ.type];
-      const headY = hitZ.y - (hitZ.state === "sleeping" ? 18 : cfg.headOffY);
-      const isHeadshot = controlMode === "keyboard"
-        ? Math.hypot(mouse.wx - hitZ.x, mouse.wy - headY) <= cfg.headR + 9
-        : Math.hypot(hitX - hitZ.x, hitY - headY) <= cfg.headR + 8;
-      const dmg = isHeadshot ? baseDmg * (wDef.headMult || 2.2) : baseDmg;
-      handleZombieDamage(hitZ, dmg, hitX, hitY, dx, dy, true, isHeadshot, kbPerPellet);
-    } else if (hitStep < maxDist) {
+    } else if (piercedHits.length === 0 && hitStep < maxDist) {
       for (let k = 0; k < 4; k++) particles.push({ x: hitX, y: hitY, vx: -dx * 25 + (Math.random() - 0.5) * 40, vy: -dy * 25 + (Math.random() - 0.5) * 40, g: 90, life: 0.2, color: "#9ce6eb", size: 2 });
     }
   }
@@ -4650,14 +4671,26 @@ function render(now) {
     const fl = player.floor || 0;
     const activeCanvas = (roundsHouse.mapId === "mall" && mallFloorCanvases[fl]) ? mallFloorCanvases[fl] : roundsCanvas;
     ctx.drawImage(activeCanvas, cx, cy, VIEW_W, VIEW_H, 0, 0, VIEW_W, VIEW_H);
-    // Motas doradas solo en el Patio Soleado de La Mansión
-    if (roundsHouse.mapId !== "mall") {
+    // Motas doradas solo en el Patio Soleado de La Mansión (atenuadas al apuntar en ADS)
+    if (roundsHouse.mapId !== "mall" && !isAimingADS()) {
       ctx.fillStyle = "rgba(255, 248, 186, 0.72)";
       sunMotes.forEach((m) => ctx.fillRect(Math.round(m.x - cx), Math.round(m.y - cy), 2, 2));
     }
+    // Obstáculos/muebles de La Mansión y Centro Comercial: SOLO visibles dentro del cono de visión (Darkwood!)
+    const furnList = getRoundFurniture(fl);
+    ctx.save();
+    ctx.translate(-Math.round(cx), -Math.round(cy));
+    for (let fi = 0; fi < furnList.length; fi++) {
+      const f = furnList[fi];
+      if (f.x + f.w < cx - 20 || f.x > cx + VIEW_W + 20 || f.y + f.h < cy - 20 || f.y > cy + VIEW_H + 20) continue;
+      if (!isPointInVision(f.x + f.w * 0.5, f.y + f.h * 0.5, Math.max(f.w, f.h) * 0.52 + 12)) continue;
+      drawRoundsFurnitureItem(ctx, f);
+    }
+    ctx.restore();
     // Puertas cerradas (Mansión) o Barricadas despejables (Centro Comercial)
     roundsHouse.doors.forEach((d) => {
       if (d.open || (d.floor || 0) !== fl) return;
+      if (!isPointInVision(d.x + d.w * 0.5, d.y + d.h * 0.5, Math.max(d.w, d.h) * 0.55 + 10)) return;
       const dx = Math.round(d.x - cx), dy = Math.round(d.y - cy);
       if (d.kind === "barricade") {
         R(ctx, dx, dy, d.w, d.h, "#271c15");
@@ -4682,13 +4715,13 @@ function render(now) {
         ctx.textAlign = "left";
       }
     });
-    // Hologramas de armas y cajas de munición rebuscables del piso actual
+    // Hologramas de armas y cajas de munición rebuscables del piso actual (solo dentro del cono)
     roundsHouse.wallWeapons.forEach((ww) => {
-      if ((ww.floor || 0) === fl) drawHologramWeapon(ctx, ww, cx, cy, now);
+      if ((ww.floor || 0) === fl && isPointInVision(ww.x, ww.y, 26)) drawHologramWeapon(ctx, ww, cx, cy, now);
     });
     if (roundsHouse.ammoCrates) {
       roundsHouse.ammoCrates.forEach((cr) => {
-        if ((cr.floor || 0) === fl) drawAmmoCrate(ctx, cr, cx, cy, now);
+        if ((cr.floor || 0) === fl && isPointInVision(cr.x, cr.y, 28)) drawAmmoCrate(ctx, cr, cx, cy, now);
       });
     }
   } else {
@@ -4706,6 +4739,7 @@ function render(now) {
           b.shelves.forEach((s) => {
             const sx = Math.round(s.x - cx), sy = Math.round(s.y - cy);
             if (sx + s.w < -20 || sx > VIEW_W + 20 || sy + s.h < -20 || sy > VIEW_H + 20) return;
+            if (!isPointInVision(s.x + s.w * 0.5, s.y + s.h * 0.5, Math.max(s.w, s.h) * 0.52 + 12)) return;
             const bodyCol = s.kind === "ammo" ? "#1e3a5f" : (s.kind === "med" ? "#dce8ef" : (s.kind === "metal" ? "#475569" : "#6b4730"));
             const topCol = s.kind === "ammo" ? "#2563eb" : (s.kind === "med" ? "#94a3b8" : (s.kind === "metal" ? "#64748b" : "#8f6142"));
             const trimCol = s.kind === "ammo" ? "#60a5fa" : (s.kind === "med" ? "#38bdf8" : (s.kind === "metal" ? "#94a3b8" : "#4b3020"));
@@ -4752,6 +4786,7 @@ function render(now) {
         }
         b.loot.forEach((l) => {
           if (l.taken) return;
+          if (!isPointInVision(l.x, l.y, 24)) return;
           const lx = Math.round(l.x - cx), ly = Math.round(l.y - cy + Math.sin(now * 0.006 + l.x) * 2);
           ctx.fillStyle = "rgba(94,234,212,0.25)"; ctx.beginPath(); ctx.arc(lx, ly, 12, 0, Math.PI * 2); ctx.fill();
           ctx.font = "14px sans-serif"; ctx.textAlign = "center"; ctx.fillText(ITEM_DEFS[l.item].icon, lx, ly + 5); ctx.textAlign = "left";
@@ -4866,10 +4901,12 @@ function render(now) {
   if (gameMode === "solo") {
     PARK_TREES.forEach((tr) => {
       if (tr.x < cx - 50 || tr.x > cx + VIEW_W + 50 || tr.y < cy - 70 || tr.y > cy + VIEW_H + 50) return;
+      if (!isPointInVision(tr.x, tr.y, 44)) return;
       drawables.push({ y: tr.y, draw: () => drawTree(ctx, tr.x - cx, tr.y - cy) });
     });
     LAMP_POSTS.forEach((lp) => {
       if (lp.x < cx - 40 || lp.x > cx + VIEW_W + 40 || lp.y < cy - 70 || lp.y > cy + VIEW_H + 40) return;
+      if (!isPointInVision(lp.x, lp.y, 34)) return;
       drawables.push({ y: lp.y, draw: () => {
         const sx = Math.round(lp.x - cx), sy = Math.round(lp.y - cy);
         R(ctx, sx - 4, sy - 4, 8, 5, PAL.lampDark); R(ctx, sx - 2, sy - 62, 4, 60, PAL.lampDark);
@@ -4928,9 +4965,10 @@ function render(now) {
     } });
   }
 
-  // Jugadores REALES conectados (sin hue-rotate: conservan piel trigueña cálida!)
+  // Jugadores REALES conectados (invisibles fuera del cono de visión estilo Darkwood!)
   Object.values(remotePeers).forEach((sm) => {
     if (gameMode === "rounds" && (sm.floor || 0) !== (player.floor || 0)) return;
+    if (!isPointInVision(sm.x, sm.y, 20)) return;
     const sx = Math.round(sm.x - cx), sy = Math.round(sm.y - cy);
     const badge = BADGE_COLORS[(sm.tint || 1) % BADGE_COLORS.length];
     drawables.push({ y: sm.y, draw: () => {
@@ -5018,9 +5056,11 @@ function render(now) {
   const ads = isAimingADS();
   const range = getConeRange();
   const cAng = player.aimAngle + (player.injuries.head ? Math.sin(now * 0.008) * 0.07 : 0);
-  const baseFeet = gameMode === "rounds" ? (player.downed ? 190 : (player.dead ? 390 : 240)) : (player.downed ? 140 : FEET_LIGHT_R + 18);
-  const rawFeetR = baseFeet + (player.downed ? 0 : (1 - nf) * (gameMode === "rounds" ? 160 : 260));
-  const feetR = ads && !player.downed && !player.dead ? rawFeetR * 0.55 : rawFeetR;
+  const baseFeet = gameMode === "rounds"
+    ? (player.downed ? 190 : (player.dead ? 390 : 185))
+    : (player.downed ? 140 : FEET_LIGHT_R + 18);
+  const rawFeetR = baseFeet + (player.downed ? 0 : (1 - nf) * (gameMode === "rounds" ? 140 : 260));
+  const feetR = ads && !player.downed && !player.dead ? 46 : rawFeetR;
   const maxLightRange = Math.max(range * 1.06, feetR + 24);
 
   // Culling por distancia + oclusión (ventanas, puertas abiertas/rotas y brechas dejan pasar rayos!)
@@ -5029,11 +5069,14 @@ function render(now) {
   const visPoly = computeVisibilityPolygon(ox, oy, maxLightRange, occluders);
 
   let darkStyle;
-  if (gameMode === "rounds") {
+  if (ads && !player.downed && !player.dead) {
+    // En modo mira (ADS): todo fuera del cono es prácticamente negro (estilo Darkwood)
+    darkStyle = "rgba(2, 4, 9, 0.96)";
+  } else if (gameMode === "rounds") {
     const r = Math.round(14 - nf * 10);
     const gC = Math.round(28 - nf * 18);
     const bC = Math.round(22 - nf * 8);
-    const a = player.downed ? 0.90 : (0.34 + nf * 0.58);
+    const a = player.downed ? 0.90 : (0.58 + nf * 0.36);
     darkStyle = `rgba(${r}, ${gC}, ${bC}, ${a.toFixed(2)})`;
   } else if (player.insideBuilding) {
     // Dentro de una casa: exterior oscuro salvo a través de ventanas, puertas abiertas o brechas!
@@ -5061,83 +5104,96 @@ function render(now) {
     poly: visPoly,
     darkStyle,
     fogWisps,
-    wispScale: 0.35 + nf * 0.65,
-    coneStrength: ads ? 0.98 : (0.56 + nf * 0.44),
+    wispScale: ads ? 0.14 : (0.35 + nf * 0.65),
+    coneStrength: ads ? 1.0 : (0.56 + nf * 0.44),
     showCone: !player.downed && !player.dead,
     patioRect: patioOn ? PATIO_RECT : null,
-    patioAlpha: patioOn ? (0.98 - nf * 0.42) : 0
+    patioAlpha: patioOn ? (ads ? 0.12 : (0.98 - nf * 0.42)) : 0
   });
 
-  // ¡SEÑAL DE AUXILIO (VISIBLE SOBRE LA NIEBLA) PARA REANIMAR COMPAÑEROS CAÍDOS!
+  // ¡SEÑAL DE AUXILIO (solo si el compañero caído está dentro del cono de visión!)
   if (gameMode === "rounds") {
     const pulseR = 1 + Math.sin(now * 0.0085) * 0.22;
     Object.values(remotePeers).forEach((p) => {
       if (!p.downed || p.dead) return;
+      if ((p.floor || 0) !== (player.floor || 0) || !isPointInVision(p.x, p.y, 20)) return;
       const sx = p.x - cx, sy = p.y - cy - 28;
-      const otherFloor = (p.floor || 0) !== (player.floor || 0);
-      const distM = Math.max(1, Math.round(Math.hypot(p.x - player.x, p.y - player.y) / 28));
-      const inView = !otherFloor && sx >= 46 && sx <= VIEW_W - 46 && sy >= 46 && sy <= VIEW_H - 46;
-      if (inView) {
-        ctx.save();
-        ctx.strokeStyle = "rgba(248, 113, 113, 0.9)";
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(sx, sy, 22 * pulseR, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = "rgba(185, 28, 28, 0.92)";
-        ctx.beginPath(); ctx.arc(sx, sy - 30, 14, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(sx - 3, sy - 38, 6, 16);
-        ctx.fillRect(sx - 8, sy - 33, 16, 6);
-        ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
-        ctx.fillStyle = "#fef08a";
-        ctx.fillText(`REVIVIR · ${p.name}`, sx, sy - 50);
-        ctx.textAlign = "left";
-        ctx.restore();
-      } else {
-        // Flecha direccional en el borde de la pantalla apuntando al compañero caído
-        const ang = Math.atan2(p.y - player.y, p.x - player.x);
-        const pad = 56;
-        const ex = Math.max(pad, Math.min(VIEW_W - pad, VIEW_W / 2 + Math.cos(ang) * (VIEW_W / 2 - pad)));
-        const ey = Math.max(pad, Math.min(VIEW_H - pad, VIEW_H / 2 + Math.sin(ang) * (VIEW_H / 2 - pad)));
-        ctx.save();
-        ctx.translate(ex, ey);
-        ctx.fillStyle = `rgba(220, 38, 38, ${(0.78 + Math.sin(now * 0.01) * 0.22).toFixed(2)})`;
-        ctx.beginPath(); ctx.arc(0, 0, 19 * pulseR * 0.92, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#fef08a"; ctx.lineWidth = 2; ctx.stroke();
-        ctx.save(); ctx.rotate(ang);
-        ctx.fillStyle = "#fef08a";
-        ctx.beginPath(); ctx.moveTo(26, 0); ctx.lineTo(15, -7); ctx.lineTo(15, 7); ctx.closePath(); ctx.fill();
-        ctx.restore();
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(-3, -8, 6, 16);
-        ctx.fillRect(-8, -3, 16, 6);
-        ctx.font = "bold 9px monospace"; ctx.textAlign = "center";
-        ctx.fillStyle = "#fef08a";
-        const floorTag = otherFloor ? ((p.floor || 0) === 1 ? "▲ P2" : "▼ P1") : `${distM}m`;
-        ctx.fillText(`${p.name} · ${floorTag}`, 0, 30);
-        ctx.textAlign = "left";
-        ctx.restore();
-      }
+      ctx.save();
+      ctx.strokeStyle = "rgba(248, 113, 113, 0.9)";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(sx, sy, 22 * pulseR, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "rgba(185, 28, 28, 0.92)";
+      ctx.beginPath(); ctx.arc(sx, sy - 30, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(sx - 3, sy - 38, 6, 16);
+      ctx.fillRect(sx - 8, sy - 33, 16, 6);
+      ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
+      ctx.fillStyle = "#fef08a";
+      ctx.fillText(`REVIVIR · ${p.name}`, sx, sy - 50);
+      ctx.textAlign = "left";
+      ctx.restore();
     });
   }
 
-  // Efecto visual de enfoque + línea láser en Modo Mira (clic derecho / botón MIRA)
+  // Efecto sutil de enfoque en Modo Mira (sin líneas punteadas!)
   if (ads && !player.downed && !gameOver) {
     const vig = ctx.createRadialGradient(fx, fy, Math.max(40, range * 0.45), fx, fy, Math.max(VIEW_W, VIEW_H) * 0.62);
     vig.addColorStop(0, "rgba(0,0,0,0)");
-    vig.addColorStop(1, "rgba(4,6,14,0.58)");
+    vig.addColorStop(1, "rgba(2,4,10,0.52)");
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    const lLen = Math.round(getBaseConeRange() * 1.45);
-    ctx.save();
-    ctx.strokeStyle = "rgba(239, 68, 68, 0.45)";
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([7, 5]);
-    ctx.beginPath();
-    ctx.moveTo(fx + Math.cos(cAng) * 18, fy - 2 + Math.sin(cAng) * 14);
-    ctx.lineTo(fx + Math.cos(cAng) * lLen, fy - 2 + Math.sin(cAng) * lLen);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
+  }
+
+  // ---- MARCADORES TRIANGULARES EN LOS BORDES PARA LOS ZOMBIES QUE FALTAN (encima de la viñeta!) ----
+  if (!player.dead && !gameOver && (gameMode === "rounds" || (gameMode === "solo" && zombies.length <= 8))) {
+    const hiddenZ = [];
+    const curFl = player.floor || 0;
+    for (let i = 0; i < zombies.length; i++) {
+      const z = zombies[i];
+      if (!z || z.hp <= 0) continue;
+      const sx = z.x - cx, sy = z.y - cy;
+      const sameFl = gameMode !== "rounds" || (z.floor || 0) === curFl;
+      const onScreenAndVisible = sameFl && sx >= 28 && sx <= VIEW_W - 28 && sy >= 28 && sy <= VIEW_H - 28 && isPointInVision(z.x, z.y, 24);
+      if (onScreenAndVisible) continue;
+      hiddenZ.push({ z, dist: Math.hypot(z.x - player.x, z.y - player.y), sameFl });
+    }
+    if (hiddenZ.length > 0) {
+      hiddenZ.sort((a, b) => a.dist - b.dist);
+      const maxMarkers = Math.min(12, hiddenZ.length);
+      const lowLeft = gameMode === "rounds" && zombies.length <= 5;
+      const pulse = lowLeft ? (0.86 + Math.sin(now * 0.011) * 0.14) : 0.94;
+      const padX = 30, padY = 48;
+      const cxScreen = VIEW_W * 0.5, cyScreen = VIEW_H * 0.5;
+      for (let i = 0; i < maxMarkers; i++) {
+        const { z, sameFl } = hiddenZ[i];
+        const ang = Math.atan2(z.y - player.y, z.x - player.x);
+        const dx = Math.cos(ang), dy = Math.sin(ang);
+        const tx = dx !== 0 ? ((dx > 0 ? (VIEW_W - padX) : padX) - cxScreen) / dx : Infinity;
+        const ty = dy !== 0 ? ((dy > 0 ? (VIEW_H - padY) : padY) - cyScreen) / dy : Infinity;
+        const tEdge = Math.min(Math.abs(tx), Math.abs(ty));
+        const ex = Math.max(padX, Math.min(VIEW_W - padX, cxScreen + dx * tEdge));
+        const ey = Math.max(padY, Math.min(VIEW_H - padY, cyScreen + dy * tEdge));
+        const isSpec = ZOMBIE_TYPES[z.type]?.isSpecial;
+        const triSize = isSpec ? 12.5 : 10;
+        ctx.save();
+        ctx.translate(Math.round(ex), Math.round(ey));
+        ctx.rotate(ang);
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = !sameFl ? "#d8b4fe" : (isSpec ? "#fb923c" : "#f87171");
+        ctx.strokeStyle = "#090b14";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(triSize + 3, 0);
+        ctx.lineTo(-triSize * 0.72, -triSize * 0.76);
+        ctx.lineTo(-triSize * 0.32, 0);
+        ctx.lineTo(-triSize * 0.72, triSize * 0.76);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    }
   }
 
   // Matiz atmosférico cálido al amanecer / atardecer y frescura azulada nocturna
@@ -5151,19 +5207,21 @@ function render(now) {
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
 
-  // Popups (+2, +8 pts, ¡CRÍTICO!)
+  // Popups (+2, +8 pts, ¡CRÍTICO!) — solo visibles dentro del cono
   ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
   for (let i = 0; i < popups.length; i++) {
     const pp = popups[i];
+    if (!isPointInVision(pp.x, pp.y, 24)) continue;
     ctx.globalAlpha = Math.max(0, pp.life / pp.maxLife);
     ctx.fillStyle = "#000"; ctx.fillText(pp.text, pp.x - cx + 1, pp.y - cy + 1);
     ctx.fillStyle = pp.color; ctx.fillText(pp.text, pp.x - cx, pp.y - cy);
   }
   ctx.globalAlpha = 1; ctx.textAlign = "left";
 
-  // Burbujas de diálogo ("Ahg!!", "Jod*---")
+  // Burbujas de diálogo ("Ahg!!", "Jod*---") — solo propias o dentro del cono
   for (let i = 0; i < quotes.length; i++) {
     const q = quotes[i];
+    if (q.ownerId !== "local" && !isPointInVision(q.x, q.y + 40, 24)) continue;
     ctx.globalAlpha = Math.max(0, Math.min(1, q.life * 2));
     drawSpeechBubble(ctx, Math.round(q.x - cx), Math.round(q.y - cy), q.text, q.color);
   }
