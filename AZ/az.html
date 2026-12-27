@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23121427' stroke='%23438594' stroke-width='4'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='28' font-weight='700' text-anchor='middle' fill='%23bfe8eb'%3EAZ%3C/text%3E%3C/svg%3E" />
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
-  <link rel="stylesheet" href="az.css?v=20261227u" />
+  <link rel="stylesheet" href="az.css?v=20261227y" />
 </head>
 <body>
   <audio id="az-lobby-music" loop preload="auto"></audio>
@@ -103,13 +103,13 @@
 
     <!-- TOP-RIGHT: ZONE / POINTS, KILLS, QUICK CONTROLS, BAG & PAUSE -->
     <div class="az-topright hidden" id="az-topright">
-      <div class="az-buff-pill hidden" id="az-buff-pill" aria-live="polite">☠ INSTA-KILL 15s</div>
       <div class="az-points-pill hidden" id="az-points-pill">◈ 0 pts</div>
       <div class="az-floor-pill hidden" id="az-floor-pill">PISO 1</div>
       <div class="az-time-pill day" id="az-time-pill" title="Ciclo día/noche (5 min)">☀ 08:48 · DÍA</div>
       <div class="az-zone-pill" id="az-zone-pill">Parque Kennedy</div>
       <div class="az-kills" id="az-kills" title="Eliminados">☠ 0</div>
       <button type="button" class="az-icon-btn" id="az-ctrl-quick" title="Cambiar controles (Teclado / Joystick)">⌨</button>
+      <button type="button" class="az-icon-btn az-mission-btn hidden" id="az-mission-btn" title="Misiones [P]"><span aria-hidden="true">🎯</span><span class="az-mission-dot hidden" id="az-mission-dot"></span></button>
       <button type="button" class="az-icon-btn" id="az-bag-btn" title="Mochila [I / Tab]">🎒 <span id="az-bag-count">4</span></button>
       <button type="button" class="az-icon-btn" id="az-fs-btn" title="Pantalla completa [F]" aria-label="Pantalla completa">⛶</button>
       <button type="button" class="az-icon-btn" id="az-pause-btn" title="Pausa [ESC]">⏸</button>
@@ -117,6 +117,7 @@
 
     <!-- TOP-CENTER: ALERTS -->
     <div class="az-special-alert hidden" id="az-special-alert" aria-live="polite"></div>
+    <div class="az-story-banner hidden" id="az-story-banner" aria-live="polite"></div>
 
     <!-- FIERY ROMAN NUMERAL ROUND BANNER (flies to bottom-left corner!) -->
     <div class="az-round-banner hidden" id="az-round-banner" aria-live="assertive">
@@ -346,6 +347,24 @@
       </div>
     </aside>
 
+    <!-- MISSIONS SIDE DRAWER (MISIONES · TECLA P) -->
+    <aside class="az-side-drawer hidden" id="az-mission-modal" role="region" aria-label="Misiones">
+      <div class="az-card az-mission-card">
+        <div class="az-card-head">
+          <div>
+            <span class="az-kicker cyan">Historia · Diego</span>
+            <h2 id="az-mission-title">Misiones</h2>
+          </div>
+          <button type="button" class="az-mini-close" id="az-mission-close" aria-label="Cerrar">✕</button>
+        </div>
+        <div id="az-mission-list"></div>
+        <p class="az-card-desc az-bag-note">Puedes moverte con la lista de misiones abierta.</p>
+        <div class="az-actions">
+          <button type="button" class="az-btn primary" id="az-mission-resume">Cerrar [P]</button>
+        </div>
+      </div>
+    </aside>
+
     <!-- SHELF LOOT MODAL (ESTANTE REVISADO) -->
     <div class="az-overlay hidden" id="az-shelf-modal" role="dialog" aria-modal="true" aria-labelledby="az-shelf-title">
       <div class="az-card az-shelf-card">
@@ -444,6 +463,7 @@
           <div class="az-keybind-row"><span>Granada</span><button type="button" class="az-keybind-btn" data-bind="grenade">G</button></div>
           <div class="az-keybind-row"><span>Cambiar arma</span><button type="button" class="az-keybind-btn" data-bind="swap">Q</button></div>
           <div class="az-keybind-row"><span>Mochila</span><button type="button" class="az-keybind-btn" data-bind="bag">I</button></div>
+          <div class="az-keybind-row"><span>Misiones</span><button type="button" class="az-keybind-btn" data-bind="missions">P</button></div>
           <div class="az-keybind-row"><span>Pantalla completa</span><button type="button" class="az-keybind-btn" data-bind="fullscreen">F</button></div>
           <p class="az-keybind-note" id="az-keybind-note">Haz clic en una tecla y pulsa la nueva tecla (ESC cancela).</p>
         </div>
@@ -595,6 +615,6 @@
       }, 3500);
     })();
   </script>
-  <script type="module" src="az.js?v=20261227w"></script>
+  <script type="module" src="az.js?v=20261227y"></script>
 </body>
 </html>

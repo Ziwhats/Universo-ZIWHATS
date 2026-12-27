@@ -77,11 +77,12 @@ export class AzAudioEngine {
     this.roundsEl = roundsAudioEl || null;
     this.menuIdx = 0;
     this.roundsIdx = 0;
-    this.menuTargetVol = 0.40;
+    this.menuTargetVol = 0.78;
     this.roundsTargetVol = 0.34;
     this.musicMuted = false;
     this.activeTrack = null; // "menu" | "rounds" | null
     this.fadeTimers = new WeakMap();
+    this.shotBus = null;
 
     // Footsteps directos (sin eco/delay ni ralentización)
     this.stepSource = null;
@@ -339,17 +340,38 @@ export class AzAudioEngine {
     return { gain, pan, dist };
   }
 
-  // Reproducir cualquier AudioBuffer con fade-in y fade-out garantizados >= 0.12s
+  _getShotBus() {
+    const ctx = this.ctx;
+    if (!ctx) return null;
+    if (this.shotBus) return this.shotBus;
+    if (typeof ctx.createDynamicsCompressor === "function") {
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.setValueAtTime(-10, ctx.currentTime);
+      comp.knee.setValueAtTime(12, ctx.currentTime);
+      comp.ratio.setValueAtTime(6, ctx.currentTime);
+      comp.attack.setValueAtTime(0.003, ctx.currentTime);
+      comp.release.setValueAtTime(0.14, ctx.currentTime);
+      comp.connect(ctx.destination);
+      this.shotBus = comp;
+    } else {
+      this.shotBus = ctx.destination;
+    }
+    return this.shotBus;
+  }
+
+  // Reproducir cualquier AudioBuffer con fades suaves (>= 0.12s por defecto; ataque rápido solo en disparos para no taparlos)
   _playBufferWithFades(buf, opts = {}) {
     const ctx = this.ctx;
     if (!ctx || !buf) return null;
     const t = ctx.currentTime;
     const vol = Math.max(0.001, Math.min(1, opts.volume ?? 0.5));
     const rate = Math.max(0.25, Math.min(2.5, opts.playbackRate ?? 1));
-    const fadeIn = Math.max(MIN_FADE, opts.fadeIn ?? MIN_FADE);
-    const fadeOut = Math.max(MIN_FADE, opts.fadeOut ?? MIN_FADE);
+    const minIn = opts.allowFastAttack ? 0.004 : MIN_FADE;
+    const minOut = opts.allowFastAttack ? 0.04 : MIN_FADE;
+    const fadeIn = Math.max(minIn, opts.fadeIn ?? MIN_FADE);
+    const fadeOut = Math.max(minOut, opts.fadeOut ?? MIN_FADE);
     const rawDur = buf.duration / rate;
-    const dur = Math.max(fadeIn + fadeOut + 0.02, opts.maxDuration ? Math.min(rawDur, opts.maxDuration) : rawDur);
+    const dur = Math.max(fadeIn + fadeOut + 0.015, opts.maxDuration ? Math.min(rawDur, opts.maxDuration) : rawDur);
 
     const src = ctx.createBufferSource();
     src.buffer = buf;
@@ -357,8 +379,10 @@ export class AzAudioEngine {
 
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + Math.min(fadeIn, dur * 0.45));
-    const fadeOutStart = Math.max(t + Math.min(fadeIn, dur * 0.45), t + dur - Math.min(fadeOut, dur * 0.45));
+    const inEnd = Math.min(fadeIn, dur * 0.35);
+    g.gain.linearRampToValueAtTime(vol, t + inEnd);
+    const outDur = Math.min(fadeOut, dur * 0.45);
+    const fadeOutStart = Math.max(t + inEnd, t + dur - outDur);
     g.gain.setValueAtTime(vol, fadeOutStart);
     g.gain.linearRampToValueAtTime(0.0001, t + dur);
 
@@ -372,11 +396,12 @@ export class AzAudioEngine {
       src.connect(g);
     }
 
-    let dest = ctx.destination;
+    const outNode = opts.dest || ctx.destination;
+    let dest = outNode;
     if (typeof opts.pan === "number" && Math.abs(opts.pan) > 0.02 && typeof ctx.createStereoPanner === "function") {
       const panner = ctx.createStereoPanner();
       panner.pan.setValueAtTime(Math.max(-1, Math.min(1, opts.pan)), t);
-      panner.connect(ctx.destination);
+      panner.connect(outNode);
       dest = panner;
     }
 
@@ -432,55 +457,64 @@ export class AzAudioEngine {
     if (!ctx) return;
     const sp = this._calcSpatial(pos, 980);
     if (sp.gain <= 0.01) return;
-    if (this.activeShots >= 6) return; // Evita colapso en ráfagas muy rápidas
+    if (this.activeShots >= 10) return;
 
     const isShotgun = weaponId === "shotgun" || weaponId === "autoshot";
     const isAuto = weaponId === "smg" || weaponId === "burst" || weaponId === "rifle" || weaponId === "lmg";
     const key = isShotgun ? "escopeta" : (isAuto ? "ametralladora" : "disparo");
     const buf = this.buffers.get(key);
+    const shotDest = this._getShotBus() || ctx.destination;
 
     if (buf) {
       this.activeShots++;
       const vol = (isShotgun ? SHOTGUN_VOLUME : (isAuto ? 0.36 : 0.44)) * sp.gain;
       const rate = weaponId === "sniper" ? 0.80 : (weaponId === "revolver" ? 0.92 : (weaponId === "smg" ? 1.08 : 1.0));
-      const maxD = isAuto ? 0.42 : (isShotgun ? 0.98 : 0.65);
+      let released = false;
+      const release = () => {
+        if (released) return;
+        released = true;
+        this.activeShots = Math.max(0, this.activeShots - 1);
+      };
       this._playBufferWithFades(buf, {
         volume: vol,
         pan: sp.pan,
         playbackRate: rate,
-        fadeIn: MIN_FADE,
-        fadeOut: MIN_FADE,
-        maxDuration: maxD,
+        allowFastAttack: true,
+        fadeIn: 0.008,
+        fadeOut: 0.08,
+        dest: shotDest,
         reverb: isShotgun ? SHOTGUN_REVERB : 0,
-        onEnded: () => { this.activeShots = Math.max(0, this.activeShots - 1); }
+        onEnded: release
       });
+      setTimeout(release, Math.max(250, Math.round((buf.duration / rate) * 1000) + 120));
       return;
     }
     this._fetchAndDecode(key).catch(() => {});
 
-    // Respaldo sintético suave con fade-in/out >= 0.1s (reverb mínimo en escopeta)
+    // Respaldo sintético consistente con ataque rápido y limitador
     const t = ctx.currentTime;
-    const len = isShotgun ? 0.36 : (isAuto ? 0.28 : 0.30);
+    const len = isShotgun ? 0.34 : (isAuto ? 0.22 : 0.26);
     const nbuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * len), ctx.sampleRate);
     const d = nbuf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.35));
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.26));
     const src = ctx.createBufferSource(); src.buffer = nbuf;
-    const f = ctx.createBiquadFilter(); f.type = "bandpass";
-    f.frequency.setValueAtTime(weaponId === "sniper" ? 480 : (isShotgun ? 640 : 1120), t);
+    const f = ctx.createBiquadFilter(); f.type = "lowpass";
+    f.frequency.setValueAtTime(weaponId === "sniper" ? 1600 : (isShotgun ? 1900 : 2800), t);
     const g = ctx.createGain();
+    const sVol = (isShotgun ? 0.30 : (isAuto ? 0.24 : 0.28)) * sp.gain;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(isShotgun ? 0.18 : 0.20, t + 0.10);
-    g.gain.linearRampToValueAtTime(0.0001, t + len);
+    g.gain.linearRampToValueAtTime(sVol, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
     src.connect(f).connect(g);
     if (isShotgun) {
       const conv = this._getShotgunReverbNode();
       if (conv) {
         const dryG = ctx.createGain(); const wetG = ctx.createGain();
         dryG.gain.setValueAtTime(0.94, t); wetG.gain.setValueAtTime(SHOTGUN_REVERB, t);
-        g.connect(dryG).connect(ctx.destination);
-        g.connect(conv).connect(wetG).connect(ctx.destination);
-      } else g.connect(ctx.destination);
-    } else g.connect(ctx.destination);
+        g.connect(dryG).connect(shotDest);
+        g.connect(conv).connect(wetG).connect(shotDest);
+      } else g.connect(shotDest);
+    } else g.connect(shotDest);
     src.start(t); src.stop(t + len + 0.02);
   }
 

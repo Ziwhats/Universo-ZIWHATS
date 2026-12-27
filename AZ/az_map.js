@@ -45,6 +45,16 @@ export const CALLE_PIZZAS = {
   name: "Calle de las Pizzas"
 };
 
+// ---- MALECÓN CISNEROS (PARQUE COSTERO ARBOLADO · INICIO DE DIEGO) ----
+export const MALECON_CISNEROS = {
+  x: 1460,
+  y: 4680,
+  w: 2640,
+  h: 680,
+  name: "Malecón Cisneros"
+};
+export const MALECON_SPAWN = { x: 2780, y: 5040 };
+
 export function createMirafloresBuildings() {
   const mkHouse = ({ id, name, x, y, w, h, floorStyle, style, doors, interiorWalls = [], furniture = [], shelves = [], loot = [] }) => {
     const wt = 18;
@@ -403,6 +413,7 @@ export function createMirafloresBuildings() {
     // AV_AREQUIPA no tiene .y/.h; usar rectángulo de alto completo para evitar casas sobre la pista!
     if (rectOverlap(cand, { x: AV_AREQUIPA.x, y: 0, w: AV_AREQUIPA.w, h: WORLD_H }, 44)) return true;
     if (rectOverlap(cand, PARQUE_KENNEDY, 56)) return true;
+    if (rectOverlap(cand, MALECON_CISNEROS, 60)) return true;
     if (rectOverlap(cand, CALLE_PIZZAS, 42)) return true;
     for (let i = 0; i < H_ROADS.length; i++) {
       const hr = H_ROADS[i];
@@ -556,7 +567,8 @@ export function createPoliceBodies(buildings = []) {
     { x: 760, y: 1800, ammo: 9 },   // Av. Arequipa
     { x: 760, y: 2850, ammo: 10 },
     { x: 4700, y: 1960, ammo: 8 },  // Calle de las Pizzas
-    { x: 2150, y: 3260, ammo: 10 }  // Calle Shell
+    { x: 2150, y: 3260, ammo: 10 }, // Calle Shell
+    { x: 2890, y: 4540, ammo: 10 }  // Av. 28 de Julio (ruta Malecón -> Parque Kennedy)
   ];
   fixedSpots.forEach((sp, idx) => {
     bodies.push({ id: `pol_fix_${idx}`, x: sp.x, y: sp.y, ammo: sp.ammo, dir: dirs[idx % 2], looted: false });
@@ -569,6 +581,7 @@ export function createPoliceBodies(buildings = []) {
     const x = 160 + Math.random() * (WORLD_W - 320);
     const y = 160 + Math.random() * (WORLD_H - 320);
     if (Math.hypot(x - 2780, y - 2220) < 160) continue;
+    if (Math.hypot(x - MALECON_SPAWN.x, y - MALECON_SPAWN.y) < 340) continue;
     if (buildings.some((b) => hitRect(b, x, y, 28))) continue;
     if (bodies.some((p) => Math.hypot(p.x - x, p.y - y) < 320)) continue;
     bodies.push({
@@ -590,7 +603,8 @@ export function createWorldWeapons(buildings = []) {
 
   // Armas garantizadas en puntos icónicos (fáciles de descubrir!)
   const fixed = [
-    { weaponId: "bat",      x: 2680, y: 2150, indoor: false }, // Bate de béisbol en Parque Kennedy cerca del spawn!
+    { weaponId: "pistol",   x: 2780, y: 4580, indoor: false }, // Primera pistola saliendo del Malecón Cisneros!
+    { weaponId: "bat",      x: 2680, y: 2150, indoor: false }, // Bate de béisbol en Parque Kennedy
     { weaponId: "shotgun",  x: 3720, y: 310,  indoor: true  }, // Escopeta dentro de Comisaría Miraflores
     { weaponId: "revolver", x: 3720, y: 3720, indoor: true  }, // Revólver dentro de Comisaría Shell
     { weaponId: "smg",      x: 4700, y: 1860, indoor: false }, // Subfusil en Calle de las Pizzas
@@ -620,11 +634,12 @@ export function createWorldWeapons(buildings = []) {
   });
 
   let tries = 0;
-  while (pickups.length < 18 && tries < 500) {
+  while (pickups.length < 19 && tries < 500) {
     tries++;
     const x = 220 + Math.random() * (WORLD_W - 440);
     const y = 220 + Math.random() * (WORLD_H - 440);
     if (Math.hypot(x - 2780, y - 2220) < 280) continue;
+    if (Math.hypot(x - MALECON_SPAWN.x, y - MALECON_SPAWN.y) < 380) continue;
     if (buildings.some((b) => hitRect(b, x, y, 24))) continue;
     if (pickups.some((p) => Math.hypot(p.x - x, p.y - y) < 420)) continue;
     pickups.push({
@@ -638,7 +653,7 @@ export function createWorldWeapons(buildings = []) {
   return pickups;
 }
 
-// ---- ÁRBOLES DEL PARQUE KENNEDY + BERMA CENTRAL DE AV. AREQUIPA ----
+// ---- ÁRBOLES DEL PARQUE KENNEDY + MALECÓN CISNEROS (BOSQUE DARKWOOD) + BERMA CENTRAL ----
 export const PARK_TREES = [];
 // Bordes e interior verde del Parque Kennedy
 for (let tx = 1560; tx <= 3980; tx += 220) {
@@ -652,6 +667,18 @@ for (let ty = 1320; ty <= 2700; ty += 260) {
   PARK_TREES.push({ x: 3980, y: ty });
   PARK_TREES.push({ x: 2140, y: ty });
   PARK_TREES.push({ x: 3420, y: ty });
+}
+// Malecón Cisneros: árboles GRANDES estilo bosque Darkwood (troncos ocluyen la luz!)
+const cis = MALECON_CISNEROS;
+for (let tx = cis.x + 110; tx <= cis.x + cis.w - 110; tx += 195) {
+  for (let ty = cis.y + 96; ty <= cis.y + cis.h - 140; ty += 165) {
+    // Dejar libre el claro central de la siesta y el sendero norte hacia Parque Kennedy
+    if (Math.abs(tx - MALECON_SPAWN.x) < 120) continue;
+    if (Math.hypot(tx - MALECON_SPAWN.x, ty - MALECON_SPAWN.y) < 195) continue;
+    const jx = Math.round(((Math.sin(tx * 0.13 + ty * 0.07) * 38)));
+    const jy = Math.round(((Math.cos(tx * 0.09 - ty * 0.11) * 28)));
+    PARK_TREES.push({ x: tx + jx, y: ty + jy, big: true });
+  }
 }
 // Árboles en la berma central de Av. Arequipa!
 for (let ty = 220; ty <= 3860; ty += 280) {
@@ -672,6 +699,11 @@ export const LAMP_POSTS = [
   { x: 2420, y: 1680, warm: true }, { x: 3140, y: 1680, warm: true },
   { x: 2420, y: 2340, warm: true }, { x: 3140, y: 2340, warm: true },
   { x: 2780, y: 2010, warm: false },
+  // Malecón Cisneros (paseo costero)
+  { x: 1820, y: 5295, warm: true }, { x: 2340, y: 5295, warm: true },
+  { x: 2780, y: 5295, warm: true }, { x: 3220, y: 5295, warm: true },
+  { x: 3740, y: 5295, warm: true }, { x: 2660, y: 4725, warm: true },
+  { x: 2900, y: 4725, warm: true },
   // Esquinas Av. Larco / Diagonal
   { x: 1164, y: 644, warm: true }, { x: 4204, y: 644, warm: true },
   { x: 4426, y: 3164, warm: true }, { x: 1366, y: 3164, warm: true }
@@ -834,6 +866,64 @@ export class MirafloresChunkRenderer {
       g.fillStyle = PAL.curbFace; g.beginPath(); g.arc(rcx, rcy, 36, 0, Math.PI * 2); g.fill();
       g.fillStyle = PAL.puddleMid; g.beginPath(); g.arc(rcx, rcy, 26, 0, Math.PI * 2); g.fill();
       g.fillStyle = PAL.puddleHi; g.beginPath(); g.arc(rcx - 8, rcy - 8, 8, 0, Math.PI * 2); g.fill();
+    }
+
+    // 4b. MALECÓN CISNEROS (parque grande arbolado sobre el acantilado + manta de siesta + sendero al norte)
+    const mc = MALECON_CISNEROS;
+    if (x0 < mc.x + mc.w && x0 + CHUNK_W > mc.x && y0 < mc.y + mc.h && y0 + CHUNK_H > mc.y) {
+      R(g, mc.x, mc.y, mc.w, mc.h, PAL.grassMid);
+      // Textura de césped tupido tipo bosque costero
+      const gsX = Math.max(mc.x + 12, Math.floor(x0 / 28) * 28);
+      const gsY = Math.max(mc.y + 12, Math.floor(y0 / 28) * 28);
+      for (let y = gsY; y < Math.min(mc.y + mc.h - 90, y0 + CHUNK_H); y += 22) {
+        for (let x = gsX; x < Math.min(mc.x + mc.w - 12, x0 + CHUNK_W); x += 26) {
+          const n = hash(x, y);
+          if (n > 0.72) R(g, x, y, 10, 5, PAL.grassHi);
+          else if (n < 0.28) R(g, x, y, 9, 5, PAL.grassDark);
+          if (n > 0.93) R(g, x + 2, y - 2, 4, 3, PAL.grassTip);
+        }
+      }
+      // Sendero norte-sur hacia Parque Kennedy (alineado con MALECON_SPAWN.x)
+      R(g, MALECON_SPAWN.x - 68, mc.y, 136, mc.h - 90, PAL.stoneMid);
+      R(g, MALECON_SPAWN.x - 72, mc.y, 4, mc.h - 90, PAL.curbTop);
+      R(g, MALECON_SPAWN.x + 68, mc.y, 4, mc.h - 90, PAL.curbTop);
+      // Paseo peatonal costero del malecón (lado sur)
+      R(g, mc.x, mc.y + mc.h - 92, mc.w, 92, PAL.stoneHi);
+      R(g, mc.x, mc.y + mc.h - 96, mc.w, 5, PAL.curbTop);
+      // Baranda del malecón al borde del acantilado
+      R(g, mc.x, mc.y + mc.h - 14, mc.w, 6, "#334155");
+      for (let rx = Math.max(mc.x, Math.floor(x0 / 48) * 48); rx < Math.min(mc.x + mc.w, x0 + CHUNK_W); rx += 48) {
+        R(g, rx, mc.y + mc.h - 20, 4, 14, "#1e293b");
+      }
+      // Bancas del parque costero
+      [1960, 2420, 3140, 3600].forEach((bx) => {
+        R(g, bx - 30, mc.y + mc.h - 70, 60, 14, "#5c3b28");
+        R(g, bx - 28, mc.y + mc.h - 68, 56, 4, "#85583a");
+      });
+      // Claro soleado y manta donde Diego tomaba la siesta
+      g.fillStyle = "rgba(186, 230, 120, 0.16)";
+      g.beginPath(); g.arc(MALECON_SPAWN.x, MALECON_SPAWN.y, 118, 0, Math.PI * 2); g.fill();
+      R(g, MALECON_SPAWN.x - 36, MALECON_SPAWN.y - 24, 72, 48, "#7f1d1d");
+      R(g, MALECON_SPAWN.x - 32, MALECON_SPAWN.y - 20, 64, 40, "#b91c1c");
+      R(g, MALECON_SPAWN.x - 32, MALECON_SPAWN.y - 20, 64, 6, "#fecaca");
+      R(g, MALECON_SPAWN.x - 32, MALECON_SPAWN.y + 14, 64, 6, "#fecaca");
+      // Etiqueta
+      g.font = "bold 14px monospace";
+      g.fillStyle = "rgba(187, 247, 208, 0.78)";
+      g.fillText("MALECÓN CISNEROS", MALECON_SPAWN.x - 74, mc.y + 28);
+    }
+
+    // 4c. Acantilado y mar Pacífico al sur de Malecón Balta (y >= 5550)
+    if (y0 + CHUNK_H > 5550) {
+      const seaY = Math.max(5550, y0);
+      R(g, x0, seaY, CHUNK_W, y0 + CHUNK_H - seaY, "#0b2540");
+      R(g, x0, 5550, CHUNK_W, 18, "#334155");
+      R(g, x0, 5568, CHUNK_W, 12, "#1e3a5f");
+      for (let wy = Math.max(5590, Math.floor(y0 / 44) * 44); wy < y0 + CHUNK_H; wy += 44) {
+        for (let wx = x0; wx < x0 + CHUNK_W; wx += 96) {
+          if (hash(wx, wy) > 0.35) R(g, wx + 8, wy, 48, 3, "rgba(125, 211, 252, 0.24)");
+        }
+      }
     }
 
     // 5. CALLE DE LAS PIZZAS (Pasaje peatonal de adoquines cálidos + mesas con sombrillas!)

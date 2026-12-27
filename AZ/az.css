@@ -395,24 +395,6 @@ body {
   background: rgba(18, 30, 48, 0.92);
 }
 
-.az-buff-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(250, 204, 21, 0.85);
-  background: rgba(66, 32, 6, 0.88);
-  color: #fef08a;
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  box-shadow: 0 0 14px rgba(250, 204, 21, 0.42);
-  white-space: nowrap;
-  animation: azPulse 0.65s ease-in-out infinite alternate;
-}
-
 /* ---- SPECIAL ALERT ---- */
 .az-special-alert {
   position: fixed;
@@ -1545,6 +1527,124 @@ body.mode-joystick .az-topright .az-icon-btn {
   .az-injury-tut-txt {
     font-size: 11.5px;
   }
+}
+
+/* ---- MODO HISTORIA (DIEGO): DESBLOQUEOS PROGRESIVOS & MISIONES [P] ---- */
+.az-mission-btn {
+  position: relative;
+}
+.az-mission-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #facc15;
+  border: 1.5px solid #090d1a;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.9);
+  animation: az-mission-pulse 1.05s ease-in-out infinite alternate;
+}
+@keyframes az-mission-pulse {
+  from { transform: scale(0.9); opacity: 0.8; }
+  to   { transform: scale(1.22); opacity: 1; }
+}
+#az-mission-btn.tut-spotlight {
+  position: relative;
+  z-index: 66 !important;
+  border-color: rgba(250, 204, 21, 0.96) !important;
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.88), 0 0 28px rgba(250, 204, 21, 0.62) !important;
+  animation: az-loot-spot 1.2s ease-in-out infinite alternate;
+}
+.az-ammo.stamina-only .az-weapon-pill,
+.az-ammo.stamina-only .az-shells,
+.az-ammo.stamina-only .az-ammo-txt {
+  display: none !important;
+}
+.az-ammo.tut-spotlight {
+  z-index: 65 !important;
+  border-color: rgba(56, 189, 248, 0.95) !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.88), 0 0 28px rgba(56, 189, 248, 0.65) !important;
+  animation: az-bag-spot 1.2s ease-in-out infinite alternate;
+}
+.az-item-btn.tut-drink-highlight {
+  border-color: #facc15 !important;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.92), 0 0 20px rgba(250, 204, 21, 0.68) !important;
+  animation: az-loot-spot 0.9s ease-in-out infinite alternate;
+}
+.az-story-banner {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 64;
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(250, 204, 21, 0.72);
+  background: rgba(12, 16, 28, 0.94);
+  color: #fef08a;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.72);
+  pointer-events: none;
+  text-align: center;
+  max-width: min(92vw, 420px);
+}
+.az-mission-card {
+  border-color: rgba(250, 204, 21, 0.48) !important;
+}
+.az-mission-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(250, 204, 21, 0.36);
+  background: rgba(15, 23, 42, 0.78);
+}
+.az-mission-item.done {
+  border-color: rgba(74, 222, 128, 0.55);
+  background: rgba(6, 36, 22, 0.65);
+}
+.az-mission-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.az-mission-item-head strong {
+  font-size: 13px;
+  color: #fef08a;
+}
+.az-mission-item.done .az-mission-item-head strong {
+  color: #86efac;
+}
+.az-mission-badge {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: #0f172a;
+  background: #facc15;
+}
+.az-mission-item.done .az-mission-badge {
+  background: #4ade80;
+}
+.az-mission-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.42;
+  color: #cbd5e1;
+}
+.az-mission-dist {
+  font-size: 11px;
+  font-weight: 800;
+  color: #7dd3fc;
+}
+.az-story-locked {
+  display: none !important;
 }
 .az-start-title {
   font-size: 56px;
