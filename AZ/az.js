@@ -5,23 +5,23 @@
 // campana+zumbido + número romano en fuego que viaja a la esquina inferior izquierda,
 // sin botiquín en multijugador (reanimación por compañero sin que ninguno dispare) y marcador final "Aceptar el fin".
 
-import { buildAllSprites, DIRS_8, PAL } from "./az_sprites.js?v=20261227j";
+import { buildAllSprites, DIRS_8, PAL } from "./az_sprites.js?v=20261227k";
 import {
   WORLD_W, WORLD_H, AV_AREQUIPA, PARQUE_KENNEDY, CALLE_PIZZAS,
   LAMP_POSTS, PARK_TREES,
   createMirafloresBuildings, createPoliceBodies, createWorldWeapons, MirafloresChunkRenderer, drawBuildingRoof
-} from "./az_map.js?v=20261227j";
+} from "./az_map.js?v=20261227k";
 import {
   ROUNDS_W, ROUNDS_H, MALL_W, MALL_H, PATIO_RECT, MP_MAPS, WEAPON_CATALOG,
   createRoundsHouse, buildRoundsHouseCanvas, createMallMap, buildMallFloorCanvas,
   drawHologramWeapon, drawAmmoCrate, drawRoundsFurnitureItem
-} from "./az_rounds.js?v=20261227j";
-import { GreenLabLobby } from "./az_lobby.js?v=20261227j";
-import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227j";
+} from "./az_rounds.js?v=20261227k";
+import { GreenLabLobby } from "./az_lobby.js?v=20261227k";
+import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227k";
 import {
   buildCulledOccluders, computeVisibilityPolygon, hasLightLineOfSight, renderDarkwoodLighting
-} from "./az_lighting.js?v=20261227j";
-import { AzAudioEngine } from "./az_audio.js?v=20261227j";
+} from "./az_lighting.js?v=20261227k";
+import { AzAudioEngine } from "./az_audio.js?v=20261227k";
 
 const VIEW_W = 1280;
 const VIEW_H = 720;
@@ -53,8 +53,18 @@ const SLIDE_COOLDOWN = 0.85;
 
 const BASE_CONE_RANGE = 370;
 const CONE_HALF_ANGLE = 0.42;
-const ADS_CONE_HALF_ANGLE = 0.24;
+const ADS_CONE_HALF_ANGLE = 0.105; // Cono mucho más estrecho (~12° total)
+const ADS_WINDUP_SEC = 1.30;       // Debuff: 1.30s para colocar la mira
 const FEET_LIGHT_R = 58;
+const POWERUP_DROP_CHANCE = 0.085; // Probabilidad de soltar un buff al matar
+const POWERUP_LIFE = 20.0;
+const INSTA_KILL_DURATION = 15.0;
+const POWERUP_DEFS = {
+  max_ammo:   { id: "max_ammo",   name: "MUNICIÓN MÁXIMA",       icon: "📦", color: "#38bdf8", weight: 0.34 },
+  insta_kill: { id: "insta_kill", name: "INSTA-KILL · 15s",      icon: "☠",  color: "#facc15", weight: 0.34 },
+  nuke:       { id: "nuke",       name: "ANIQUILACIÓN TOTAL",    icon: "☢",  color: "#fb923c", weight: 0.25 },
+  full_heal:  { id: "full_heal",  name: "CURACIÓN INSTANTÁNEA",  icon: "✚",  color: "#4ade80", weight: 0.07 }
+};
 const DAY_CYCLE_DURATION = 300; // 5 minutos por ciclo completo de día/noche
 const DAY_START_OFFSET = 35;    // Inicia en mañana (~08:48, pleno DÍA)
 const SHELF_SEARCH_DURATION = 3.0; // Segundos que tarda revisar un estante
@@ -81,7 +91,8 @@ const ZOMBIE_TYPES = {
   crawler: { name: "Acechador Carmesí", hp: 6,  speed: [84, 98], mpWalk: 74, mpRun: 122, dmg: 16, radius: 13, drawSize: DRAW_ZOMBIE,  footOff: 78, headOffY: 44, headR: 16, bounty: 10, isSpecial: true  },
   horned:  { name: "Infectado Astado",  hp: 8,  speed: [54, 66], mpWalk: 52, mpRun: 102, dmg: 20, radius: 15, drawSize: DRAW_SPECIAL, footOff: 100, headOffY: 66, headR: 18, bounty: 10, isSpecial: true  },
   flayed:  { name: "Coloso Desollado",  hp: 14, speed: [42, 50], mpWalk: 42, mpRun: 88,  dmg: 24, radius: 18, drawSize: DRAW_SPECIAL, footOff: 102, headOffY: 68, headR: 20, bounty: 10, isSpecial: true  },
-  hulk:    { name: "Bruto Musgoso",     hp: 20, speed: [34, 42], mpWalk: 36, mpRun: 68,  dmg: 28, radius: 22, drawSize: 122,          footOff: 112, headOffY: 78, headR: 24, bounty: 32, isSpecial: true  }
+  hulk:    { name: "Bruto Musgoso",     hp: 20, speed: [34, 42], mpWalk: 36, mpRun: 68,  dmg: 28, radius: 22, drawSize: 122,          footOff: 112, headOffY: 78, headR: 24, bounty: 32, isSpecial: true  },
+  demon:   { name: "Demonio Errático",  hp: 1,  speed: [96, 114], mpWalk: 224, mpRun: 224, dmg: 14, radius: 13, drawSize: 112,        footOff: 96,  headOffY: 54, headR: 16, bounty: 12, isSpecial: true  }
 };
 
 const ITEM_DEFS = {
@@ -137,6 +148,7 @@ const elFallDots = [
 ];
 
 const elTopRight = document.getElementById("az-topright");
+const elBuffPill = document.getElementById("az-buff-pill");
 const elPointsPill = document.getElementById("az-points-pill");
 const elFloorPill = document.getElementById("az-floor-pill");
 const elTimePill = document.getElementById("az-time-pill");
@@ -626,7 +638,8 @@ let activeDoor = null, activeWallWeapon = null;
 let activeShelf = null, searchingShelf = null, searchTimer = 0, openShelf = null;
 let activeAmmoCrate = null, searchingCrate = null, crateSearchTimer = 0;
 let activePolice = null, activeWorldWeapon = null;
-let adsHeld = false, touchAdsToggle = false, meleeSwingTimer = 0, meleeSwingAngle = 0;
+let adsHeld = false, touchAdsToggle = false, adsProgress = 0, meleeSwingTimer = 0, meleeSwingAngle = 0;
+let powerups = [], instaKillTimer = 0, nukeFlash = 0, nextPowerupUid = 1;
 let localMapReady = false, readyPeers = new Set(), loadBarrierActive = false, loadCompleteCb = null, loadBarrierPingId = null, loadBarrierTimeoutId = null;
 const isSearchingShelf = () => !!searchingShelf || !!searchingCrate;
 function isSoloMelee() {
@@ -640,10 +653,18 @@ function isSoloMelee() {
   }
   return false;
 }
+function wantsADS() {
+  if (isSoloMelee()) return false;
+  if (paused || shelfModalOpen || player.downed || player.dead || player.reloading || isSearchingShelf() || isLocalReviving() || isBeingRevivedByPeer()) return false;
+  return controlMode === "joystick" ? touchAdsToggle : adsHeld;
+}
 function isAimingADS() {
   if (isSoloMelee()) return false;
-  if (paused || shelfModalOpen || player.downed || isSearchingShelf()) return false;
-  return controlMode === "joystick" ? touchAdsToggle : adsHeld;
+  if (paused || shelfModalOpen || player.downed || player.dead || isSearchingShelf()) return false;
+  return adsProgress >= 0.999;
+}
+function resetADS() {
+  adsProgress = 0;
 }
 let wakeTimer = 0, netSyncTimer = 0, zombieSyncTimer = 0, nextZombieUid = 1;
 const isMpHost = () => gameMode !== "rounds" || !lobby || !lobby.inRoom || lobby.isHost;
@@ -764,6 +785,125 @@ const lobby = elLobbyCanvas ? new GreenLabLobby(elLobbyCanvas, {
   },
   onGamePacket: handleGamePacket
 }) : null;
+
+function pickPowerupKind() {
+  const entries = Object.values(POWERUP_DEFS);
+  const total = entries.reduce((s, e) => s + e.weight, 0);
+  let r = Math.random() * total;
+  for (let i = 0; i < entries.length; i++) {
+    r -= entries[i].weight;
+    if (r <= 0) return entries[i].id;
+  }
+  return "max_ammo";
+}
+function spawnPowerup(kind, x, y, fl = 0, uid = null) {
+  if (!POWERUP_DEFS[kind]) return null;
+  const item = {
+    uid: uid || `pu_${nextPowerupUid++}`,
+    kind,
+    x: Math.round(x),
+    y: Math.round(y),
+    floor: fl || 0,
+    life: POWERUP_LIFE,
+    maxLife: POWERUP_LIFE
+  };
+  powerups.push(item);
+  return item;
+}
+function rollPowerupDrop(z) {
+  if (!z || Math.random() >= POWERUP_DROP_CHANCE) return;
+  const kind = pickPowerupKind();
+  const pu = spawnPowerup(kind, z.x, z.y, z.floor || 0);
+  if (pu && gameMode === "rounds" && lobby && lobby.inRoom && isMpHost()) {
+    lobby.sendGamePacket({ ev: "powerup_spawn", uid: pu.uid, kind: pu.kind, x: pu.x, y: pu.y, fl: pu.floor });
+  }
+}
+function refillAllWeaponsForMaxAmmo() {
+  if (gameMode === "rounds") {
+    Object.keys(player.ownedWeapons).forEach((wId) => {
+      const def = WEAPON_CATALOG[wId];
+      if (!def || def.melee) return;
+      player.ownedWeapons[wId].ammo = def.magSize;
+      player.ownedWeapons[wId].mags = def.maxMags;
+    });
+    const curDef = WEAPON_CATALOG[player.weaponId];
+    if (curDef && !curDef.melee) player.ammo = curDef.magSize;
+  } else {
+    Object.keys(player.soloOwned).forEach((wId) => {
+      const def = SOLO_WEAPONS[wId];
+      if (!def || def.melee) return;
+      player.soloOwned[wId] = def.magSize;
+    });
+    const curDef = SOLO_WEAPONS[player.soloWeapon];
+    if (curDef && !curDef.melee) player.ammo = curDef.magSize;
+    player.reserveAmmo = Math.max(player.reserveAmmo, 48);
+  }
+  player.reloading = false;
+  buildShellsUI();
+  syncHUD();
+}
+function triggerNukeLocal(isLocalTrigger = false) {
+  const list = [...zombies];
+  let count = 0;
+  for (let i = 0; i < list.length; i++) {
+    const z = list[i];
+    if (!z) continue;
+    const cfg = ZOMBIE_TYPES[z.type] || ZOMBIE_TYPES.normal;
+    addCorpse(z, cfg);
+    for (let k = 0; k < 8; k++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 36 + Math.random() * 90;
+      particles.push({ x: z.x, y: z.y - 26, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 16, g: 110, life: 0.52, color: k % 2 === 0 ? "#fde047" : "#fb923c", size: 3 });
+    }
+    count++;
+  }
+  // ¡NO se toca spawnQueue: solo mueren los zombies YA spawneados!
+  zombies = [];
+  nukeFlash = 0.72;
+  shake = Math.max(shake, 14);
+  playTone("sawtooth", 140, 32, 0.55, 0.22);
+  playTone("triangle", 420, 90, 0.35, 0.14);
+  showSpecialAlert(`☢ ¡ANIQUILACIÓN! (${count} eliminados)`, 2.8);
+  if (isMpHost() && gameMode === "rounds") {
+    zombieSyncTimer = 0;
+  }
+  if (isLocalTrigger && gameMode === "rounds") {
+    points += 40;
+  }
+  syncHUD();
+}
+function applyPowerupEffect(kind, pickerId, pickerName = "Aliado") {
+  const def = POWERUP_DEFS[kind];
+  if (!def) return;
+  const isLocalPicker = !pickerId || (lobby ? pickerId === lobby.localId : pickerId === "local");
+  if (kind === "max_ammo") {
+    refillAllWeaponsForMaxAmmo();
+    playTone("triangle", 520, 880, 0.22, 0.13);
+    showSpecialAlert("📦 ¡MUNICIÓN MÁXIMA PARA TODOS!", 2.5);
+    addPopup(player.x, player.y - 82, "MUNICIÓN MÁX", "#38bdf8", 1.2);
+  } else if (kind === "insta_kill") {
+    instaKillTimer = INSTA_KILL_DURATION;
+    playTone("sawtooth", 320, 640, 0.26, 0.13);
+    showSpecialAlert("☠ ¡INSTA-KILL POR 15 SEGUNDOS!", 2.8);
+    addPopup(player.x, player.y - 82, "INSTA-KILL 15s", "#facc15", 1.2);
+    syncHUD();
+  } else if (kind === "full_heal") {
+    if (isLocalPicker) {
+      player.hp = player.maxHp;
+      player.injuries = { head: false, torso: false, arms: false, legs: false };
+      player.hurtFlash = { head: 0, torso: 0, arms: 0, legs: 0 };
+      player.timeSinceDamage = 0;
+      playTone("sine", 480, 960, 0.28, 0.14);
+      showSpecialAlert("✚ ¡CURACIÓN INSTANTÁNEA!", 2.4);
+      addPopup(player.x, player.y - 82, "+100% HP", "#4ade80", 1.2);
+      syncHUD();
+    } else {
+      showSpecialAlert(`✚ ${pickerName} recogió curación`, 1.8);
+    }
+  } else if (kind === "nuke") {
+    triggerNukeLocal(isLocalPicker && isMpHost());
+  }
+}
 
 function applyZombieDeathFx(z, killerId, bounty) {
   if (!z) return;
@@ -887,15 +1027,27 @@ function handleGamePacket(msg) {
       }
       zombies = next;
     }
+  } else if (msg.ev === "powerup_spawn" && !isMpHost()) {
+    if (!powerups.some((item) => item.uid === msg.uid)) {
+      spawnPowerup(msg.kind, msg.x, msg.y, msg.fl || 0, msg.uid);
+    }
+  } else if (msg.ev === "powerup_pick") {
+    const idx = powerups.findIndex((item) => item.uid === msg.uid);
+    if (idx >= 0) powerups.splice(idx, 1);
+    applyPowerupEffect(msg.kind, msg.pickerId, msg.pickerName || "Aliado");
+  } else if (msg.ev === "nuke") {
+    triggerNukeLocal(false);
   } else if (msg.ev === "z_hit" && isMpHost()) {
     const z = zombies.find((item) => item.uid === msg.uid);
     if (!z || z.hp <= 0) return;
     const cfg = ZOMBIE_TYPES[z.type];
-    z.hp -= msg.dmg; z.hitFlash = 0.12;
+    const effDmg = instaKillTimer > 0 ? Math.max(msg.dmg, z.maxHp + 10) : msg.dmg;
+    z.hp -= effDmg; z.hitFlash = 0.12;
     applyZombieKnockback(z, msg.dx, msg.dy, typeof msg.kb === "number" ? msg.kb : 9);
     if (lobby) lobby.sendGamePacket({ ev: "hit_confirm", targetId: msg.id, uid: z.uid, x: msg.hitX, y: msg.hitY, headshot: !!msg.headshot });
     if (z.hp <= 0) {
       if (lobby) lobby.sendGamePacket({ ev: "z_dead", uid: z.uid, killerId: msg.id, bounty: cfg.bounty });
+      rollPowerupDrop(z);
       applyZombieDeathFx(z, msg.id, cfg.bounty);
     }
   } else if (msg.ev === "hit_confirm" && lobby && msg.targetId === lobby.localId) {
@@ -1568,10 +1720,10 @@ function getBaseConeRange() {
 }
 function getConeRange() {
   const base = getBaseConeRange();
-  return isAimingADS() ? base * 2.0 : base; // ¡Modo mira = DOBLE de rango visual!
+  return base * (1.0 + adsProgress); // Sube suavemente hasta DOBLE de rango en 1.30s
 }
 function getConeHalfAngle() {
-  return isAimingADS() ? ADS_CONE_HALF_ANGLE : CONE_HALF_ANGLE;
+  return CONE_HALF_ANGLE + (ADS_CONE_HALF_ANGLE - CONE_HALF_ANGLE) * adsProgress;
 }
 function isInPatio(wx, wy) {
   return gameMode === "rounds" && roundsHouse && roundsHouse.mapId === "mansion" &&
@@ -1610,7 +1762,7 @@ function isPointInVision(wx, wy, pad = 20) {
   if (gameMode === "rounds" && player.dead) return Math.hypot(wx - player.x, wy - player.y) <= 440;
   if (gameMode === "rounds" && player.downed) return Math.hypot(wx - player.x, wy - player.y) <= 190;
   const ads = isAimingADS();
-  if (!ads && isInPatio(wx, wy)) return true;
+  if (adsProgress < 0.35 && isInPatio(wx, wy)) return true;
   const ox = player.x, oy = player.y - 24;
   const dx = wx - ox, dy = wy - oy;
   const dist = Math.hypot(dx, dy);
@@ -1619,9 +1771,9 @@ function isPointInVision(wx, wy, pad = 20) {
   const baseAmbient = gameMode === "rounds"
     ? (150 + (1 - cycle.nightFactor) * 140)
     : (FEET_LIGHT_R + (1 - cycle.nightFactor) * 420);
-  const ambientR = ads ? 46 : baseAmbient;
-  const conePad = ads ? 0.04 : 0.10;
-  const inRange = dist <= ambientR + (ads ? Math.min(pad, 14) : pad) ||
+  const ambientR = baseAmbient + (46 - baseAmbient) * adsProgress;
+  const conePad = 0.10 + (0.025 - 0.10) * adsProgress;
+  const inRange = dist <= ambientR + (ads ? Math.min(pad, 12) : pad) ||
     (dist <= getConeRange() + pad && Math.abs(angleDiff(Math.atan2(dy, dx), player.aimAngle)) <= getConeHalfAngle() + conePad);
   if (!inRange) return false;
   if (gameMode === "solo" && player.insideBuilding && !isExteriorVisibleFromBuilding(player.insideBuilding, wx, wy, pad)) return false;
@@ -1820,6 +1972,9 @@ function queueRound(n) {
     ? 0
     : (n === 3 ? 1 : (n === 4 ? 2 : Math.min(8, Math.floor((n - 2) * 1.15) + Math.floor((totalPlayers - 1) / 2))));
   for (let i = 0; i < specialCount; i++) spawnQueue.push(specTypes[i % specTypes.length]);
+  // ¡Desde la Ronda 5 en adelante aparecen Demonios Erráticos (2x velocidad, mitad de vida)!
+  const demonCount = n >= 5 ? Math.min(10, 2 + (n - 5) * 2 + Math.floor((totalPlayers - 1) / 2)) : 0;
+  for (let i = 0; i < demonCount; i++) spawnQueue.push("demon");
   const colossusCount = (n % 4 === 0) ? Math.floor(n / 4) : 0;
   for (let i = 0; i < colossusCount; i++) spawnQueue.push("hulk");
   for (let i = spawnQueue.length - 1; i > 0; i--) {
@@ -1831,6 +1986,7 @@ function queueRound(n) {
   playRoundBellAndHum();
   triggerRoundBanner(n);
   if (colossusCount > 0) showSpecialAlert(`¡${colossusCount} COLOSO${colossusCount > 1 ? "S" : ""}!`);
+  else if (n === 5) showSpecialAlert("¡NUEVO MUTANTE: DEMONIO ERRÁTICO!", 3.2);
   if (lobby && lobby.inRoom && isMpHost()) {
     lobby.sendGamePacket({ ev: "round_start", round: n, colossusCount });
   }
@@ -1864,12 +2020,16 @@ function getUnlockedRoundsRooms() {
 function spawnRoundZombie(type) {
   const cfg = ZOMBIE_TYPES[type];
   const hpMult = 1 + (roundNum - 1) * 0.35;
-  const maxHp = Math.ceil(cfg.hp * hpMult);
+  const normalMaxHp = Math.ceil(ZOMBIE_TYPES.normal.hp * hpMult);
+  // Demonio Errático: MITAD de vida que un zombie normal y SIEMPRE corre al DOBLE de velocidad!
+  const maxHp = type === "demon"
+    ? Math.max(1, Math.ceil(normalMaxHp * 0.5))
+    : Math.ceil(cfg.hp * hpMult);
   // ¡Rondas 1 y 2: NINGUNO corre! Rondas 3–5: pocos corren. Después de la ronda 5 (R6+): TODOS corren.
   const runnerChance = roundNum <= 2 ? 0 : (roundNum > 5 ? 1.0 : ([0, 0, 0.14, 0.22, 0.30][roundNum - 1] ?? 0.30));
-  const isRunner = Math.random() < runnerChance;
+  const isRunner = type === "demon" ? true : (Math.random() < runnerChance);
   // ¡Velocidad discreta: SOLO caminan o corren!
-  const fixedSpeed = isRunner ? (cfg.mpRun || 112) : (cfg.mpWalk || 50);
+  const fixedSpeed = type === "demon" ? (ZOMBIE_TYPES.normal.mpRun * 2) : (isRunner ? (cfg.mpRun || 112) : (cfg.mpWalk || 50));
 
   // SOLO habitaciones desbloqueadas y las ventanas exteriores más cercanas a jugadores activos!
   const allWins = (roundsHouse && roundsHouse.windows) ? roundsHouse.windows : [];
@@ -1952,6 +2112,11 @@ function syncHUD() {
   if (elBagCount) elBagCount.textContent = String(getTotalBagItems());
   if (elZonePill) elZonePill.textContent = getCurrentZoneName();
   syncTimeHUD();
+  if (elBuffPill) {
+    const buffOn = instaKillTimer > 0 && (gameMode === "solo" || gameMode === "rounds");
+    elBuffPill.classList.toggle("hidden", !buffOn);
+    if (buffOn) elBuffPill.textContent = `☠ INSTA-KILL ${Math.ceil(instaKillTimer)}s`;
+  }
   if (elPointsPill) {
     elPointsPill.classList.toggle("hidden", !isRounds);
     if (isRounds) elPointsPill.textContent = `◈ ${points} pts`;
@@ -2128,6 +2293,7 @@ function useItem(id) {
 function showGameHUD(show) {
   [elTopRight, elAmmo].forEach((el) => el && el.classList.toggle("hidden", !show));
   if (!show && elHoloPanel) elHoloPanel.classList.add("hidden");
+  if (!show && elBuffPill) elBuffPill.classList.add("hidden");
   if (elRoundCorner) elRoundCorner.classList.toggle("hidden", !show || gameMode !== "rounds");
   if (elHint) elHint.classList.toggle("hidden", !show || controlMode === "joystick");
   if (elTouchLayer) elTouchLayer.classList.toggle("hidden", !show || controlMode !== "joystick");
@@ -2467,12 +2633,13 @@ function resetPlayerCommon(x, y, isMp) {
   // ¡En multijugador NO hay botiquín! Solo tus compañeros pueden reanimarte.
   player.bag = isMp ? { bandage: 1, medkit: 0, energy: 1 } : { bandage: 2, medkit: 2, energy: 2 };
   tracers = []; particles = []; noiseRings = []; corpses = []; popups = []; quotes = [];
+  powerups = []; instaKillTimer = 0; nukeFlash = 0; nextPowerupUid = 1;
   paused = false; bagOpen = false; shelfModalOpen = false; joyModalOpen = false; gameOver = false; alertTimer = 0; shake = 0;
   revivingTargetId = null; reviveProgress = 0;
   activeDoor = null; activeWallWeapon = null;
   activeShelf = null; searchingShelf = null; searchTimer = 0; openShelf = null;
   activeAmmoCrate = null; searchingCrate = null; crateSearchTimer = 0;
-  activePolice = null; activeWorldWeapon = null; adsHeld = false; touchAdsToggle = false; meleeSwingTimer = 0;
+  activePolice = null; activeWorldWeapon = null; adsHeld = false; touchAdsToggle = false; adsProgress = 0; meleeSwingTimer = 0;
   if (elTbtnAds) { elTbtnAds.classList.remove("active"); elTbtnAds.setAttribute("aria-pressed", "false"); }
   dayTime = DAY_START_OFFSET; soloSpawnTimer = 2.0; lastIsNight = isMp; timeHudTimer = 0;
 }
@@ -2831,6 +2998,7 @@ function switchWeapon(wId) {
   const nextDef = WEAPON_CATALOG[wId];
   player.ammo = nextDef && nextDef.melee ? 0 : player.ownedWeapons[wId].ammo;
   player.reloading = false;
+  resetADS();
   if (nextDef && nextDef.melee) {
     adsHeld = false;
     touchAdsToggle = false;
@@ -2924,6 +3092,7 @@ function setSoloWeapon(w) {
   const nextDef = SOLO_WEAPONS[w];
   player.ammo = nextDef.melee ? 0 : (player.soloOwned[w] ?? nextDef.magSize);
   player.reloading = false;
+  resetADS();
   if (nextDef.melee) {
     adsHeld = false;
     touchAdsToggle = false;
@@ -3079,6 +3248,7 @@ function startReload() {
     return;
   }
   player.reloading = true;
+  resetADS();
   player.reloadTotal = getCurrentReloadTime();
   player.reloadTimer = player.reloadTotal;
   playReloadSfx();
@@ -3095,6 +3265,8 @@ function startReload() {
 
 function handleZombieDamage(z, dmg, hitX, hitY, dx, dy, isPlayerShot, isHeadshot, kbForce = 9) {
   const cfg = ZOMBIE_TYPES[z.type];
+  // Buff INSTA-KILL: cualquier arma mata instantáneamente por 15s!
+  const effDmg = instaKillTimer > 0 ? Math.max(dmg, z.maxHp + 10) : dmg;
   // Invitado en multijugador: feedback visual inmediato + envía impacto y knockback real al anfitrión!
   if (gameMode === "rounds" && !isMpHost()) {
     z.hitFlash = 0.12;
@@ -3107,12 +3279,12 @@ function handleZombieDamage(z, dmg, hitX, hitY, dx, dy, isPlayerShot, isHeadshot
       particles.push({ x: hitX, y: hitY, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 16, g: 120, life: 0.28, color: col, size: 2 });
     }
     if (lobby && z.uid) {
-      lobby.sendGamePacket({ ev: "z_hit", uid: z.uid, dmg, headshot: !!isHeadshot, dx, dy, kb: kbForce, hitX, hitY });
+      lobby.sendGamePacket({ ev: "z_hit", uid: z.uid, dmg: effDmg, headshot: !!isHeadshot, dx, dy, kb: kbForce, hitX, hitY });
     }
     return;
   }
 
-  z.hp -= dmg; z.hitFlash = 0.12; z.state = "chasing"; z.targetX = player.x; z.targetY = player.y;
+  z.hp -= effDmg; z.hitFlash = 0.12; z.state = "chasing"; z.targetX = player.x; z.targetY = player.y;
   applyZombieKnockback(z, dx, dy, kbForce);
   const dead = z.hp <= 0;
 
@@ -3138,6 +3310,7 @@ function handleZombieDamage(z, dmg, hitX, hitY, dx, dy, isPlayerShot, isHeadshot
     if (gameMode === "rounds" && lobby && lobby.inRoom) {
       lobby.sendGamePacket({ ev: "z_dead", uid: z.uid, killerId: isPlayerShot ? lobby.localId : null, bounty: cfg.bounty });
     }
+    rollPowerupDrop(z);
     if (isPlayerShot) {
       player.kills++;
       if (gameMode === "rounds") {
@@ -3371,7 +3544,7 @@ window.addEventListener("keydown", (e) => {
   }
 });
 window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
-window.addEventListener("blur", () => { keys.clear(); mouse.down = false; adsHeld = false; touchFireHeld = false; canvasAimPointerId = null; });
+window.addEventListener("blur", () => { keys.clear(); mouse.down = false; adsHeld = false; adsProgress = 0; touchFireHeld = false; canvasAimPointerId = null; });
 
 function updateMousePos(e) {
   const r = canvas.getBoundingClientRect();
@@ -3718,6 +3891,7 @@ function respawnLocalForNextRound() {
   };
   player.ammo = WEAPON_CATALOG.pistol.magSize;
   player.reloading = false;
+  resetADS();
   if (elBleedVignette) { elBleedVignette.classList.add("hidden"); elBleedVignette.style.opacity = "0"; }
   if (elDownedOverlay) {
     elDownedOverlay.classList.add("hidden");
@@ -3812,6 +3986,36 @@ function update(dt) {
     return;
   }
   if (wakeTimer > 0) wakeTimer = Math.max(0, wakeTimer - dt);
+
+  // ---- DEBUFF MIRA (ADS): tarda 1.30s en colocarse ----
+  if (wantsADS()) {
+    adsProgress = Math.min(1, adsProgress + dt / ADS_WINDUP_SEC);
+  } else {
+    adsProgress = Math.max(0, adsProgress - dt / 0.25);
+  }
+
+  // ---- BUFFS TEMPORALES (INSTA-KILL / FLASH NUKE / PICKUPS) ----
+  if (instaKillTimer > 0) {
+    const prevSec = Math.ceil(instaKillTimer);
+    instaKillTimer = Math.max(0, instaKillTimer - dt);
+    if (Math.ceil(instaKillTimer) !== prevSec || instaKillTimer === 0) syncHUD();
+  }
+  if (nukeFlash > 0) nukeFlash = Math.max(0, nukeFlash - dt);
+  for (let i = powerups.length - 1; i >= 0; i--) {
+    const pu = powerups[i];
+    pu.life -= dt;
+    if (pu.life <= 0) { powerups.splice(i, 1); continue; }
+    if (!player.downed && !player.dead && (gameMode !== "rounds" || (pu.floor || 0) === (player.floor || 0))) {
+      if (Math.hypot(player.x - pu.x, player.y - pu.y) < 34) {
+        powerups.splice(i, 1);
+        const myId = lobby ? lobby.localId : "local";
+        if (gameMode === "rounds" && lobby && lobby.inRoom) {
+          lobby.sendGamePacket({ ev: "powerup_pick", uid: pu.uid, kind: pu.kind, pickerId: myId, pickerName: survivorName });
+        }
+        applyPowerupEffect(pu.kind, myId, survivorName);
+      }
+    }
+  }
 
   // Revisando estante (3 segundos sin poder moverse ni disparar)
   if (searchingShelf) {
@@ -4614,25 +4818,33 @@ function drawTree(g, sx, sy) {
 function drawAimReticle(g, sx, sy) {
   const isKnife = isSoloMelee();
   const ads = isAimingADS();
-  const r = isKnife ? 7 : (ads ? 5.5 : (player.muzzleTimer > 0 ? 12 : (mouse.onHead ? 10 : 9)));
+  const aimingUp = !isKnife && adsProgress > 0.01 && !ads;
+  const baseR = player.muzzleTimer > 0 ? 12 : (mouse.onHead ? 10 : 9);
+  const r = isKnife ? 7 : (ads ? 5 : (baseR + (5 - baseR) * adsProgress));
   const col = isKnife
     ? "rgba(226,232,240,0.88)"
     : (player.reloading
       ? "rgba(253,230,138,0.9)"
       : (player.ammo === 0 ? "rgba(248,113,113,0.92)"
-        : (ads ? "rgba(239,68,68,0.96)" : (mouse.onHead ? "rgba(253,224,71,0.96)" : "rgba(156,230,235,0.9)"))));
+        : (ads ? "rgba(239,68,68,0.98)" : (aimingUp ? "rgba(251,146,60,0.94)" : (mouse.onHead ? "rgba(253,224,71,0.96)" : "rgba(156,230,235,0.9)")))));
   g.save(); g.translate(Math.round(sx), Math.round(sy));
   g.strokeStyle = col; g.lineWidth = (mouse.onHead || ads) ? 2 : 1.5;
   if (player.reloading) g.setLineDash([3, 3]);
-  g.beginPath(); g.ellipse(0, 0, r, ads ? r : r * 0.68, 0, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.ellipse(0, 0, r, ads ? r : r * (0.68 + 0.32 * adsProgress), 0, 0, Math.PI * 2); g.stroke();
   g.setLineDash([]); g.fillStyle = col; g.fillRect(-1.5, -1.5, 3, 3);
   if (ads) {
     g.beginPath();
-    g.moveTo(-12, 0); g.lineTo(-7, 0);
-    g.moveTo(7, 0); g.lineTo(12, 0);
-    g.moveTo(0, -12); g.lineTo(0, -7);
-    g.moveTo(0, 7); g.lineTo(0, 12);
+    g.moveTo(-12, 0); g.lineTo(-6.5, 0);
+    g.moveTo(6.5, 0); g.lineTo(12, 0);
+    g.moveTo(0, -12); g.lineTo(0, -6.5);
+    g.moveTo(0, 6.5); g.lineTo(0, 12);
     g.stroke();
+  } else if (aimingUp && !player.reloading) {
+    // Aro de carga de la mira (1.30s)
+    g.strokeStyle = "rgba(255,255,255,0.22)"; g.lineWidth = 2;
+    g.beginPath(); g.arc(0, 0, r + 5, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = "#fb923c"; g.lineWidth = 2.4;
+    g.beginPath(); g.arc(0, 0, r + 5, -Math.PI / 2, -Math.PI / 2 + adsProgress * Math.PI * 2); g.stroke();
   }
   if (player.reloading) {
     const prog = 1 - Math.max(0, player.reloadTimer / Math.max(0.1, player.reloadTotal));
@@ -4882,6 +5094,35 @@ function render(now) {
     }
   }
 
+  // Buffs / power-ups en el suelo (solo visibles dentro del cono de visión!)
+  for (let i = 0; i < powerups.length; i++) {
+    const pu = powerups[i];
+    if (gameMode === "rounds" && (pu.floor || 0) !== (player.floor || 0)) continue;
+    if (!isPointInVision(pu.x, pu.y, 26)) continue;
+    if (pu.life < 5 && Math.floor(now / 140) % 2 === 0) continue;
+    const def = POWERUP_DEFS[pu.kind];
+    if (!def) continue;
+    const px = Math.round(pu.x - cx);
+    const py = Math.round(pu.y - cy + Math.sin(now * 0.006 + pu.x) * 4);
+    const pulse = 0.55 + 0.35 * Math.sin(now * 0.008 + pu.y);
+    ctx.save();
+    ctx.globalAlpha = pulse * 0.38;
+    ctx.fillStyle = def.color;
+    ctx.beginPath(); ctx.arc(px, py - 8, 17, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.95;
+    ctx.strokeStyle = def.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(px, py - 8, 13, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "rgba(9,13,26,0.88)";
+    ctx.beginPath(); ctx.arc(px, py - 8, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.font = "14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = def.color;
+    ctx.fillText(def.icon, px, py - 3);
+    ctx.textAlign = "left";
+    ctx.restore();
+  }
+
   // Cadáveres desvaneciéndose a los 3s
   for (let i = 0; i < corpses.length; i++) {
     const cp = corpses[i];
@@ -5060,7 +5301,7 @@ function render(now) {
     ? (player.downed ? 190 : (player.dead ? 390 : 185))
     : (player.downed ? 140 : FEET_LIGHT_R + 18);
   const rawFeetR = baseFeet + (player.downed ? 0 : (1 - nf) * (gameMode === "rounds" ? 140 : 260));
-  const feetR = ads && !player.downed && !player.dead ? 46 : rawFeetR;
+  const feetR = (!player.downed && !player.dead) ? (rawFeetR + (46 - rawFeetR) * adsProgress) : rawFeetR;
   const maxLightRange = Math.max(range * 1.06, feetR + 24);
 
   // Culling por distancia + oclusión (ventanas, puertas abiertas/rotas y brechas dejan pasar rayos!)
@@ -5068,28 +5309,32 @@ function render(now) {
   lastLightOccluders = occluders;
   const visPoly = computeVisibilityPolygon(ox, oy, maxLightRange, occluders);
 
-  let darkStyle;
-  if (ads && !player.downed && !player.dead) {
-    // En modo mira (ADS): todo fuera del cono es prácticamente negro (estilo Darkwood)
-    darkStyle = "rgba(2, 4, 9, 0.96)";
-  } else if (gameMode === "rounds") {
-    const r = Math.round(14 - nf * 10);
-    const gC = Math.round(28 - nf * 18);
-    const bC = Math.round(22 - nf * 8);
-    const a = player.downed ? 0.90 : (0.58 + nf * 0.36);
-    darkStyle = `rgba(${r}, ${gC}, ${bC}, ${a.toFixed(2)})`;
+  let baseR, baseG, baseB, baseA;
+  if (gameMode === "rounds") {
+    baseR = Math.round(14 - nf * 10);
+    baseG = Math.round(28 - nf * 18);
+    baseB = Math.round(22 - nf * 8);
+    baseA = player.downed ? 0.90 : (0.58 + nf * 0.36);
   } else if (player.insideBuilding) {
-    // Dentro de una casa: exterior oscuro salvo a través de ventanas, puertas abiertas o brechas!
-    darkStyle = player.downed ? "rgba(4, 6, 12, 0.96)" : "rgba(4, 6, 12, 0.94)";
+    baseR = 4; baseG = 6; baseB = 12;
+    baseA = player.downed ? 0.96 : 0.94;
   } else {
-    const r = Math.round(24 - nf * 18);
-    const gC = Math.round(38 - nf * 30);
-    const bC = Math.round(58 - nf * 38);
-    const a = player.downed ? 0.92 : (0.28 + nf * 0.68);
-    darkStyle = `rgba(${r}, ${gC}, ${bC}, ${a.toFixed(2)})`;
+    baseR = Math.round(24 - nf * 18);
+    baseG = Math.round(38 - nf * 30);
+    baseB = Math.round(58 - nf * 38);
+    baseA = player.downed ? 0.92 : (0.28 + nf * 0.68);
   }
+  const ap = (!player.downed && !player.dead) ? adsProgress : 0;
+  const dr = Math.round(baseR + (2 - baseR) * ap);
+  const dg = Math.round(baseG + (4 - baseG) * ap);
+  const db = Math.round(baseB + (9 - baseB) * ap);
+  const da = baseA + (0.96 - baseA) * ap;
+  const darkStyle = `rgba(${dr}, ${dg}, ${db}, ${da.toFixed(2)})`;
 
   const patioOn = gameMode === "rounds" && roundsHouse && roundsHouse.mapId === "mansion";
+  const baseWisp = 0.35 + nf * 0.65;
+  const baseConeStr = 0.56 + nf * 0.44;
+  const basePatioA = 0.98 - nf * 0.42;
   renderDarkwoodLighting(ctx, fogCanvas, fogCtx, lightMaskCanvas, lightMaskCtx, {
     viewW: VIEW_W,
     viewH: VIEW_H,
@@ -5104,11 +5349,11 @@ function render(now) {
     poly: visPoly,
     darkStyle,
     fogWisps,
-    wispScale: ads ? 0.14 : (0.35 + nf * 0.65),
-    coneStrength: ads ? 1.0 : (0.56 + nf * 0.44),
+    wispScale: baseWisp + (0.14 - baseWisp) * ap,
+    coneStrength: baseConeStr + (1.0 - baseConeStr) * ap,
     showCone: !player.downed && !player.dead,
     patioRect: patioOn ? PATIO_RECT : null,
-    patioAlpha: patioOn ? (ads ? 0.12 : (0.98 - nf * 0.42)) : 0
+    patioAlpha: patioOn ? (basePatioA + (0.10 - basePatioA) * ap) : 0
   });
 
   // ¡SEÑAL DE AUXILIO (solo si el compañero caído está dentro del cono de visión!)
@@ -5135,12 +5380,17 @@ function render(now) {
     });
   }
 
-  // Efecto sutil de enfoque en Modo Mira (sin líneas punteadas!)
-  if (ads && !player.downed && !gameOver) {
+  // Efecto sutil de enfoque al colocar la Mira (sin líneas punteadas!)
+  if (adsProgress > 0.05 && !player.downed && !gameOver) {
     const vig = ctx.createRadialGradient(fx, fy, Math.max(40, range * 0.45), fx, fy, Math.max(VIEW_W, VIEW_H) * 0.62);
     vig.addColorStop(0, "rgba(0,0,0,0)");
-    vig.addColorStop(1, "rgba(2,4,10,0.52)");
+    vig.addColorStop(1, `rgba(2,4,10,${(0.56 * adsProgress).toFixed(2)})`);
     ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+  // Destello de bomba aniquilación (Nuke)
+  if (nukeFlash > 0) {
+    ctx.fillStyle = `rgba(255, 244, 198, ${(Math.min(1, nukeFlash / 0.72) * 0.78).toFixed(2)})`;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
 
@@ -5194,6 +5444,60 @@ function render(now) {
       }
       ctx.globalAlpha = 1;
     }
+  }
+
+  // ---- MARCADORES CIRCULARES EN LOS BORDES PARA COMPAÑEROS (cuerpo sigue oculto fuera del cono!) ----
+  if (gameMode === "rounds" && !gameOver) {
+    const peers = Object.values(remotePeers);
+    const curFl = player.floor || 0;
+    const padX = 34, padY = 52;
+    const cxScreen = VIEW_W * 0.5, cyScreen = VIEW_H * 0.5;
+    for (let i = 0; i < peers.length; i++) {
+      const p = peers[i];
+      if (!p) continue;
+      const sx = p.x - cx, sy = p.y - cy;
+      const sameFl = (p.floor || 0) === curFl;
+      const onScreenAndVisible = sameFl && sx >= 30 && sx <= VIEW_W - 30 && sy >= 30 && sy <= VIEW_H - 30 && isPointInVision(p.x, p.y, 20);
+      if (onScreenAndVisible) continue;
+      const dist = Math.hypot(p.x - player.x, p.y - player.y);
+      const ang = Math.atan2(p.y - player.y, p.x - player.x);
+      const dx = Math.cos(ang), dy = Math.sin(ang);
+      const tx = dx !== 0 ? ((dx > 0 ? (VIEW_W - padX) : padX) - cxScreen) / dx : Infinity;
+      const ty = dy !== 0 ? ((dy > 0 ? (VIEW_H - padY) : padY) - cyScreen) / dy : Infinity;
+      const tEdge = Math.min(Math.abs(tx), Math.abs(ty));
+      const ex = Math.max(padX, Math.min(VIEW_W - padX, cxScreen + dx * tEdge));
+      const ey = Math.max(padY, Math.min(VIEW_H - padY, cyScreen + dy * tEdge));
+      const badge = BADGE_COLORS[(p.tint || 1) % BADGE_COLORS.length];
+      const downedPulse = p.downed ? (0.72 + Math.sin(now * 0.012) * 0.28) : 0.94;
+      const init = String(p.name || "A").trim().charAt(0).toUpperCase() || "A";
+      const subTxt = !sameFl
+        ? `${(p.floor || 0) > curFl ? "▲" : "▼"} P${(p.floor || 0) + 1}`
+        : `${Math.max(1, Math.round(dist / 42))}m`;
+      ctx.save();
+      ctx.translate(Math.round(ex), Math.round(ey));
+      ctx.globalAlpha = downedPulse;
+      // Aro circular exterior
+      ctx.fillStyle = p.dead ? "rgba(30,41,59,0.9)" : (p.downed ? "rgba(185,28,28,0.95)" : "rgba(9,13,26,0.9)");
+      ctx.strokeStyle = p.dead ? "#94a3b8" : (p.downed ? "#fecaca" : badge);
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Inicial / cruz de auxilio / calavera
+      ctx.font = "bold 12px monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = p.dead ? "#cbd5e1" : (p.downed ? "#ffffff" : badge);
+      ctx.fillText(p.dead ? "☠" : (p.downed ? "+" : init), 0, 0.5);
+      // Distancia o piso
+      ctx.font = "bold 9px monospace";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = "#090b14";
+      ctx.fillText(subTxt, 1, 24);
+      ctx.fillStyle = p.downed ? "#fecaca" : "#e2e8f0";
+      ctx.fillText(subTxt, 0, 23);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = "left";
   }
 
   // Matiz atmosférico cálido al amanecer / atardecer y frescura azulada nocturna
