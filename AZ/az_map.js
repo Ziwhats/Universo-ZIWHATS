@@ -54,6 +54,14 @@ export const MALECON_CISNEROS = {
   name: "Malecón Cisneros"
 };
 export const MALECON_SPAWN = { x: 2780, y: 5040 };
+// Hito icónico junto al spawn de Diego: Crepería Beso Francés (Malecón Cisneros, Miraflores)
+export const BESO_FRANCES = {
+  x: 2492,
+  y: 4966,
+  w: 158,
+  h: 72,
+  name: "Beso Francés"
+};
 
 export function createMirafloresBuildings() {
   const mkHouse = ({ id, name, x, y, w, h, floorStyle, style, doors, interiorWalls = [], furniture = [], shelves = [], loot = [] }) => {
@@ -653,37 +661,49 @@ export function createWorldWeapons(buildings = []) {
   return pickups;
 }
 
-// ---- ÁRBOLES DEL PARQUE KENNEDY + MALECÓN CISNEROS (BOSQUE DARKWOOD) + BERMA CENTRAL ----
+// ---- ÁRBOLES DEL PARQUE KENNEDY + MALECÓN CISNEROS (VISTA CENITAL MIRAFLORES) + BERMA CENTRAL ----
+function treeSeedFromPos(x, y) {
+  let h = Math.imul(Math.round(x), 374761393) + Math.imul(Math.round(y), 668265263);
+  h = (h ^ (h >>> 13)) >>> 0;
+  h = Math.imul(h, 1274126177) >>> 0;
+  return (h ^ (h >>> 16)) >>> 0;
+}
+function pushTree(x, y, big = false) {
+  PARK_TREES.push({ x: Math.round(x), y: Math.round(y), big, seed: treeSeedFromPos(x, y) });
+}
 export const PARK_TREES = [];
 // Bordes e interior verde del Parque Kennedy
 for (let tx = 1560; tx <= 3980; tx += 220) {
   if (Math.abs(tx - 2780) < 220) continue; // Dejar libre camino norte/sur central
-  PARK_TREES.push({ x: tx, y: 1090 });
-  PARK_TREES.push({ x: tx, y: 2930 });
+  pushTree(tx, 1090, false);
+  pushTree(tx, 2930, false);
 }
 for (let ty = 1320; ty <= 2700; ty += 260) {
   if (Math.abs(ty - 2010) < 220) continue;
-  PARK_TREES.push({ x: 1580, y: ty });
-  PARK_TREES.push({ x: 3980, y: ty });
-  PARK_TREES.push({ x: 2140, y: ty });
-  PARK_TREES.push({ x: 3420, y: ty });
+  pushTree(1580, ty, false);
+  pushTree(3980, ty, false);
+  pushTree(2140, ty, false);
+  pushTree(3420, ty, false);
 }
-// Malecón Cisneros: árboles GRANDES estilo bosque Darkwood (troncos ocluyen la luz!)
+// Malecón Cisneros: árboles GRANDES estilo vista cenital orgánica (troncos ocluyen la luz!)
 const cis = MALECON_CISNEROS;
+const bf = BESO_FRANCES;
 for (let tx = cis.x + 110; tx <= cis.x + cis.w - 110; tx += 195) {
   for (let ty = cis.y + 96; ty <= cis.y + cis.h - 140; ty += 165) {
-    // Dejar libre el claro central de la siesta y el sendero norte hacia Parque Kennedy
+    // Dejar libre el claro central de la siesta, el sendero norte hacia Parque Kennedy y Beso Francés
     if (Math.abs(tx - MALECON_SPAWN.x) < 120) continue;
     if (Math.hypot(tx - MALECON_SPAWN.x, ty - MALECON_SPAWN.y) < 195) continue;
-    const jx = Math.round(((Math.sin(tx * 0.13 + ty * 0.07) * 38)));
-    const jy = Math.round(((Math.cos(tx * 0.09 - ty * 0.11) * 28)));
-    PARK_TREES.push({ x: tx + jx, y: ty + jy, big: true });
+    const jx = Math.round(Math.sin(tx * 0.13 + ty * 0.07) * 38);
+    const jy = Math.round(Math.cos(tx * 0.09 - ty * 0.11) * 28);
+    const px = tx + jx, py = ty + jy;
+    if (px > bf.x - 76 && px < bf.x + bf.w + 80 && py > bf.y - 68 && py < bf.y + bf.h + 108) continue;
+    pushTree(px, py, true);
   }
 }
 // Árboles en la berma central de Av. Arequipa!
 for (let ty = 220; ty <= 3860; ty += 280) {
   if (Math.abs(ty - 755) < 180 || Math.abs(ty - 3275) < 180) continue;
-  PARK_TREES.push({ x: AV_AREQUIPA.medianX + AV_AREQUIPA.medianW / 2, y: ty });
+  pushTree(AV_AREQUIPA.medianX + AV_AREQUIPA.medianW / 2, ty, false);
 }
 
 // ---- FAROLES CÁLIDOS Y FRÍOS ----
@@ -743,7 +763,7 @@ export class MirafloresChunkRenderer {
     const maxCy = Math.min(Math.ceil(WORLD_H / CHUNK_H) - 1, Math.floor((y + h + 16) / CHUNK_H));
     for (let cy = minCy; cy <= maxCy; cy++) {
       for (let cx = minCx; cx <= maxCx; cx++) {
-        this.chunks.delete(`${cx}_${cy}`);
+        this.chunks.delete(`${cx},${cy}`);
       }
     }
   }
@@ -789,41 +809,55 @@ export class MirafloresChunkRenderer {
       }
     }
 
-    // 2. AV. AREQUIPA (gran bulevar con berma central)
+    // 2. AV. AREQUIPA (gran bulevar con berma central + contraste pista/sardinel/vereda)
     const aq = AV_AREQUIPA;
     if (x0 < aq.x + aq.w && x0 + CHUNK_W > aq.x) {
-      R(g, aq.x, y0, aq.w, CHUNK_H, PAL.roadBase);
-      R(g, aq.x, y0, 6, CHUNK_H, PAL.curbFace);
-      R(g, aq.x + aq.w - 6, y0, 6, CHUNK_H, PAL.curbFace);
+      // Vereda/sardinel exterior con bisel claro
+      R(g, aq.x - 10, y0, 10, CHUNK_H, "#64748b");
+      R(g, aq.x + aq.w, y0, 10, CHUNK_H, "#64748b");
+      R(g, aq.x, y0, aq.w, CHUNK_H, "#131924");
+      R(g, aq.x, y0, 6, CHUNK_H, "#3b4758");
+      R(g, aq.x + 6, y0, 8, CHUNK_H, "rgba(0,0,0,0.28)");
+      R(g, aq.x + aq.w - 6, y0, 6, CHUNK_H, "#3b4758");
+      R(g, aq.x + aq.w - 14, y0, 8, CHUNK_H, "rgba(0,0,0,0.28)");
       // Carriles a ambos lados
       const startY = Math.floor(y0 / 88) * 88;
       for (let y = startY; y < y0 + CHUNK_H; y += 88) {
         R(g, aq.x + 82, y, 4, 48, PAL.lane);
         R(g, aq.x + aq.w - 86, y, 4, 48, PAL.lane);
       }
-      // Berma central verde
-      R(g, aq.medianX - 4, y0, aq.medianW + 8, CHUNK_H, PAL.curbTop);
+      // Berma central verde con sombra de sardinel
+      R(g, aq.medianX - 6, y0, aq.medianW + 12, CHUNK_H, "rgba(0,0,0,0.32)");
+      R(g, aq.medianX - 4, y0, aq.medianW + 8, CHUNK_H, "#76899d");
       R(g, aq.medianX, y0, aq.medianW, CHUNK_H, PAL.medianGreen);
       for (let y = startY; y < y0 + CHUNK_H; y += 26) {
         R(g, aq.medianX + 6, y, aq.medianW - 12, 8, PAL.medianHi);
       }
     }
 
-    // 3. Otras avenidas y calles
+    // 3. Otras avenidas y calles con mejor contraste de sardinel y vereda
     H_ROADS.forEach((hr) => {
       if (y0 < hr.y + hr.h && y0 + CHUNK_H > hr.y) {
-        R(g, x0, hr.y, CHUNK_W, hr.h, PAL.roadBase);
-        R(g, x0, hr.y, CHUNK_W, 5, PAL.curbFace);
-        R(g, x0, hr.y + hr.h - 5, CHUNK_W, 5, PAL.curbFace);
+        R(g, x0, hr.y - 8, CHUNK_W, 8, "#64748b");
+        R(g, x0, hr.y + hr.h, CHUNK_W, 8, "#526275");
+        R(g, x0, hr.y, CHUNK_W, hr.h, "#131924");
+        R(g, x0, hr.y, CHUNK_W, 5, "#3b4758");
+        R(g, x0, hr.y + 5, CHUNK_W, 8, "rgba(0,0,0,0.28)");
+        R(g, x0, hr.y + hr.h - 5, CHUNK_W, 5, "#3b4758");
+        R(g, x0, hr.y + hr.h - 13, CHUNK_W, 8, "rgba(0,0,0,0.22)");
         const startX = Math.floor(x0 / 88) * 88;
         for (let x = startX; x < x0 + CHUNK_W; x += 88) R(g, x, hr.y + hr.h / 2 - 2, 48, 4, PAL.lane);
       }
     });
     V_ROADS.forEach((vr) => {
       if (x0 < vr.x + vr.w && x0 + CHUNK_W > vr.x) {
-        R(g, vr.x, y0, vr.w, CHUNK_H, PAL.roadBase);
-        R(g, vr.x, y0, 5, CHUNK_H, PAL.curbFace);
-        R(g, vr.x + vr.w - 5, y0, 5, CHUNK_H, PAL.curbFace);
+        R(g, vr.x - 8, y0, 8, CHUNK_H, "#64748b");
+        R(g, vr.x + vr.w, y0, 8, CHUNK_H, "#526275");
+        R(g, vr.x, y0, vr.w, CHUNK_H, "#131924");
+        R(g, vr.x, y0, 5, CHUNK_H, "#3b4758");
+        R(g, vr.x + 5, y0, 7, CHUNK_H, "rgba(0,0,0,0.26)");
+        R(g, vr.x + vr.w - 5, y0, 5, CHUNK_H, "#3b4758");
+        R(g, vr.x + vr.w - 12, y0, 7, CHUNK_H, "rgba(0,0,0,0.22)");
         const startY = Math.floor(y0 / 88) * 88;
         for (let y = startY; y < y0 + CHUNK_H; y += 88) R(g, vr.x + vr.w / 2 - 2, y, 4, 48, PAL.lane);
       }
@@ -900,16 +934,39 @@ export class MirafloresChunkRenderer {
         R(g, bx - 30, mc.y + mc.h - 70, 60, 14, "#5c3b28");
         R(g, bx - 28, mc.y + mc.h - 68, 56, 4, "#85583a");
       });
+      // Terraza de madera y mesitas de la crepería Beso Francés junto al claro de Diego
+      const bf = BESO_FRANCES;
+      // Borde de vereda y sombra ambiental de la terraza
+      R(g, bf.x - 16, bf.y - 12, bf.w + 38, bf.h + 74, "rgba(0,0,0,0.34)");
+      R(g, bf.x - 18, bf.y - 14, bf.w + 36, bf.h + 68, "#7b8a99");
+      R(g, bf.x - 14, bf.y - 10, bf.w + 28, bf.h + 60, "#5c3f2a");
+      for (let py = bf.y - 6; py < bf.y + bf.h + 46; py += 12) {
+        R(g, bf.x - 12, py, bf.w + 24, 10, ((py / 12) & 1) === 0 ? "#7a5438" : "#6c4930");
+        R(g, bf.x - 12, py + 10, bf.w + 24, 2, "#462f1f");
+      }
+      // Mesitas bistró frente al quiosco Beso Francés
+      [bf.x + 28, bf.x + bf.w - 28].forEach((tx) => {
+        const ty = bf.y + bf.h + 26;
+        g.fillStyle = "rgba(0,0,0,0.35)"; g.beginPath(); g.ellipse(tx + 3, ty + 4, 15, 11, 0, 0, Math.PI * 2); g.fill();
+        // Sillas
+        R(g, tx - 21, ty - 5, 7, 10, "#1e3a5f");
+        R(g, tx + 14, ty - 5, 7, 10, "#1e3a5f");
+        // Mesa con mantel a cuadros crema/rojo
+        g.fillStyle = "#fef3c7"; g.beginPath(); g.arc(tx, ty, 12, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#dc2626"; g.beginPath(); g.arc(tx, ty, 9, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#fef3c7"; g.fillRect(tx - 6, ty - 2, 12, 4); g.fillRect(tx - 2, ty - 6, 4, 12);
+        R(g, tx - 3, ty - 2, 3, 3, "#fde68a"); // Taza de café/crepe
+      });
       // Claro soleado y manta donde Diego tomaba la siesta
-      g.fillStyle = "rgba(186, 230, 120, 0.16)";
-      g.beginPath(); g.arc(MALECON_SPAWN.x, MALECON_SPAWN.y, 118, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "rgba(196, 232, 126, 0.22)";
+      g.beginPath(); g.arc(MALECON_SPAWN.x, MALECON_SPAWN.y, 126, 0, Math.PI * 2); g.fill();
       R(g, MALECON_SPAWN.x - 36, MALECON_SPAWN.y - 24, 72, 48, "#7f1d1d");
       R(g, MALECON_SPAWN.x - 32, MALECON_SPAWN.y - 20, 64, 40, "#b91c1c");
       R(g, MALECON_SPAWN.x - 32, MALECON_SPAWN.y - 20, 64, 6, "#fecaca");
       R(g, MALECON_SPAWN.x - 32, MALECON_SPAWN.y + 14, 64, 6, "#fecaca");
       // Etiqueta
       g.font = "bold 14px monospace";
-      g.fillStyle = "rgba(187, 247, 208, 0.78)";
+      g.fillStyle = "rgba(217, 249, 157, 0.9)";
       g.fillText("MALECÓN CISNEROS", MALECON_SPAWN.x - 74, mc.y + 28);
     }
 
@@ -965,9 +1022,25 @@ export class MirafloresChunkRenderer {
       g.fillText("CALLE DE LAS PIZZAS", 4615, 1695);
     }
 
-    // 8. Interiores de edificios (pisos, muebles, paredes)
+    // 8. Interiores de edificios (vereda perimetral, sombra ambiental, pisos, muebles, paredes)
     this.buildings.forEach((b) => {
-      if (b.x + b.w < x0 || b.x > x0 + CHUNK_W || b.y + b.h < y0 || b.y > y0 + CHUNK_H) return;
+      if (b.x + b.w + 26 < x0 || b.x - 20 > x0 + CHUNK_W || b.y + b.h + 30 < y0 || b.y - 20 > y0 + CHUNK_H) return;
+      // Vereda/borde de concreto elevado alrededor de cada edificio
+      const ap = 16;
+      R(g, b.x - ap, b.y - ap, b.w + ap * 2, b.h + ap * 2, "#465568");
+      R(g, b.x - ap, b.y - ap, b.w + ap * 2, 3, "#7b8da3");
+      R(g, b.x - ap, b.y + b.h + ap - 3, b.w + ap * 2, 3, "#2c3645");
+      R(g, b.x - ap, b.y - ap, 3, b.h + ap * 2, "#6c7f95");
+      R(g, b.x + b.w + ap - 3, b.y - ap, 3, b.h + ap * 2, "#2c3645");
+      // Sombra ambiental proyectada hacia el sur-este sobre la vereda
+      const aoGrad = g.createLinearGradient(0, b.y + b.h, 0, b.y + b.h + 24);
+      aoGrad.addColorStop(0, "rgba(4, 8, 16, 0.56)");
+      aoGrad.addColorStop(1, "rgba(4, 8, 16, 0)");
+      g.fillStyle = aoGrad;
+      g.fillRect(b.x - 2, b.y + b.h, b.w + 16, 24);
+      g.fillStyle = "rgba(4, 8, 16, 0.34)";
+      g.fillRect(b.x + b.w, b.y + 8, 14, b.h - 8);
+      // Pisos interiores
       for (let y = b.y; y < b.y + b.h; y += 28) {
         for (let x = b.x; x < b.x + b.w; x += 28) {
           const odd = ((Math.floor((x - b.x) / 28) + Math.floor((y - b.y) / 28)) % 2) === 0;
@@ -976,9 +1049,12 @@ export class MirafloresChunkRenderer {
           if (b.floorStyle === "church") col = odd ? PAL.floorChurch : "#292536";
           if (b.floorStyle === "pizza") col = odd ? PAL.floorPizzaA : PAL.floorPizzaB;
           if (b.floorStyle === "police") col = odd ? "#25344b" : "#1d293b";
-          R(g, x, y, 28, 28, col);
+          R(g, x, y, Math.min(28, b.x + b.w - x), Math.min(28, b.y + b.h - y), col);
         }
       }
+      // Sombra ambiental interior junto a los muros perimetrales
+      R(g, b.x + b.wt, b.y + b.wt, b.w - b.wt * 2, 10, "rgba(0,0,0,0.28)");
+      R(g, b.x + b.wt, b.y + b.wt, 10, b.h - b.wt * 2, "rgba(0,0,0,0.22)");
       if (b.floorStyle === "church") {
         R(g, b.x + b.w / 2 - 28, b.y + 44, 56, b.h - 60, "#5c1f2e");
         R(g, b.x + b.w / 2 - 20, b.y + 44, 40, b.h - 60, "#75283a");
@@ -990,16 +1066,23 @@ export class MirafloresChunkRenderer {
         R(g, f.x + 2, f.y + 2, f.w - 4, 4, "#755a56");
       });
       b.walls.forEach((w) => {
+        const isSouthExt = Math.abs(w.y - (b.y + b.h - b.wt)) <= 2 && w.h <= b.wt + 2;
+        if (isSouthExt) {
+          // Base/zócalo inferior en suelo; la fachada vertical se dibuja con Y-sorting en az.js!
+          R(g, w.x, w.y, w.w, w.h, "#1a2230");
+          R(g, w.x, w.y + w.h - 3, w.w, 3, "rgba(0,0,0,0.45)");
+          return;
+        }
         R(g, w.x, w.y, w.w, w.h, PAL.wallDeep);
         R(g, w.x + 2, w.y + 2, w.w - 4, w.h - 4, b.style === "police" ? "#2e4a73" : (b.style === "church" ? PAL.churchStone : (b.style === "pizza" ? PAL.pizzaBrickHi : PAL.wallMid)));
         R(g, w.x + 2, w.y + 2, w.w - 4, 3, b.style === "police" ? "#60a5fa" : PAL.wallHi);
       });
       if (b.windows) {
         b.windows.forEach((wn) => {
+          if (wn.side === "south") return; // Ventanas sur se dibujan en la fachada Y-sorted
           R(g, wn.x, wn.y, wn.w, wn.h, "#0f172a");
           R(g, wn.x + 3, wn.y + 3, wn.w - 6, wn.h - 6, "#38bdf8");
           R(g, wn.x + 5, wn.y + 5, wn.w - 10, wn.h - 10, "#bae6fd");
-          // Travesaño de ventana
           if (wn.w > wn.h) R(g, wn.x + Math.floor(wn.w / 2) - 1, wn.y + 2, 2, wn.h - 4, "#0f172a");
           else R(g, wn.x + 2, wn.y + Math.floor(wn.h / 2) - 1, wn.w - 4, 2, "#0f172a");
         });
@@ -1037,18 +1120,107 @@ export class MirafloresChunkRenderer {
   }
 }
 
+// Fachada sur vertical Y-sorted (base en b.y + b.h): deja abiertas las puertas y brechas!
+export function drawBuildingSouthFacade(g, b, cx, cy) {
+  const fh = 46;
+  const baseY = Math.round(b.y + b.h - cy);
+  const topY = baseY - fh;
+  const wallBody = b.style === "police" ? "#263f66" : (b.style === "church" ? PAL.churchStone : (b.style === "pizza" ? "#7a343b" : "#3c4b5f"));
+  const wallDark = b.style === "police" ? "#172742" : (b.style === "church" ? "#292536" : (b.style === "pizza" ? "#542228" : "#253040"));
+  const wallTrim = b.style === "police" ? "#60a5fa" : (b.style === "church" ? PAL.churchHi : (b.style === "pizza" ? PAL.wallCoral : "#7f93ad"));
+  const plinthCol = b.style === "police" ? "#111b2c" : "#1f2937";
+  const winGlow = b.style === "police" ? "#60a5fa" : (b.style === "pizza" || b.style === "church" ? PAL.winWarm : "#7ec4e0");
+
+  g.save();
+  // Segmentos sólidos de la pared sur (no pinta encima de puertas ni brechas!)
+  b.walls.forEach((wl) => {
+    if (!(Math.abs(wl.y - (b.y + b.h - b.wt)) <= 2 && wl.h <= b.wt + 2)) return;
+    const sx = Math.round(wl.x - cx);
+    const sw = Math.round(wl.w);
+    // Sombra de contacto en la vereda
+    R(g, sx, baseY, sw, 4, "rgba(0,0,0,0.42)");
+    // Cuerpo de la fachada
+    R(g, sx, topY, sw, fh, wallDark);
+    R(g, sx + 1, topY + 4, Math.max(0, sw - 2), fh - 11, wallBody);
+    // Zócalo inferior
+    R(g, sx, baseY - 8, sw, 8, plinthCol);
+    R(g, sx, baseY - 8, sw, 2, "rgba(255,255,255,0.12)");
+    // Cornisa superior iluminada
+    R(g, sx, topY, sw, 5, wallTrim);
+    R(g, sx, topY + 5, sw, 2, "rgba(0,0,0,0.38)");
+    // Pilastras / juntas verticales discretas para textura urbana
+    for (let px = sx + 34; px < sx + sw - 18; px += 68) {
+      R(g, px, topY + 6, 4, fh - 14, "rgba(0,0,0,0.16)");
+      R(g, px + 4, topY + 6, 1, fh - 14, "rgba(255,255,255,0.06)");
+    }
+    // Ventanas alineadas sobre el tramo sólido (sin chocar con placa, bordes ni puertas!)
+    for (let wx = sx + 22; wx + 32 < sx + sw - 18; wx += 74) {
+      R(g, wx - 2, topY + 17, 32, 18, "#101724");
+      R(g, wx, topY + 19, 28, 14, PAL.winFrame);
+      R(g, wx + 2, topY + 21, 24, 10, winGlow);
+      R(g, wx + 13, topY + 20, 2, 12, "#0f172a"); // Travesaño vertical
+      R(g, wx + 2, topY + 26, 24, 2, "rgba(15,23,42,0.72)"); // Travesaño horizontal
+      R(g, wx + 4, topY + 22, 7, 3, "rgba(255,255,255,0.34)"); // Brillo cristal
+      R(g, wx - 3, topY + 34, 34, 3, wallTrim); // Alféizar inferior
+    }
+  });
+
+  // Dinteles y marcos laterales en puertas sur (el vano queda libre!)
+  b.doors.forEach((d) => {
+    if (d.side !== "south") return;
+    const dx = Math.round(d.x - cx);
+    R(g, dx - 4, topY, d.w + 8, 10, wallTrim);
+    R(g, dx - 4, topY + 10, d.w + 8, 3, "rgba(0,0,0,0.45)");
+    R(g, dx - 4, topY + 10, 4, fh - 10, wallDark);
+    R(g, dx + d.w, topY + 10, 4, fh - 10, wallDark);
+  });
+
+  // Placa de nombre sobre el friso superior de la fachada (siempre debajo de la losa del techo!)
+  if (b.roofAlpha > 0.35 && b.w >= 260) {
+    const midX = Math.round(b.x + b.w / 2 - cx);
+    const label = b.name.toUpperCase();
+    g.font = "bold 9.5px monospace";
+    const tw = Math.min(b.w - 40, Math.round(g.measureText(label).width + 16));
+    g.globalAlpha = Math.min(1, b.roofAlpha);
+    R(g, midX - tw / 2, topY + 2, tw, 13, "#0f172a");
+    g.strokeStyle = wallTrim;
+    g.lineWidth = 1.2;
+    g.strokeRect(midX - tw / 2 + 0.5, topY + 2.5, tw - 1, 12);
+    g.fillStyle = "#f1f5f9";
+    g.textAlign = "center";
+    g.fillText(label, midX, topY + 12);
+    g.textAlign = "left";
+  }
+  g.restore();
+}
+
 export function drawBuildingRoof(g, b, cx, cy, alpha) {
   if (alpha <= 0.02) return;
   const rx = Math.round(b.x - cx);
   const ry = Math.round(b.y - cy);
+  const rh = b.h - 46;
+  const edgeCol = b.style === "police" ? "#3b82f6" : (b.style === "church" ? PAL.churchHi : (b.style === "pizza" ? PAL.wallCoral : "#6e8299"));
   g.save();
   g.globalAlpha = alpha;
-  R(g, rx, ry, b.w, b.h - 46, PAL.roofDeep);
-  R(g, rx + 8, ry + 8, b.w - 16, b.h - 62, b.style === "police" ? "#1e2e4a" : (b.style === "church" ? "#262838" : (b.style === "pizza" ? "#3b232e" : PAL.roofMid)));
-  R(g, rx, ry, b.w, 5, b.style === "police" ? "#3b82f6" : (b.style === "church" ? PAL.churchHi : (b.style === "pizza" ? PAL.wallCoral : PAL.roofEdge)));
-  R(g, rx, ry + b.h - 51, b.w, 5, b.style === "police" ? "#3b82f6" : (b.style === "church" ? PAL.churchHi : PAL.roofEdge));
-  R(g, rx, ry, 5, b.h - 46, b.style === "police" ? "#3b82f6" : PAL.roofEdge);
-  R(g, rx + b.w - 5, ry, 5, b.h - 46, b.style === "police" ? "#3b82f6" : PAL.roofEdge);
+  // Losa de techo (no pisa la fachada sur Y-sorted!)
+  R(g, rx, ry, b.w, rh, PAL.roofDeep);
+  R(g, rx + 8, ry + 8, b.w - 16, rh - 16, b.style === "police" ? "#1e2e4a" : (b.style === "church" ? "#262838" : (b.style === "pizza" ? "#3b232e" : PAL.roofMid)));
+  // Parapeto perimetral con relieve
+  R(g, rx, ry, b.w, 6, edgeCol);
+  R(g, rx, ry + rh - 5, b.w, 5, edgeCol);
+  R(g, rx, ry, 5, rh, edgeCol);
+  R(g, rx + b.w - 5, ry, 5, rh, edgeCol);
+  // Detalles discretos de azotea (ductos / tragaluz determinísticos por posición)
+  if (b.w >= 380 && rh >= 260) {
+    const hVal = hash(b.x, b.y);
+    const vx = rx + 36 + Math.round(hVal * 40);
+    const vy = ry + 34 + Math.round(hVal * 26);
+    R(g, vx, vy + 4, 44, 30, "rgba(0,0,0,0.34)");
+    R(g, vx, vy, 44, 30, "#243041");
+    R(g, vx + 3, vy + 3, 38, 24, "#3b4c63");
+    R(g, vx + 8, vy + 7, 14, 16, "#1e293b");
+    R(g, vx + 26, vy + 7, 10, 16, "#475569");
+  }
   if (b.style === "church") {
     R(g, rx + b.w / 2 - 5, ry + 70, 10, 110, PAL.churchGold);
     R(g, rx + b.w / 2 - 34, ry + 100, 68, 10, PAL.churchGold);
@@ -1059,19 +1231,60 @@ export function drawBuildingRoof(g, b, cx, cy, alpha) {
     R(g, midX - 28, ry + 72, 18, 6, "#93c5fd");
     R(g, midX + 10, ry + 72, 18, 6, "#fca5a5");
   }
-  g.fillStyle = b.style === "police" ? "rgba(191, 219, 254, 0.92)" : "rgba(220, 240, 244, 0.78)";
-  g.font = "bold 12px monospace";
+  g.fillStyle = b.style === "police" ? "rgba(191, 219, 254, 0.90)" : "rgba(220, 240, 244, 0.72)";
+  g.font = "bold 13px monospace";
   g.textAlign = "center";
-  g.fillText(b.name.toUpperCase(), rx + b.w / 2, ry + b.h - 68);
+  g.fillText(b.name.toUpperCase(), rx + b.w / 2, ry + Math.round(rh * 0.56));
   g.textAlign = "left";
-
-  const fy = ry + b.h - 46;
-  R(g, rx, fy, b.w, 28, b.style === "police" ? "#263f66" : (b.style === "church" ? PAL.churchStone : (b.style === "pizza" ? PAL.pizzaBrickA : PAL.wallMid)));
-  R(g, rx, fy, b.w, 3, b.style === "police" ? "#60a5fa" : PAL.wallHi);
-  for (let wx = rx + 26; wx + 32 < rx + b.w - 22; wx += 74) {
-    if (b.doors.some((d) => d.side === "south" && wx + 30 > d.x - cx - 10 && wx < d.x - cx + d.w + 10)) continue;
-    R(g, wx, fy + 6, 28, 16, PAL.winFrame);
-    R(g, wx + 2, fy + 8, 24, 12, b.style === "police" ? "#60a5fa" : (b.style === "pizza" || b.style === "church" ? PAL.winWarm : PAL.winGlass));
-  }
   g.restore();
 }
+
+// Quiosco icónico "Beso Francés" junto al spawn de Malecón Cisneros (Y-sorted en bf.y + bf.h)
+export function drawBesoFrancesKiosk(g, cx, cy) {
+  const bf = BESO_FRANCES;
+  const kx = Math.round(bf.x - cx);
+  const ky = Math.round(bf.y - cy);
+  g.save();
+  // Sombra proyectada sobre la terraza de madera
+  R(g, kx + 4, ky + bf.h - 2, bf.w, 12, "rgba(0,0,0,0.42)");
+  // Cuerpo principal crema-pizarra parisino
+  R(g, kx, ky - 22, bf.w, bf.h + 22, "#1f2937");
+  R(g, kx + 3, ky - 18, bf.w - 6, bf.h + 15, "#e7dfd1");
+  // Zócalo azul noche
+  R(g, kx + 3, ky + bf.h - 19, bf.w - 6, 16, "#1e3a5f");
+  R(g, kx + 3, ky + bf.h - 20, bf.w - 6, 2, "#f59e0b");
+  // Ventanilla cálida de despacho de crepes
+  R(g, kx + 18, ky + 14, bf.w - 36, 30, "#2c1c12");
+  R(g, kx + 21, ky + 17, bf.w - 42, 24, "#fde68a");
+  R(g, kx + 24, ky + 20, bf.w - 48, 12, "#fffbeb");
+  R(g, kx + 14, ky + 44, bf.w - 28, 6, "#854d0e"); // Mostrador de madera
+  // Pizarra lateral de menú
+  R(g, kx + bf.w + 4, ky + bf.h - 22, 18, 22, "#3f2718");
+  R(g, kx + bf.w + 6, ky + bf.h - 20, 14, 16, "#0f172a");
+  R(g, kx + bf.w + 8, ky + bf.h - 17, 10, 2, "#fef08a");
+  R(g, kx + bf.w + 8, ky + bf.h - 12, 8, 2, "#e2e8f0");
+  // Toldo rayado azul marino y crema estilo Beso Francés
+  const awnY = ky - 14;
+  const awnH = 26;
+  const stripeW = 13;
+  for (let i = 0; i < Math.ceil((bf.w + 12) / stripeW); i++) {
+    const sx = kx - 6 + i * stripeW;
+    const sw = Math.min(stripeW, kx + bf.w + 6 - sx);
+    const col = i % 2 === 0 ? "#1d4ed8" : "#fef9ec";
+    R(g, sx, awnY, sw, awnH, col);
+    R(g, sx, awnY + awnH, sw, 5, i % 2 === 0 ? "#1e3a8a" : "#e7e5e4"); // Festón inferior
+  }
+  R(g, kx - 6, awnY + awnH + 5, bf.w + 12, 4, "rgba(0,0,0,0.28)");
+  // Techo superior + letrero "BESO FRANCÉS"
+  R(g, kx - 2, ky - 34, bf.w + 4, 22, "#0f172a");
+  g.strokeStyle = "#f59e0b";
+  g.lineWidth = 1.5;
+  g.strokeRect(kx - 1.5, ky - 33.5, bf.w + 3, 21);
+  g.fillStyle = "#fef3c7";
+  g.font = "bold 12px monospace";
+  g.textAlign = "center";
+  g.fillText("BESO FRANCÉS", kx + bf.w / 2, ky - 19);
+  g.textAlign = "left";
+  g.restore();
+}
+

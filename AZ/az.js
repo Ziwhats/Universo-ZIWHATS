@@ -7,10 +7,11 @@
 
 import { buildAllSprites, DIRS_8, PAL } from "./az_sprites.js?v=20261227m";
 import {
-  WORLD_W, WORLD_H, AV_AREQUIPA, PARQUE_KENNEDY, CALLE_PIZZAS, MALECON_CISNEROS, MALECON_SPAWN,
+  WORLD_W, WORLD_H, AV_AREQUIPA, PARQUE_KENNEDY, CALLE_PIZZAS, MALECON_CISNEROS, MALECON_SPAWN, BESO_FRANCES,
   LAMP_POSTS, PARK_TREES,
-  createMirafloresBuildings, createPoliceBodies, createWorldWeapons, MirafloresChunkRenderer, drawBuildingRoof
-} from "./az_map.js?v=20261227y";
+  createMirafloresBuildings, createPoliceBodies, createWorldWeapons, MirafloresChunkRenderer,
+  drawBuildingRoof, drawBuildingSouthFacade, drawBesoFrancesKiosk
+} from "./az_map.js?v=20261227z";
 import {
   ROUNDS_W, ROUNDS_H, PATIO_RECT, WEAPON_CATALOG,
   createRoundsHouse, buildRoundsHouseCanvas, createMallMap, buildMallFloorCanvas,
@@ -1291,10 +1292,17 @@ function pointHitsWorld(x, y, r = PLAYER_R, ignoreOpenDoors = true, floor = 0) {
     for (let i = 0; i < furn.length; i++) if (rectHitsCircle(furn[i], x, y, r)) return true;
     return false;
   }
+  if (rectHitsCircle(BESO_FRANCES, x, y, r)) return true;
   for (let i = 0; i < buildings.length; i++) {
     const b = buildings[i];
-    if (x + r < b.x || x - r > b.x + b.w || y + r < b.y || y - r > b.y + b.h) continue;
-    for (let j = 0; j < b.walls.length; j++) if (rectHitsCircle(b.walls[j], x, y, r)) return true;
+    if (x + r < b.x || x - r > b.x + b.w || y + r < b.y || y - r > b.y + b.h + 8) continue;
+    for (let j = 0; j < b.walls.length; j++) {
+      const wl = b.walls[j];
+      const isSouthExt = Math.abs(wl.y - (b.y + b.h - b.wt)) <= 2 && wl.h <= b.wt + 2;
+      if (isSouthExt) {
+        if (rectHitsCircle({ x: wl.x, y: wl.y, w: wl.w, h: wl.h + 6 }, x, y, r)) return true;
+      } else if (rectHitsCircle(wl, x, y, r)) return true;
+    }
     for (let j = 0; j < b.doors.length; j++) {
       const d = b.doors[j];
       if ((!ignoreOpenDoors || !d.open) && !d.broken && rectHitsCircle(d, x, y, r)) return true;
@@ -5678,24 +5686,196 @@ function drawWeapon(g, px, py, ang, muzzle, wColor, isReloading, reloadProg, isL
     g.restore();
   }
 }
-function drawTree(g, sx, sy, big = false) {
-  if (big) {
-    g.fillStyle = "rgba(4,6,14,0.56)"; g.beginPath(); g.ellipse(sx, sy + 4, 52, 22, 0, 0, Math.PI * 2); g.fill();
-    R(g, sx - 13, sy - 34, 26, 38, "#1e1412");
-    R(g, sx - 10, sy - 34, 18, 36, "#2e1f1a");
-    R(g, sx - 7, sy - 32, 6, 32, "#3f2b23");
-    g.fillStyle = "#0e2222"; g.beginPath(); g.arc(sx, sy - 58, 52, 0, Math.PI * 2); g.fill();
-    g.fillStyle = "#163532"; g.beginPath(); g.arc(sx - 16, sy - 50, 34, 0, Math.PI * 2); g.fill();
-    g.fillStyle = "#1b3f39"; g.beginPath(); g.arc(sx + 18, sy - 54, 31, 0, Math.PI * 2); g.fill();
-    g.fillStyle = "#26544a"; g.beginPath(); g.arc(sx - 8, sy - 66, 34, 0, Math.PI * 2); g.fill();
-    g.fillStyle = "#3a7060"; g.beginPath(); g.arc(sx - 16, sy - 74, 18, 0, Math.PI * 2); g.fill();
-    return;
+// ---- ÁRBOLES PROCEDURALES CENITALES (MIRAFLORES · SEMILLA FIJA + COPA MULTICAPA + FADE SUAVE 0.45) ----
+const treeGeomCache = new Map();
+const treeAlphaMap = new Map();
+let lastTreeFadeTs = 0;
+
+// Dos árboles ornamentales en el Patio Soleado de La Mansión (fuera de senderos y arma de pared!)
+const MANSION_PATIO_TREES = [
+  { x: PATIO_RECT.x + 128, y: PATIO_RECT.y + 132, big: false, seed: 910421 },
+  { x: PATIO_RECT.x + PATIO_RECT.w - 132, y: PATIO_RECT.y + 142, big: false, seed: 910887 }
+];
+
+function hashTreePos(x, y) {
+  let h = Math.imul(Math.round(x), 374761393) + Math.imul(Math.round(y), 668265263);
+  h = (h ^ (h >>> 13)) >>> 0;
+  h = Math.imul(h, 1274126177) >>> 0;
+  return (h ^ (h >>> 16)) >>> 0;
+}
+function makeTreeRng(seed) {
+  let s = (seed >>> 0) || 1;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function buildOrganicLobe(rng, radius, lobes, wobble, squashY = 0.88, ox = 0, oy = 0) {
+  const pts = [];
+  const p1 = rng() * Math.PI * 2;
+  const p2 = rng() * Math.PI * 2;
+  const f1 = Math.max(3, Math.round(4 + rng() * 3));
+  const f2 = Math.max(6, Math.round(7 + rng() * 4));
+  for (let i = 0; i < lobes; i++) {
+    const a = (i / lobes) * Math.PI * 2;
+    const wave = 1 + Math.sin(a * f1 + p1) * wobble + Math.cos(a * f2 + p2) * (wobble * 0.55) + (rng() - 0.5) * (wobble * 0.45);
+    const rr = radius * wave;
+    pts.push({ x: ox + Math.cos(a) * rr, y: oy + Math.sin(a) * rr * squashY });
   }
-  R(g, sx - 7, sy - 16, 14, 18, "#2c1e1a");
-  g.fillStyle = "rgba(6,5,16,0.48)"; g.beginPath(); g.ellipse(sx, sy + 2, 28, 12, 0, 0, Math.PI * 2); g.fill();
-  g.fillStyle = "#163030"; g.beginPath(); g.arc(sx, sy - 32, 26, 0, Math.PI * 2); g.fill();
-  g.fillStyle = "#214a44"; g.beginPath(); g.arc(sx - 5, sy - 36, 19, 0, Math.PI * 2); g.fill();
-  g.fillStyle = "#33665d"; g.beginPath(); g.arc(sx - 9, sy - 41, 11, 0, Math.PI * 2); g.fill();
+  return pts;
+}
+function traceOrganicPoly(g, pts, dx = 0, dy = 0) {
+  const n = pts.length;
+  if (n < 3) return;
+  const last = pts[n - 1];
+  const first = pts[0];
+  g.beginPath();
+  g.moveTo((last.x + first.x) * 0.5 + dx, (last.y + first.y) * 0.5 + dy);
+  for (let i = 0; i < n; i++) {
+    const cur = pts[i];
+    const nxt = pts[(i + 1) % n];
+    g.quadraticCurveTo(cur.x + dx, cur.y + dy, (cur.x + nxt.x) * 0.5 + dx, (cur.y + nxt.y) * 0.5 + dy);
+  }
+  g.closePath();
+}
+function getTreeGeom(seed, big) {
+  const key = `${seed}_${big ? 1 : 0}`;
+  let geom = treeGeomCache.get(key);
+  if (geom) return geom;
+  const rng = makeTreeRng(seed);
+  const baseR = big ? (54 + rng() * 14) : (36 + rng() * 9);
+  const canopyOffX = (rng() - 0.5) * (big ? 10 : 6);
+  const canopyOffY = -(big ? 36 : 24);
+  const variant = Math.floor(rng() * 3);
+  // Paletas verdes/oliva urbanas de Miraflores (orgánicas, luminosas, no tenebrosas)
+  const palettes = [
+    ["#21402a", "#315e35", "#4a8244", "#70a854"],
+    ["#274226", "#3b6232", "#558541", "#7eb056"],
+    ["#1e3e2d", "#2e5c3d", "#457d4b", "#6ba662"]
+  ];
+  const cols = palettes[variant];
+  const layers = [
+    { col: cols[0], pts: buildOrganicLobe(rng, baseR, 18, 0.14, 0.88, canopyOffX, canopyOffY) },
+    { col: cols[1], pts: buildOrganicLobe(rng, baseR * 0.86, 16, 0.15, 0.87, canopyOffX - 2, canopyOffY - 4) },
+    { col: cols[2], pts: buildOrganicLobe(rng, baseR * 0.67, 14, 0.16, 0.86, canopyOffX - 5, canopyOffY - 9) },
+    { col: cols[3], pts: buildOrganicLobe(rng, baseR * 0.44, 12, 0.18, 0.84, canopyOffX - 8, canopyOffY - 13) }
+  ];
+  // Pequeños mechones / hojas iluminadas fijas por semilla
+  const flecks = [];
+  const fleckCount = big ? 16 : 10;
+  for (let i = 0; i < fleckCount; i++) {
+    const a = rng() * Math.PI * 2;
+    const d = (0.18 + rng() * 0.62) * baseR;
+    flecks.push({
+      x: canopyOffX - 4 + Math.cos(a) * d,
+      y: canopyOffY - 6 + Math.sin(a) * d * 0.82,
+      rx: 3 + rng() * (big ? 5 : 3.5),
+      ry: 2 + rng() * (big ? 3.5 : 2.5),
+      rot: rng() * Math.PI
+    });
+  }
+  // Raíces visibles en la base del tronco
+  const rootCount = big ? 5 : 4;
+  const roots = [];
+  for (let i = 0; i < rootCount; i++) {
+    const a = (i / rootCount) * Math.PI * 2 + (rng() - 0.5) * 0.5;
+    roots.push({ a, len: big ? (16 + rng() * 7) : (10 + rng() * 4), w: big ? 5 : 3.5 });
+  }
+  geom = {
+    baseR,
+    canopyOffX,
+    canopyOffY,
+    trunkW: big ? 20 : 12,
+    trunkH: big ? 38 : 26,
+    layers,
+    flecks,
+    roots
+  };
+  treeGeomCache.set(key, geom);
+  return geom;
+}
+function drawTreeShadow(g, sx, sy, big, seed) {
+  const geom = getTreeGeom(seed, big);
+  g.save();
+  g.fillStyle = "rgba(8, 16, 14, 0.30)";
+  traceOrganicPoly(g, geom.layers[0].pts, sx + (big ? 12 : 8), sy - geom.canopyOffY + (big ? 10 : 7));
+  g.fill();
+  g.restore();
+}
+function drawTreeTrunk(g, sx, sy, big, seed) {
+  const geom = getTreeGeom(seed, big);
+  const hw = geom.trunkW * 0.5;
+  const rx = Math.round(sx);
+  const ry = Math.round(sy);
+  g.save();
+  // Raíces proyectadas sobre el césped
+  g.strokeStyle = "#3f2b20";
+  g.lineCap = "round";
+  for (let i = 0; i < geom.roots.length; i++) {
+    const rt = geom.roots[i];
+    g.lineWidth = rt.w;
+    g.beginPath();
+    g.moveTo(rx + Math.cos(rt.a) * (hw * 0.45), ry - 2);
+    g.lineTo(rx + Math.cos(rt.a) * rt.len, ry + Math.sin(rt.a) * (rt.len * 0.42) + 2);
+    g.stroke();
+  }
+  // Base de sombra bajo el tronco
+  g.fillStyle = "rgba(6, 12, 10, 0.42)";
+  g.beginPath(); g.ellipse(rx, ry + 2, hw + 5, 6, 0, 0, Math.PI * 2); g.fill();
+  // Tronco con relieve y corteza orgánica
+  R(g, rx - hw, ry - geom.trunkH, geom.trunkW, geom.trunkH + 2, "#2f1f17");
+  R(g, rx - hw + 2, ry - geom.trunkH, geom.trunkW - 4, geom.trunkH + 1, "#4e3426");
+  R(g, rx - hw + 3, ry - geom.trunkH, Math.max(3, Math.round(geom.trunkW * 0.28)), geom.trunkH - 2, "#6c4935");
+  // Líneas de corteza
+  R(g, rx + 1, ry - geom.trunkH + 5, 2, geom.trunkH - 9, "#362319");
+  R(g, rx - 2, ry - Math.round(geom.trunkH * 0.58), 2, 10, "#362319");
+  g.restore();
+}
+function drawTreeCanopy(g, sx, sy, big, seed, alpha = 1) {
+  const geom = getTreeGeom(seed, big);
+  g.save();
+  g.globalAlpha = Math.max(0.25, Math.min(1, alpha));
+  // 4 capas irregulares de follaje cenital con luz suave desde el noroeste
+  for (let i = 0; i < geom.layers.length; i++) {
+    const ly = geom.layers[i];
+    traceOrganicPoly(g, ly.pts, sx, sy);
+    g.fillStyle = ly.col;
+    g.fill();
+    if (i === 0) {
+      g.strokeStyle = "rgba(18, 34, 20, 0.48)";
+      g.lineWidth = big ? 2.5 : 1.8;
+      g.stroke();
+    } else if (i === 1) {
+      g.strokeStyle = "rgba(12, 28, 16, 0.22)";
+      g.lineWidth = 1.5;
+      g.stroke();
+    }
+  }
+  // Detalles finos de hojas iluminadas
+  g.fillStyle = "rgba(218, 244, 178, 0.34)";
+  for (let i = 0; i < geom.flecks.length; i++) {
+    const f = geom.flecks[i];
+    g.beginPath();
+    g.ellipse(sx + f.x, sy + f.y, f.rx, f.ry, f.rot, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
+}
+function updateAndGetTreeAlpha(tr, treeDt) {
+  const seed = tr.seed || hashTreePos(tr.x, tr.y);
+  const geom = getTreeGeom(seed, !!tr.big);
+  const key = `${seed}_${tr.x}_${tr.y}`;
+  const prev = treeAlphaMap.has(key) ? treeAlphaMap.get(key) : 1;
+  const distToCanopy = Math.hypot(player.x - (tr.x + geom.canopyOffX), player.y - (tr.y + geom.canopyOffY));
+  const distToTrunk = Math.hypot(player.x - tr.x, player.y - tr.y);
+  const under = distToCanopy < geom.baseR + 10 || (player.y < tr.y + 8 && distToTrunk < geom.baseR * 0.95);
+  const target = under ? 0.45 : 1.0;
+  const next = prev + (target - prev) * Math.min(1, treeDt * 8.5);
+  const clamped = Math.abs(next - target) < 0.01 ? target : next;
+  treeAlphaMap.set(key, clamped);
+  return clamped;
 }
 function drawAimReticle(g, sx, sy) {
   if (gameMode === "solo" && !hasActiveWeapon()) return;
@@ -5759,6 +5939,10 @@ function render(now) {
   if (gameMode !== "solo" && gameMode !== "rounds") return;
   const cx = Math.round(camX + (shake > 0 ? (Math.random() - 0.5) * shake : 0));
   const cy = Math.round(camY + (shake > 0 ? (Math.random() - 0.5) * shake : 0));
+  const treeDt = lastTreeFadeTs > 0 ? Math.min(0.05, Math.max(0.001, (now - lastTreeFadeTs) / 1000)) : 0.016;
+  lastTreeFadeTs = now;
+  const drawables = [];
+  const canopyDraws = [];
 
   ctx.fillStyle = PAL.void; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
@@ -5777,47 +5961,88 @@ function render(now) {
       ctx.fillStyle = "rgba(255, 248, 186, 0.72)";
       sunMotes.forEach((m) => ctx.fillRect(Math.round(m.x - cx), Math.round(m.y - cy), 2, 2));
     }
-    // Obstáculos/muebles de La Mansión y Centro Comercial: SOLO visibles dentro del cono de visión (Darkwood!)
+    // Sombras de árboles del Patio Soleado (debajo de entidades)
+    if (roundsHouse.mapId === "mansion") {
+      MANSION_PATIO_TREES.forEach((tr) => {
+        if (!isPointInVision(tr.x, tr.y, 64)) return;
+        drawTreeShadow(ctx, tr.x - cx, tr.y - cy, !!tr.big, tr.seed);
+      });
+    }
+    // Obstáculos/muebles de La Mansión y Centro Comercial: Y-sorted y solo dentro del cono (Darkwood!)
     const furnList = getRoundFurniture(fl);
-    ctx.save();
-    ctx.translate(-Math.round(cx), -Math.round(cy));
     for (let fi = 0; fi < furnList.length; fi++) {
       const f = furnList[fi];
       if (f.x + f.w < cx - 20 || f.x > cx + VIEW_W + 20 || f.y + f.h < cy - 20 || f.y > cy + VIEW_H + 20) continue;
       if (!isPointInVision(f.x + f.w * 0.5, f.y + f.h * 0.5, Math.max(f.w, f.h) * 0.52 + 12)) continue;
-      drawRoundsFurnitureItem(ctx, f);
+      drawables.push({
+        y: f.y + f.h,
+        draw: () => {
+          ctx.save();
+          ctx.translate(-Math.round(cx), -Math.round(cy));
+          drawRoundsFurnitureItem(ctx, f);
+          ctx.restore();
+        }
+      });
     }
-    ctx.restore();
-    // Puertas cerradas (Mansión) o Barricadas despejables (Centro Comercial)
+    // Muros horizontales en rounds con bisel Y-sorted para profundidad limpia frente/detrás
+    const roundWalls = getRoundWalls(fl);
+    for (let wi = 0; wi < roundWalls.length; wi++) {
+      const wl = roundWalls[wi];
+      if (wl.h > 26 || wl.w < 36) continue;
+      if (wl.x + wl.w < cx - 20 || wl.x > cx + VIEW_W + 20 || wl.y + wl.h < cy - 30 || wl.y > cy + VIEW_H + 30) continue;
+      drawables.push({
+        y: wl.y + wl.h,
+        draw: () => {
+          const wx = Math.round(wl.x - cx), wy = Math.round(wl.y - cy);
+          R(ctx, wx, wy - 6, wl.w, 10, "#3b4c63");
+          R(ctx, wx, wy - 6, wl.w, 3, "#64748b");
+          R(ctx, wx, wy + wl.h - 4, wl.w, 4, "rgba(0,0,0,0.34)");
+        }
+      });
+    }
+    // Puertas cerradas (Mansión), escombros o Barricadas (Centro Comercial): Y-sorted!
     roundsHouse.doors.forEach((d) => {
       if (d.open || (d.floor || 0) !== fl) return;
       if (!isPointInVision(d.x + d.w * 0.5, d.y + d.h * 0.5, Math.max(d.w, d.h) * 0.55 + 10)) return;
-      const dx = Math.round(d.x - cx), dy = Math.round(d.y - cy);
-      if (d.kind === "rubble") {
-        drawRubblePile(ctx, d, dx, dy, now);
-      } else if (d.kind === "barricade") {
-        R(ctx, dx, dy, d.w, d.h, "#271c15");
-        R(ctx, dx + 2, dy + 2, d.w - 4, d.h - 4, "#78350f");
-        // Franjas de precaución amarillo/negro estilo barricada de centro comercial
-        const isH = d.w >= d.h;
-        const len = isH ? d.w : d.h;
-        for (let s = 4; s < len - 6; s += 16) {
-          if (isH) R(ctx, dx + s, dy + 4, 8, d.h - 8, (s / 16) % 2 === 0 ? "#facc15" : "#18181b");
-          else R(ctx, dx + 4, dy + s, d.w - 8, 8, (s / 16) % 2 === 0 ? "#facc15" : "#18181b");
+      drawables.push({
+        y: d.y + d.h,
+        draw: () => {
+          const dx = Math.round(d.x - cx), dy = Math.round(d.y - cy);
+          if (d.kind === "rubble") {
+            drawRubblePile(ctx, d, dx, dy, now);
+          } else if (d.kind === "barricade") {
+            R(ctx, dx, dy, d.w, d.h, "#271c15");
+            R(ctx, dx + 2, dy + 2, d.w - 4, d.h - 4, "#78350f");
+            const isH = d.w >= d.h;
+            const len = isH ? d.w : d.h;
+            for (let s = 4; s < len - 6; s += 16) {
+              if (isH) R(ctx, dx + s, dy + 4, 8, d.h - 8, (s / 16) % 2 === 0 ? "#facc15" : "#18181b");
+              else R(ctx, dx + 4, dy + s, d.w - 8, 8, (s / 16) % 2 === 0 ? "#facc15" : "#18181b");
+            }
+            ctx.fillStyle = "rgba(0,0,0,0.78)";
+            ctx.fillRect(dx + d.w / 2 - 16, dy + d.h / 2 - 8, 32, 16);
+            ctx.font = "bold 10px monospace"; ctx.fillStyle = "#fde047"; ctx.textAlign = "center";
+            ctx.fillText(`${d.cost}`, dx + d.w / 2, dy + d.h / 2 + 4);
+            ctx.textAlign = "left";
+          } else {
+            R(ctx, dx, dy, d.w, d.h, "#183622");
+            R(ctx, dx + 2, dy + 2, d.w - 4, d.h - 4, "#245435");
+            ctx.font = "bold 10px monospace"; ctx.fillStyle = "#bbf7d0"; ctx.textAlign = "center";
+            ctx.fillText(`${d.cost}`, dx + d.w / 2, dy + d.h / 2 + 4);
+            ctx.textAlign = "left";
+          }
         }
-        ctx.fillStyle = "rgba(0,0,0,0.78)";
-        ctx.fillRect(dx + d.w / 2 - 16, dy + d.h / 2 - 8, 32, 16);
-        ctx.font = "bold 10px monospace"; ctx.fillStyle = "#fde047"; ctx.textAlign = "center";
-        ctx.fillText(`${d.cost}`, dx + d.w / 2, dy + d.h / 2 + 4);
-        ctx.textAlign = "left";
-      } else {
-        R(ctx, dx, dy, d.w, d.h, "#183622");
-        R(ctx, dx + 2, dy + 2, d.w - 4, d.h - 4, "#245435");
-        ctx.font = "bold 10px monospace"; ctx.fillStyle = "#bbf7d0"; ctx.textAlign = "center";
-        ctx.fillText(`${d.cost}`, dx + d.w / 2, dy + d.h / 2 + 4);
-        ctx.textAlign = "left";
-      }
+      });
     });
+    // Árboles del Patio Soleado (tronco Y-sorted + copa con fade suave 0.45 al pasar por debajo)
+    if (roundsHouse.mapId === "mansion") {
+      MANSION_PATIO_TREES.forEach((tr) => {
+        if (!isPointInVision(tr.x, tr.y, 64)) return;
+        const tAlpha = updateAndGetTreeAlpha(tr, treeDt);
+        drawables.push({ y: tr.y, draw: () => drawTreeTrunk(ctx, tr.x - cx, tr.y - cy, !!tr.big, tr.seed) });
+        canopyDraws.push(() => drawTreeCanopy(ctx, tr.x - cx, tr.y - cy, !!tr.big, tr.seed, tAlpha));
+      });
+    }
     // Hologramas de armas y cajas de munición rebuscables del piso actual (solo dentro del cono)
     roundsHouse.wallWeapons.forEach((ww) => {
       if ((ww.floor || 0) === fl && isPointInVision(ww.x, ww.y, 26)) drawHologramWeapon(ctx, ww, cx, cy, now);
@@ -6030,14 +6255,36 @@ function render(now) {
     ctx.restore();
   }
 
-  const drawables = [];
   if (gameMode === "solo") {
+    // 1. Sombras de árboles proyectadas en el suelo (debajo de entidades, sin parpadeo!)
     PARK_TREES.forEach((tr) => {
-      const pad = tr.big ? 92 : 50;
-      if (tr.x < cx - pad || tr.x > cx + VIEW_W + pad || tr.y < cy - 120 || tr.y > cy + VIEW_H + 50) return;
-      if (!isPointInVision(tr.x, tr.y, tr.big ? 78 : 44)) return;
-      drawables.push({ y: tr.y, draw: () => drawTree(ctx, tr.x - cx, tr.y - cy, !!tr.big) });
+      const seed = tr.seed || hashTreePos(tr.x, tr.y);
+      const pad = tr.big ? 160 : 110;
+      if (tr.x < cx - pad || tr.x > cx + VIEW_W + pad || tr.y < cy - 160 || tr.y > cy + VIEW_H + 120) return;
+      drawTreeShadow(ctx, tr.x - cx, tr.y - cy, !!tr.big, seed);
     });
+    // 2. Troncos de árboles Y-sorted + copas en pase superior con fade suave 0.45
+    PARK_TREES.forEach((tr) => {
+      const seed = tr.seed || hashTreePos(tr.x, tr.y);
+      const pad = tr.big ? 160 : 110;
+      if (tr.x < cx - pad || tr.x > cx + VIEW_W + pad || tr.y < cy - 160 || tr.y > cy + VIEW_H + 130) return;
+      const tAlpha = updateAndGetTreeAlpha(tr, treeDt);
+      drawables.push({ y: tr.y, draw: () => drawTreeTrunk(ctx, tr.x - cx, tr.y - cy, !!tr.big, seed) });
+      canopyDraws.push(() => drawTreeCanopy(ctx, tr.x - cx, tr.y - cy, !!tr.big, seed, tAlpha));
+    });
+    // 3. Techos y fachadas sur de edificios (ej. EDIFICIO BERLÍN) Y-sorted por base y = b.y + b.h
+    //    Así, quien esté al sur del muro queda SIEMPRE delante del alero del techo (sin cortar la gorra!)
+    buildings.forEach((b) => {
+      if (b.x + b.w < cx - 24 || b.x > cx + VIEW_W + 24 || b.y + b.h < cy - 80 || b.y > cy + VIEW_H + 80) return;
+      drawables.push({ y: b.y + b.h - 0.5, draw: () => drawBuildingRoof(ctx, b, cx, cy, b.roofAlpha) });
+      if (b.y + b.h >= cy - 80 && b.y + b.h <= cy + VIEW_H + 80) {
+        drawables.push({ y: b.y + b.h, draw: () => drawBuildingSouthFacade(ctx, b, cx, cy) });
+      }
+    });
+    // 4. Quiosco Beso Francés junto al spawn de Malecón Cisneros (Y-sorted)
+    if (BESO_FRANCES.x + BESO_FRANCES.w > cx - 40 && BESO_FRANCES.x < cx + VIEW_W + 40 && BESO_FRANCES.y + BESO_FRANCES.h > cy - 80 && BESO_FRANCES.y < cy + VIEW_H + 60) {
+      drawables.push({ y: BESO_FRANCES.y + BESO_FRANCES.h, draw: () => drawBesoFrancesKiosk(ctx, cx, cy) });
+    }
     LAMP_POSTS.forEach((lp) => {
       if (lp.x < cx - 40 || lp.x > cx + VIEW_W + 40 || lp.y < cy - 70 || lp.y > cy + VIEW_H + 40) return;
       if (!isPointInVision(lp.x, lp.y, 34)) return;
@@ -6189,12 +6436,8 @@ function render(now) {
   drawables.sort((a, b) => a.y - b.y);
   for (let i = 0; i < drawables.length; i++) drawables[i].draw();
 
-  if (gameMode === "solo") {
-    buildings.forEach((b) => {
-      if (b.x + b.w < cx || b.x > cx + VIEW_W || b.y + b.h < cy || b.y > cy + VIEW_H) return;
-      drawBuildingRoof(ctx, b, cx, cy, b.roofAlpha);
-    });
-  }
+  // Copas multicapa encima de entidades (con opacidad suave 0.45 al pasar por debajo!)
+  for (let i = 0; i < canopyDraws.length; i++) canopyDraws[i]();
 
   // Cráteres / marcas de explosión en el mapa (visibles dentro del cono)
   for (let i = 0; i < craters.length; i++) {
