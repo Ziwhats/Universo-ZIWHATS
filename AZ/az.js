@@ -4480,7 +4480,7 @@ function update(dt) {
     }
   }
 
-  // ---- PASOS ("pasos corriendo.flac" al 25%, más lento al caminar, con eco según ubicación) ----
+  // ---- PASOS ("pasos.mp3" al 25%, más lento al caminar, con eco según ubicación) ----
   const stepLoc = gameMode === "rounds"
     ? (roundsHouse && roundsHouse.mapId === "mall" ? "mall" : "mansion")
     : (player.insideBuilding ? "indoor_small" : "outdoors");

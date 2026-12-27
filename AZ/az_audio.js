@@ -24,7 +24,7 @@ const SFX_CANDIDATES = {
   ametralladora: ["audio/ametralladora.mpeg"],
   escopeta: ["audio/escopeta.mpeg"],
   completaste_ronda: ["audio/completaste ronda.mp3"],
-  pasos: ["audio/pasos corriendo.flac"],
+  pasos: ["audio/PASOS.mp3"],
   gruñido: ["audio/gruñido.mp3"]
 };
 
