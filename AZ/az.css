@@ -344,7 +344,7 @@ body {
 /* ---- SPECIAL ALERT ---- */
 .az-special-alert {
   position: fixed;
-  top: 14px;
+  top: 58px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 19;
@@ -923,7 +923,7 @@ body.mode-joystick .az-side-drawer .az-actions {
   color: #e6f8fa;
 }
 
-/* ---- DUAL VIRTUAL JOYSTICKS (MÓVIL / TABLET · PERSONALIZABLES) ---- */
+/* ---- DUAL VIRTUAL JOYSTICKS (MÓVIL / TABLET · TAMAÑO Y LUGAR INDEPENDIENTES) ---- */
 .az-touch-layer {
   position: fixed;
   inset: 0;
@@ -932,9 +932,51 @@ body.mode-joystick .az-side-drawer .az-actions {
   user-select: none;
   touch-action: none;
 }
+.az-touch-layer.preview {
+  z-index: 46;
+}
+body.mode-rounds #tbtn-reload {
+  display: none !important;
+}
+.az-floor-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  background: rgba(8, 30, 52, 0.85);
+  color: #bae6fd;
+  white-space: nowrap;
+}
+.az-map-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin-top: 4px;
+}
+.az-map-opt {
+  padding: 6px 5px;
+  border-radius: 6px;
+  border: 1px solid rgba(74, 222, 128, 0.28);
+  background: rgba(6, 18, 12, 0.9);
+  color: #86efac;
+  font-family: inherit;
+  font-size: 9.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.az-map-opt.active {
+  border-color: #4ade80;
+  background: rgba(22, 101, 52, 0.72);
+  color: #f0fdf4;
+  box-shadow: 0 0 10px rgba(74, 222, 128, 0.25);
+}
 .az-joy-zone {
   position: fixed;
-  bottom: var(--joy-y, 24px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -942,8 +984,8 @@ body.mode-joystick .az-side-drawer .az-actions {
   pointer-events: auto;
   touch-action: none;
 }
-.az-joy-zone.left { left: var(--joy-x, 26px); }
-.az-joy-zone.right { right: var(--joy-x, 26px); }
+.az-joy-zone.left { left: var(--joy-lx, 26px); bottom: var(--joy-ly, 24px); }
+.az-joy-zone.right { right: var(--joy-rx, 26px); bottom: var(--joy-ry, 24px); }
 .az-joy-base {
   position: relative;
   width: calc(116px * var(--joy-scale, 1));
@@ -986,7 +1028,7 @@ body.mode-joystick .az-side-drawer .az-actions {
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
-  bottom: max(14px, calc(var(--joy-y, 24px) - 2px));
+  bottom: max(14px, min(var(--joy-ly, 24px), var(--joy-ry, 24px)));
   display: flex;
   gap: 6px;
   pointer-events: auto;
@@ -1012,8 +1054,8 @@ body.mode-joystick .az-side-drawer .az-actions {
 }
 .az-tbtn.ads {
   position: fixed;
-  right: calc(var(--joy-x, 26px) + 58px * var(--joy-scale, 1) - 34px);
-  bottom: calc(var(--joy-y, 24px) + 116px * var(--joy-scale, 1) + 28px);
+  right: calc(var(--joy-rx, 26px) + 58px * var(--joy-scale, 1) - 34px);
+  bottom: calc(var(--joy-ry, 24px) + 116px * var(--joy-scale, 1) + 28px);
   width: 68px;
   height: 32px;
   border-radius: 999px;
@@ -1062,6 +1104,7 @@ body.mode-joystick .az-topright {
 body.mode-joystick .az-topright .az-zone-pill,
 body.mode-joystick .az-topright .az-time-pill,
 body.mode-joystick .az-topright .az-points-pill,
+body.mode-joystick .az-topright .az-floor-pill,
 body.mode-joystick .az-topright .az-kills,
 body.mode-joystick .az-topright .az-icon-btn {
   padding: 4px 7px;
@@ -1081,13 +1124,13 @@ body.mode-joystick .az-topright .az-icon-btn {
   .az-touch-actions {
     left: 10px;
     transform: none;
-    bottom: calc(var(--joy-y, 24px) + 92px * var(--joy-scale, 1) + 26px);
+    bottom: calc(var(--joy-ly, 24px) + 92px * var(--joy-scale, 1) + 26px);
     gap: 5px;
   }
   .az-tbtn { width: 38px; height: 38px; font-size: 12px; }
   .az-tbtn.ads {
-    right: calc(var(--joy-x, 26px) + 46px * var(--joy-scale, 1) - 32px);
-    bottom: calc(var(--joy-y, 24px) + 92px * var(--joy-scale, 1) + 26px);
+    right: calc(var(--joy-rx, 26px) + 46px * var(--joy-scale, 1) - 32px);
+    bottom: calc(var(--joy-ry, 24px) + 92px * var(--joy-scale, 1) + 26px);
     width: 64px;
     height: 30px;
     font-size: 9px;
@@ -1505,6 +1548,21 @@ body.mode-joystick .az-topright .az-icon-btn {
   background: rgba(18, 4, 8, 0.84);
   text-align: center;
   box-shadow: 0 0 42px rgba(220, 38, 38, 0.45);
+}
+/* En multijugador, al caer AÚN puedes ver todo sin desenfoque ni oscuridad! */
+body.mode-rounds .az-downed-overlay {
+  background: none !important;
+  backdrop-filter: none !important;
+  animation: none !important;
+  align-items: flex-end;
+  padding-bottom: 18px;
+}
+body.mode-rounds .az-downed-box {
+  width: min(92vw, 310px);
+  padding: 10px 14px;
+  gap: 5px;
+  background: rgba(18, 4, 8, 0.72);
+  box-shadow: 0 0 20px rgba(220, 38, 38, 0.35);
 }
 .az-downed-kicker {
   font-size: 10px;
@@ -1948,4 +2006,307 @@ body.mode-joystick.mode-rounds .az-holo-panel {
   top: 14px;
   right: 14px;
   z-index: 42;
+}
+
+/* ---- A-Z FRIENDS SYSTEM & DIRECT INVITES ---- */
+.az-lobby-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.az-lobby-friends-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(134, 239, 172, 0.45);
+  background: rgba(6, 40, 28, 0.85);
+  color: #dcfce7;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+.az-lobby-friends-btn:hover { filter: brightness(1.12); }
+.az-friends-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+}
+.az-friends-overlay {
+  z-index: 88;
+}
+.az-friends-card {
+  max-width: 470px;
+  width: 94vw;
+  gap: 11px;
+}
+.az-friends-code-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(74, 222, 128, 0.35);
+  background: rgba(6, 18, 22, 0.82);
+}
+.az-friends-code-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 17px;
+  letter-spacing: 0.1em;
+  color: #86efac;
+}
+.az-friends-add-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 7px;
+}
+.az-friends-add-form .az-input {
+  min-width: 0;
+  padding: 8px 9px;
+  font-size: 12px;
+}
+.az-friends-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+.az-friends-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+.az-friends-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(10, 18, 28, 0.78);
+}
+.az-fr-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.az-fr-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #64748b;
+  flex-shrink: 0;
+}
+.az-fr-dot.online { background: #22c55e; box-shadow: 0 0 8px rgba(34, 197, 94, 0.7); }
+.az-fr-dot.lobby,
+.az-fr-dot.playing { background: #f59e0b; box-shadow: 0 0 8px rgba(245, 158, 11, 0.7); }
+.az-fr-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.az-fr-txt strong {
+  font-size: 12px;
+  color: #f1f5f9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.az-fr-txt span {
+  font-size: 10px;
+  color: #94a3b8;
+}
+.az-fr-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.az-fr-btn {
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 41, 59, 0.9);
+  color: #e2e8f0;
+  cursor: pointer;
+}
+.az-fr-btn.ok {
+  border-color: rgba(74, 222, 128, 0.55);
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  color: #f0fdf4;
+}
+.az-fr-btn.danger {
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+.az-friends-empty {
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px dashed rgba(148, 163, 184, 0.25);
+  font-size: 11px;
+  color: #94a3b8;
+  text-align: center;
+}
+.az-friends-foot-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+  color: #94a3b8;
+}
+.az-invite-toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 120;
+  max-width: 330px;
+  width: calc(100vw - 32px);
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(74, 222, 128, 0.58);
+  background: linear-gradient(160deg, rgba(6, 26, 20, 0.96), rgba(9, 13, 24, 0.96));
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.62);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.az-invite-toast-kicker {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #86efac;
+}
+.az-invite-toast-msg {
+  font-size: 13px;
+  line-height: 1.35;
+  color: #f8fafc;
+}
+.az-invite-toast-actions {
+  display: flex;
+  gap: 7px;
+}
+.az-invite-toast-actions .az-fr-btn {
+  flex: 1;
+  padding: 7px 9px;
+  font-size: 12px;
+}
+@media (max-width: 520px) {
+  .az-friends-add-form {
+    grid-template-columns: 1fr 1fr;
+  }
+  .az-friends-add-form button[type="submit"] {
+    grid-column: 1 / -1;
+  }
+  .az-invite-toast {
+    left: 10px;
+    right: 10px;
+    bottom: 12px;
+    max-width: none;
+  }
+}
+
+/* ---- 12s INVISIBLE BLEED-OUT RED VIGNETTE ---- */
+.az-bleed-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(150, 8, 12, 0.08) 18%, rgba(185, 10, 14, 0.65) 68%, rgba(110, 0, 4, 0.96) 100%);
+  opacity: 0;
+  transition: opacity 140ms linear;
+}
+body.mode-rounds .az-downed-overlay.dead-banner .az-downed-box {
+  border-color: rgba(148, 163, 184, 0.6);
+  background: rgba(10, 12, 20, 0.82);
+}
+
+/* ---- KEYBOARD REBIND PANEL (inside Ajustes de controles modal) ---- */
+.az-keybinds-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(94, 185, 198, 0.22);
+  background: rgba(10, 18, 32, 0.78);
+  max-height: 250px;
+  overflow-y: auto;
+}
+.az-keybind-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+.az-keybind-btn {
+  min-width: 82px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(103, 232, 249, 0.45);
+  background: rgba(15, 23, 42, 0.92);
+  color: #67e8f9;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.az-keybind-btn:hover { filter: brightness(1.15); }
+.az-keybind-btn.listening {
+  border-color: #fde047;
+  background: rgba(133, 77, 14, 0.72);
+  color: #fef08a;
+}
+.az-keybind-note {
+  font-size: 10px;
+  color: #94a3b8;
+  text-align: center;
+  margin-top: 2px;
+}
+.az-lobby-music-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: rgba(15, 23, 42, 0.85);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.az-lobby-music-btn.muted {
+  opacity: 0.6;
+  color: #94a3b8;
 }

@@ -3,7 +3,8 @@ import {
   startPortalMusic, stopPortalMusic, resumePortalMusicIfNeeded,
   sfxUiClick, sfxJab, sfxBlocked, sfxGuardUp, sfxVictory,
   sfxCrtOff, sfxCrtOn
-} from "./audio.js";
+} from "./audio.js?v=20261227a";
+import { FriendsService, escapeHtml } from "../../AZ/az_friends.js?v=20261227a";
 
 const STORAGE_NAME = "ziwhats_player_name_v1";
 const STORAGE_FORGE = "palitos_war_forge_best_v1";
@@ -962,10 +963,221 @@ const unlockAudio = () => resumePortalMusicIfNeeded();
 document.addEventListener("pointerdown", unlockAudio, { passive: true });
 document.addEventListener("keydown", unlockAudio, { passive: true });
 
+// ---- FRIENDS SYSTEM & DIRECT INVITES (NO ROOM CODE NEEDED) ----
+const fui = {
+  btnOpen: $("btn-friends"),
+  badge: $("friends-badge"),
+  modal: $("friends-modal"),
+  btnClose: $("btn-friends-close"),
+  myCode: $("friends-my-code"),
+  btnCopy: $("btn-copy-friend-code"),
+  form: $("friends-add-form"),
+  inputCode: $("friends-add-code"),
+  inputAlias: $("friends-add-alias"),
+  err: $("friends-add-err"),
+  reqHead: $("friends-req-head"),
+  reqCount: $("friends-req-count"),
+  reqList: $("friends-req-list"),
+  listCount: $("friends-list-count"),
+  list: $("friends-list"),
+  netStatus: $("friends-net-status"),
+  btnOnline: $("btn-friends-online"),
+  toast: $("invite-toast"),
+  toastMsg: $("invite-toast-msg"),
+  btnAccept: $("btn-invite-accept"),
+  btnIgnore: $("btn-invite-ignore")
+};
+
+let pendingInvite = null;
+function showInviteToast(inv) {
+  pendingInvite = inv;
+  if (!fui.toast || !fui.toastMsg) return;
+  const mapName = inv.mapId === "mall" ? "Centro comercial" : "La mansión";
+  fui.toastMsg.innerHTML = `<strong>${escapeHtml(inv.fromName)}</strong> te invita a jugar <strong>A-Z</strong> · ${mapName}`;
+  fui.toast.classList.remove("hidden");
+  sfxGuardUp();
+}
+function hideInviteToast() {
+  pendingInvite = null;
+  if (fui.toast) fui.toast.classList.add("hidden");
+}
+function acceptInviteFromPortal(inv) {
+  if (!inv) return;
+  hideInviteToast();
+  try {
+    sessionStorage.setItem("ziwhats_az_auth", "1");
+    sessionStorage.setItem("ziwhats_auto_join_room", inv.roomCode);
+    sessionStorage.setItem("ziwhats_auto_join_map", inv.mapId === "mall" ? "mall" : "mansion");
+    if (playerName) localStorage.setItem("ziwhats_az_survivor_v1", playerName);
+  } catch {}
+  navigateToAZ();
+}
+
+function renderFriendsUI(state) {
+  if (fui.myCode) fui.myCode.textContent = state.myCode;
+  if (fui.badge) {
+    fui.badge.textContent = String(state.pendingCount || 0);
+    fui.badge.classList.toggle("hidden", !state.pendingCount);
+  }
+  if (fui.netStatus) {
+    if (state.onlineReady) fui.netStatus.textContent = "🟢 Conectado online + local";
+    else if (state.peerConnecting) fui.netStatus.textContent = "⏳ Conectando señalización...";
+    else fui.netStatus.textContent = "🟡 Canal local activo (mismo navegador)";
+  }
+  if (fui.btnOnline) {
+    fui.btnOnline.classList.toggle("hidden", !!state.onlineReady);
+    fui.btnOnline.disabled = !!state.peerConnecting;
+  }
+
+  if (fui.reqHead && fui.reqList && fui.reqCount) {
+    const hasReqs = state.requests.length > 0;
+    fui.reqHead.classList.toggle("hidden", !hasReqs);
+    fui.reqList.classList.toggle("hidden", !hasReqs);
+    fui.reqCount.textContent = String(state.requests.length);
+    fui.reqList.innerHTML = "";
+    state.requests.forEach((r) => {
+      const li = document.createElement("li");
+      li.className = "friends-row";
+      li.innerHTML = `
+        <div class="friends-row-info">
+          <span class="friends-dot online"></span>
+          <div class="friends-row-txt">
+            <strong>${escapeHtml(r.name)}</strong>
+            <span>${escapeHtml(r.code)}</span>
+          </div>
+        </div>
+        <div class="friends-row-actions">
+          <button type="button" class="friends-mini-btn ok" data-req-accept="${escapeHtml(r.code)}">Aceptar</button>
+          <button type="button" class="friends-mini-btn danger" data-req-reject="${escapeHtml(r.code)}">✕</button>
+        </div>`;
+      fui.reqList.appendChild(li);
+    });
+  }
+
+  if (fui.list && fui.listCount) {
+    fui.listCount.textContent = String(state.friends.length);
+    fui.list.innerHTML = "";
+    if (!state.friends.length) {
+      fui.list.innerHTML = `<li class="friends-empty">Aún no tienes amigos añadidos. Comparte tu código <strong>${escapeHtml(state.myCode)}</strong> o añade el suyo arriba.</li>`;
+      return;
+    }
+    state.friends.forEach((f) => {
+      const li = document.createElement("li");
+      li.className = "friends-row";
+      const stLabel = f.status === "lobby"
+        ? (f.roomCode ? "En sala A-Z" : "En lobby A-Z")
+        : f.status === "playing"
+          ? "Jugando A-Z"
+          : f.status === "online"
+            ? "En línea"
+            : "Desconectado";
+      const joinBtn = (f.roomCode && f.roomCode.length === 7)
+        ? `<button type="button" class="friends-mini-btn ok" data-fr-join="${escapeHtml(f.roomCode)}" data-fr-map="${escapeHtml(f.mapId || "mansion")}">Unirse</button>`
+        : "";
+      li.innerHTML = `
+        <div class="friends-row-info">
+          <span class="friends-dot ${escapeHtml(f.status)}"></span>
+          <div class="friends-row-txt">
+            <strong>${escapeHtml(f.name)}</strong>
+            <span>${escapeHtml(f.code)} · ${stLabel}</span>
+          </div>
+        </div>
+        <div class="friends-row-actions">
+          ${joinBtn}
+          <button type="button" class="friends-mini-btn danger" data-fr-remove="${escapeHtml(f.code)}" title="Eliminar amigo">✕</button>
+        </div>`;
+      fui.list.appendChild(li);
+    });
+  }
+}
+
+const friends = new FriendsService({
+  name: playerName || "Jugador",
+  status: "online",
+  onChange: renderFriendsUI,
+  onInvite: showInviteToast,
+  onToast: (t) => showToast(t, 2800)
+});
+
+function openFriendsModal() {
+  if (!fui.modal) return;
+  if (fui.err) fui.err.textContent = "";
+  renderFriendsUI(friends.getState());
+  fui.modal.classList.remove("hidden");
+  friends.connectOnline().catch(() => {});
+}
+function closeFriendsModal() {
+  if (fui.modal) fui.modal.classList.add("hidden");
+}
+
+if (fui.btnOpen) fui.btnOpen.addEventListener("click", () => { sfxUiClick(); openFriendsModal(); });
+if (fui.btnClose) fui.btnClose.addEventListener("click", () => { sfxUiClick(); closeFriendsModal(); });
+if (fui.modal) fui.modal.addEventListener("click", (e) => { if (e.target === fui.modal) closeFriendsModal(); });
+if (fui.btnCopy) {
+  fui.btnCopy.addEventListener("click", () => {
+    const code = friends.myCode;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).catch(() => {});
+    }
+    fui.btnCopy.textContent = "¡Copiado!";
+    showToast(`Código ${code} copiado`);
+    setTimeout(() => { if (fui.btnCopy) fui.btnCopy.textContent = "Copiar"; }, 1400);
+  });
+}
+if (fui.btnOnline) fui.btnOnline.addEventListener("click", () => { sfxUiClick(); friends.connectOnline(); });
+if (fui.form) {
+  fui.form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const res = friends.addFriendByCode(fui.inputCode ? fui.inputCode.value : "", fui.inputAlias ? fui.inputAlias.value : "");
+    if (!res.ok) {
+      if (fui.err) fui.err.textContent = res.error;
+      sfxBlocked();
+      return;
+    }
+    if (fui.err) fui.err.textContent = "";
+    if (fui.inputCode) fui.inputCode.value = "";
+    if (fui.inputAlias) fui.inputAlias.value = "";
+    sfxUiClick();
+  });
+}
+if (fui.reqList) {
+  fui.reqList.addEventListener("click", (e) => {
+    const acc = e.target.closest("[data-req-accept]");
+    const rej = e.target.closest("[data-req-reject]");
+    if (acc) { sfxUiClick(); friends.acceptRequest(acc.dataset.reqAccept); }
+    else if (rej) { sfxUiClick(); friends.rejectRequest(rej.dataset.reqReject); }
+  });
+}
+if (fui.list) {
+  fui.list.addEventListener("click", (e) => {
+    const jBtn = e.target.closest("[data-fr-join]");
+    const rBtn = e.target.closest("[data-fr-remove]");
+    if (jBtn) {
+      sfxUiClick();
+      acceptInviteFromPortal({ roomCode: jBtn.dataset.frJoin, mapId: jBtn.dataset.frMap || "mansion" });
+    } else if (rBtn) {
+      sfxUiClick();
+      friends.removeFriend(rBtn.dataset.frRemove);
+    }
+  });
+}
+if (fui.btnAccept) fui.btnAccept.addEventListener("click", () => { sfxUiClick(); acceptInviteFromPortal(pendingInvite); });
+if (fui.btnIgnore) fui.btnIgnore.addEventListener("click", () => { sfxUiClick(); hideInviteToast(); });
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && fui.modal && !fui.modal.classList.contains("hidden")) closeFriendsModal();
+});
+if (ui.nameForm) {
+  ui.nameForm.addEventListener("submit", () => {
+    setTimeout(() => { if (playerName) friends.setName(playerName); }, 0);
+  });
+}
+
 // ---- BOOT ----
 syncProfileUI();
 syncSettingsUI();
 showHubView("hub");
+friends.start(playerName || "Jugador");
 if (musicOn) startPortalMusic();
 const returnedFromGame = handleIncomingCrtReturn();
 const skipWelcome = returnedFromGame || wasReturnedFromSubpage();
@@ -975,4 +1187,5 @@ if (!playerName) {
   markWelcomeShown();
   openWelcomeModal();
 }
+window.__PORTAL_BOOTED__ = true;
 requestAnimationFrame(drawHubPreview);

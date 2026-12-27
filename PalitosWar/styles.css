@@ -4533,4 +4533,222 @@ header {
     font-size: 0.74rem;
     padding: 4px 8px;
   }
+  .pill-friends {
+    padding: 5px 10px;
+    font-size: 0.76rem;
+  }
+  .invite-toast {
+    left: 10px;
+    right: 10px;
+    bottom: 12px;
+    max-width: none;
+  }
+}
+
+/* ---- PORTAL FRIENDS SYSTEM & DIRECT INVITES ---- */
+.pill-friends {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.friends-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.friends-modal-card {
+  max-width: 480px;
+  width: 94vw;
+  gap: 12px;
+}
+.friends-my-code-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(246, 196, 69, 0.35);
+  background: rgba(15, 23, 42, 0.7);
+}
+.friends-my-code-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.friends-my-code-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.08rem;
+  letter-spacing: 0.1em;
+  color: #fde68a;
+}
+.friends-add-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+}
+.friends-add-form .arena-input {
+  min-width: 0;
+  padding: 8px 10px;
+  font-size: 0.85rem;
+}
+.friends-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+.friends-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.friends-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.62);
+}
+.friends-row-info {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.friends-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: #64748b;
+}
+.friends-dot.online { background: #22c55e; box-shadow: 0 0 8px rgba(34, 197, 94, 0.75); }
+.friends-dot.lobby,
+.friends-dot.playing { background: #f59e0b; box-shadow: 0 0 8px rgba(245, 158, 11, 0.75); }
+.friends-row-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.friends-row-txt strong {
+  font-size: 0.88rem;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.friends-row-txt span {
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+.friends-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.friends-mini-btn {
+  padding: 5px 9px;
+  font-size: 0.74rem;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  font-weight: 700;
+  cursor: pointer;
+}
+.friends-mini-btn:hover { filter: brightness(1.12); }
+.friends-mini-btn.ok {
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  border-color: rgba(74, 222, 128, 0.55);
+  color: #f0fdf4;
+}
+.friends-mini-btn.danger {
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+.friends-empty {
+  padding: 12px;
+  border-radius: 9px;
+  border: 1px dashed rgba(148, 163, 184, 0.25);
+  text-align: center;
+  font-size: 0.8rem;
+  color: #94a3b8;
+}
+.friends-net-note {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.invite-toast {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 9500;
+  max-width: 340px;
+  width: calc(100vw - 36px);
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(74, 222, 128, 0.55);
+  background: linear-gradient(160deg, rgba(10, 28, 22, 0.96), rgba(11, 15, 30, 0.96));
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58);
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.invite-toast-kicker {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #86efac;
+}
+.invite-toast-msg {
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+.invite-toast-actions {
+  display: flex;
+  gap: 8px;
+}
+.invite-toast-actions .friends-mini-btn {
+  flex: 1;
+  padding: 8px 10px;
+  font-size: 0.82rem;
+}
+@media (max-width: 520px) {
+  .friends-add-form {
+    grid-template-columns: 1fr 1fr;
+  }
+  .friends-add-form button[type="submit"] {
+    grid-column: 1 / -1;
+  }
 }

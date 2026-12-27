@@ -5,9 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>A-Z · Miraflores · Universo Ziwhats</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23121427' stroke='%23438594' stroke-width='4'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='28' font-weight='700' text-anchor='middle' fill='%23bfe8eb'%3EAZ%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="az.css?v=20261226p" />
+  <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <link rel="stylesheet" href="az.css?v=20261227c" />
 </head>
 <body>
+  <audio id="az-lobby-music" loop preload="auto"></audio>
   <main class="az-stage" aria-label="A-Z">
     <canvas id="az-canvas" width="1280" height="720"></canvas>
 
@@ -60,6 +63,7 @@
     <!-- TOP-RIGHT: ZONE / POINTS, KILLS, QUICK CONTROLS, BAG & PAUSE -->
     <div class="az-topright hidden" id="az-topright">
       <div class="az-points-pill hidden" id="az-points-pill">◈ 0 pts</div>
+      <div class="az-floor-pill hidden" id="az-floor-pill">PISO 1</div>
       <div class="az-time-pill day" id="az-time-pill" title="Ciclo día/noche (5 min)">☀ 08:48 · DÍA</div>
       <div class="az-zone-pill" id="az-zone-pill">Parque Kennedy</div>
       <div class="az-kills" id="az-kills" title="Eliminados">☠ 0</div>
@@ -134,6 +138,9 @@
       </div>
     </div>
 
+    <!-- PROGRESSIVE 12s BLEED-OUT RED VIGNETTE (sin contador numérico) -->
+    <div class="az-bleed-vignette hidden" id="az-bleed-vignette" aria-hidden="true"></div>
+
     <!-- DOWNED / REVIVE BLUR OVERLAY -->
     <div class="az-downed-overlay hidden" id="az-downed-overlay" aria-live="assertive">
       <div class="az-downed-box">
@@ -176,15 +183,29 @@
         <header class="az-lobby-head">
           <div>
             <span class="az-kicker green">Sector Subterráneo · Bio-Lab 04</span>
-            <h2 id="az-lobby-title">La mansión · <span id="az-lobby-room-lbl">Sin sala</span></h2>
+            <h2 id="az-lobby-title"><span id="az-lobby-map-lbl">La mansión</span> · <span id="az-lobby-room-lbl">Sin sala</span></h2>
           </div>
-          <div class="az-lobby-count" id="az-lobby-count">1 / 4 CÁPSULAS</div>
+          <div class="az-lobby-head-right">
+            <button type="button" class="az-lobby-music-btn" id="btn-lobby-music" title="Silenciar / activar música Start_AZ">🔊 Música</button>
+            <button type="button" class="az-lobby-friends-btn" id="btn-lobby-friends" title="Añadir o invitar amigos sin código">
+              <span aria-hidden="true">👥</span>
+              <span>Amigos</span>
+              <span class="az-friends-badge hidden" id="az-friends-badge">0</span>
+            </button>
+            <div class="az-lobby-count" id="az-lobby-count">1 / 4 CÁPSULAS</div>
+          </div>
         </header>
 
         <div class="az-lobby-grid">
           <aside class="az-lobby-panel left">
             <div class="az-info-list">
-              <div class="az-info-row"><span>Mapa</span><strong>La mansión</strong></div>
+              <div class="az-info-row">
+                <span>Mapa</span>
+                <div class="az-map-picker" id="az-lobby-map-picker" role="radiogroup" aria-label="Elegir mapa multijugador">
+                  <button type="button" class="az-map-opt active" data-mp-map="mansion">La mansión</button>
+                  <button type="button" class="az-map-opt" data-mp-map="mall">C. comercial (2P)</button>
+                </div>
+              </div>
               <div class="az-info-row"><span>Modo</span><strong>Zombies rondas infinitas</strong></div>
               <div class="az-info-row"><span>Dificultad</span><strong>Normal</strong></div>
               <div class="az-info-row"><span>Mods</span><strong>Ninguno</strong></div>
@@ -315,6 +336,7 @@
 
         <div class="az-pause-actions">
           <button type="button" class="az-btn primary" id="az-resume-btn">Continuar [ESC]</button>
+          <button type="button" class="az-btn hidden" id="az-pause-friends-btn">👥 Invitar amigos</button>
           <button type="button" class="az-btn" id="az-pause-joy-btn">⚙ Personalizar joystick</button>
           <button type="button" class="az-btn" id="az-pause-fs-btn">⛶ Pantalla completa [F]</button>
           <button type="button" class="az-btn" id="az-pause-bag-btn">🎒 Abrir Mochila [I]</button>
@@ -344,19 +366,42 @@
           </div>
         </div>
 
-        <div class="az-joy-sliders">
+        <div class="az-joy-sliders" id="az-joy-sliders">
           <label class="az-joy-slider-row">
-            <span>Tamaño <strong id="joy-size-val">100%</strong></span>
+            <span>Tamaño general <strong id="joy-size-val">100%</strong></span>
             <input type="range" id="joy-size-range" min="70" max="140" step="5" value="100" />
           </label>
           <label class="az-joy-slider-row">
-            <span>Distancia lateral <strong id="joy-x-val">26px</strong></span>
-            <input type="range" id="joy-x-range" min="10" max="110" step="2" value="26" />
+            <span>Mover (Izq) · Lateral <strong id="joy-lx-val">26px</strong></span>
+            <input type="range" id="joy-lx-range" min="8" max="180" step="2" value="26" />
           </label>
           <label class="az-joy-slider-row">
-            <span>Altura vertical <strong id="joy-y-val">24px</strong></span>
-            <input type="range" id="joy-y-range" min="10" max="140" step="2" value="24" />
+            <span>Mover (Izq) · Altura <strong id="joy-ly-val">24px</strong></span>
+            <input type="range" id="joy-ly-range" min="8" max="220" step="2" value="24" />
           </label>
+          <label class="az-joy-slider-row">
+            <span>Apuntar (Der) · Lateral <strong id="joy-rx-val">26px</strong></span>
+            <input type="range" id="joy-rx-range" min="8" max="180" step="2" value="26" />
+          </label>
+          <label class="az-joy-slider-row">
+            <span>Apuntar (Der) · Altura <strong id="joy-ry-val">24px</strong></span>
+            <input type="range" id="joy-ry-range" min="8" max="220" step="2" value="24" />
+          </label>
+        </div>
+
+        <div class="az-keybinds-panel hidden" id="az-keybinds-panel" aria-label="Reasignar teclas">
+          <div class="az-keybind-row"><span>Mover arriba</span><button type="button" class="az-keybind-btn" data-bind="up">W</button></div>
+          <div class="az-keybind-row"><span>Mover abajo</span><button type="button" class="az-keybind-btn" data-bind="down">S</button></div>
+          <div class="az-keybind-row"><span>Mover izquierda</span><button type="button" class="az-keybind-btn" data-bind="left">A</button></div>
+          <div class="az-keybind-row"><span>Mover derecha</span><button type="button" class="az-keybind-btn" data-bind="right">D</button></div>
+          <div class="az-keybind-row"><span>Correr</span><button type="button" class="az-keybind-btn" data-bind="run">SHIFT</button></div>
+          <div class="az-keybind-row"><span>Deslizar</span><button type="button" class="az-keybind-btn" data-bind="slide">CTRL</button></div>
+          <div class="az-keybind-row"><span>Interactuar / Revivir</span><button type="button" class="az-keybind-btn" data-bind="interact">E</button></div>
+          <div class="az-keybind-row"><span>Recargar</span><button type="button" class="az-keybind-btn" data-bind="reload">R</button></div>
+          <div class="az-keybind-row"><span>Cambiar arma</span><button type="button" class="az-keybind-btn" data-bind="swap">Q</button></div>
+          <div class="az-keybind-row"><span>Mochila</span><button type="button" class="az-keybind-btn" data-bind="bag">I</button></div>
+          <div class="az-keybind-row"><span>Pantalla completa</span><button type="button" class="az-keybind-btn" data-bind="fullscreen">F</button></div>
+          <p class="az-keybind-note" id="az-keybind-note">Haz clic en una tecla y pulsa la nueva tecla (ESC cancela).</p>
         </div>
 
         <p class="az-card-desc">Los cambios se ven al instante y se guardan para Supervivencia y Multijugador.</p>
@@ -416,8 +461,109 @@
         </div>
       </div>
     </div>
+    <!-- FRIENDS & DIRECT INVITES MODAL -->
+    <div class="az-overlay az-friends-overlay hidden" id="az-friends-modal" role="dialog" aria-modal="true" aria-labelledby="az-friends-title">
+      <div class="az-card az-friends-card">
+        <div class="az-card-head">
+          <div>
+            <span class="az-kicker green">Invitación directa · Sin código</span>
+            <h2 id="az-friends-title">Amigos</h2>
+          </div>
+          <button type="button" class="az-mini-close" id="btn-az-friends-close-x" aria-label="Cerrar">✕</button>
+        </div>
+
+        <div class="az-friends-code-box">
+          <div>
+            <span class="az-muted" style="font-size:10px;display:block;">Tu código de amigo</span>
+            <strong class="az-friends-code-val" id="az-friends-my-code">ZW-00000</strong>
+          </div>
+          <button type="button" class="az-fr-btn ok" id="btn-az-copy-friend-code">Copiar</button>
+        </div>
+
+        <form class="az-friends-add-form" id="az-friends-add-form" autocomplete="off">
+          <input type="text" class="az-input" id="az-friends-add-code" maxlength="8" placeholder="ZW-XXXXX" required />
+          <input type="text" class="az-input" id="az-friends-add-alias" maxlength="16" placeholder="Apodo (opcional)" />
+          <button type="submit" class="az-fr-btn ok">Añadir</button>
+        </form>
+        <p class="az-err" id="az-friends-add-err"></p>
+
+        <div class="az-friends-sec-head hidden" id="az-friends-req-head">
+          <span>Solicitudes</span>
+          <span id="az-friends-req-count">0</span>
+        </div>
+        <ul class="az-friends-list hidden" id="az-friends-req-list"></ul>
+
+        <div class="az-friends-sec-head">
+          <span>Tus amigos (1 clic para invitar)</span>
+          <span id="az-friends-list-count">0</span>
+        </div>
+        <ul class="az-friends-list" id="az-friends-list"></ul>
+
+        <div class="az-friends-foot-note">
+          <span id="az-friends-net-status">Canal local activo</span>
+          <button type="button" class="az-fr-btn" id="btn-az-friends-online">Conectar online</button>
+        </div>
+
+        <div class="az-actions">
+          <button type="button" class="az-btn primary" id="btn-az-friends-close">Listo</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DIRECT INVITE TOAST -->
+    <div class="az-invite-toast hidden" id="az-invite-toast" role="alertdialog" aria-live="assertive">
+      <span class="az-invite-toast-kicker">Invitación directa · A-Z</span>
+      <p class="az-invite-toast-msg" id="az-invite-toast-msg">Un amigo te invita a su sala.</p>
+      <div class="az-invite-toast-actions">
+        <button type="button" class="az-fr-btn ok" id="btn-az-invite-accept">Unirse ahora</button>
+        <button type="button" class="az-fr-btn danger" id="btn-az-invite-ignore">Ignorar</button>
+      </div>
+    </div>
   </main>
 
-  <script type="module" src="az.js?v=20261226o"></script>
+  <script>
+    (function () {
+      function showBootFallback(msg) {
+        if (window.__AZ_BOOTED__ || document.getElementById("zw-boot-err")) return;
+        var d = document.createElement("div");
+        d.id = "zw-boot-err";
+        d.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(8,10,20,0.96);color:#f8fafc;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,sans-serif;text-align:center;";
+        var box = document.createElement("div");
+        box.style.cssText = "max-width:440px;width:100%;padding:22px;border-radius:12px;border:1px solid #38bdf8;background:#0f172a;";
+        var h = document.createElement("h2");
+        h.textContent = "Error al iniciar A-Z";
+        h.style.cssText = "margin:0 0 10px;font-size:18px;color:#7dd3fc;";
+        var p = document.createElement("p");
+        p.textContent = msg || "El navegador bloqueó o guardó en caché una versión antigua de A-Z.";
+        p.style.cssText = "margin:0 0 16px;font-size:13px;color:#cbd5e1;line-height:1.45;word-break:break-word;";
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = "Recargar sin caché";
+        btn.style.cssText = "padding:10px 16px;border-radius:8px;border:0;background:#0284c7;color:#fff;font-weight:700;cursor:pointer;";
+        btn.onclick = function () {
+          var u = new URL(location.href);
+          u.searchParams.set("_r", String(Date.now()));
+          location.replace(u.toString());
+        };
+        box.appendChild(h); box.appendChild(p); box.appendChild(btn);
+        d.appendChild(box); document.body.appendChild(d);
+      }
+      window.addEventListener("error", function (e) {
+        if (!window.__AZ_BOOTED__ && e && e.message) showBootFallback("Detalle: " + e.message);
+      });
+      window.addEventListener("unhandledrejection", function (e) {
+        if (!window.__AZ_BOOTED__) showBootFallback("Detalle: " + (e && e.reason ? (e.reason.message || e.reason) : "Promesa rechazada"));
+      });
+      setTimeout(function () {
+        if (!window.__AZ_BOOTED__) {
+          var tip = location.protocol === "file:"
+            ? "Abriste az.html directamente (file://). Chrome y Brave bloquean módulos ES sin un servidor web local (http://)."
+            : "Tardó demasiado en cargar. Puede ser caché antigua o escudos estrictos del navegador.";
+          showBootFallback(tip);
+        }
+      }, 3500);
+    })();
+  </script>
+  <script type="module" src="az.js?v=20261227c"></script>
 </body>
 </html>

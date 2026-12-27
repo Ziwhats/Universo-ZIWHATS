@@ -5,17 +5,18 @@
 // campana+zumbido + número romano en fuego que viaja a la esquina inferior izquierda,
 // sin botiquín en multijugador (reanimación por compañero sin que ninguno dispare) y marcador final "Aceptar el fin".
 
-import { buildAllSprites, DIRS_8, PAL } from "./az_sprites.js";
+import { buildAllSprites, DIRS_8, PAL } from "./az_sprites.js?v=20261227c";
 import {
   WORLD_W, WORLD_H, AV_AREQUIPA, PARQUE_KENNEDY, CALLE_PIZZAS,
   LAMP_POSTS, PARK_TREES,
   createMirafloresBuildings, createPoliceBodies, createWorldWeapons, MirafloresChunkRenderer, drawBuildingRoof
-} from "./az_map.js";
+} from "./az_map.js?v=20261227c";
 import {
-  ROUNDS_W, ROUNDS_H, PATIO_RECT, WEAPON_CATALOG,
-  createRoundsHouse, buildRoundsHouseCanvas, drawHologramWeapon
-} from "./az_rounds.js";
-import { GreenLabLobby } from "./az_lobby.js";
+  ROUNDS_W, ROUNDS_H, MALL_W, MALL_H, PATIO_RECT, MP_MAPS, WEAPON_CATALOG,
+  createRoundsHouse, buildRoundsHouseCanvas, createMallMap, buildMallFloorCanvas, drawHologramWeapon, drawAmmoCrate
+} from "./az_rounds.js?v=20261227c";
+import { GreenLabLobby } from "./az_lobby.js?v=20261227c";
+import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227c";
 
 const VIEW_W = 1280;
 const VIEW_H = 720;
@@ -28,7 +29,9 @@ const AZ_ACCESS_KEY = "AZ LIMA";
 const STORAGE_CTRL = "ziwhats_az_ctrl_v1";
 const STORAGE_SURV = "ziwhats_az_survivor_v1";
 const STORAGE_JOY_CFG = "ziwhats_az_joy_cfg_v1";
-const DOOR_PRICE_STEPS = [75, 130, 190, 250, 300, 350];
+const STORAGE_KEYBINDS = "ziwhats_az_keybinds_v1";
+const STORAGE_LOBBY_MUSIC = "ziwhats_az_lobby_music_v1";
+const DOOR_PRICE_STEPS = [75, 110, 145, 180, 215, 250, 285, 320, 350];
 const MAX_SOLO_AMMO = 8;
 const SOLO_START_LOADED = 4;   // Menos balas al iniciar!
 const SOLO_START_RESERVE = 4;  // Reserva finita (busca policías o comisarías)
@@ -39,6 +42,7 @@ const MAX_CORPSES = 28;
 const CORPSE_LIFE = 3.0;
 const REVIVE_SOLO_DURATION = 2.6;
 const REVIVE_MP_DURATION = 3.0;
+const BLEED_OUT_DURATION = 12.0; // 12s invisibles (solo pantalla progresivamente más roja)
 const SLIDE_DURATION = 0.42;
 const SLIDE_COOLDOWN = 0.85;
 
@@ -49,24 +53,30 @@ const FEET_LIGHT_R = 58;
 const DAY_CYCLE_DURATION = 300; // 5 minutos por ciclo completo de día/noche
 const DAY_START_OFFSET = 35;    // Inicia en mañana (~08:48, pleno DÍA)
 const SHELF_SEARCH_DURATION = 3.0; // Segundos que tarda revisar un estante
+const CRATE_SEARCH_DURATION = 2.2; // Segundos que tarda rebuscar munición en MP
 
 const SOLO_WEAPONS = {
-  pistol:   { id: "pistol",   name: "Pistola 9mm",      icon: "🔫", melee: false, magSize: 8,  fireCd: 0.19,  reloadTime: 1.05, dmg: 1.0,  headMult: 2.2, pellets: 1, spread: 0.068, adsSpread: 0.004, kb: 9,  noise: 380, bonusAmmo: 6,  color: "#67e8f9" },
-  knife:    { id: "knife",    name: "Cuchillo táctico", icon: "🔪", melee: true,  range: 58,   fireCd: 0.34,  dmg: 1.5, kb: 24, noise: 44,  color: "#e2e8f0" },
-  bat:      { id: "bat",      name: "Bate de béisbol",  icon: "🏏", melee: true,  range: 74,   fireCd: 0.52,  dmg: 2.6, kb: 58, noise: 68,  color: "#d97706" },
-  smg:      { id: "smg",      name: "Subfusil MP",      icon: "🔫", melee: false, magSize: 20, fireCd: 0.095, reloadTime: 1.25, dmg: 0.95, headMult: 2.0, pellets: 1, spread: 0.10,  adsSpread: 0.025, kb: 7,  noise: 400, bonusAmmo: 14, color: "#5eead4" },
-  shotgun:  { id: "shotgun",  name: "Escopeta Táctica", icon: "💥", melee: false, magSize: 5,  fireCd: 0.62,  reloadTime: 1.45, dmg: 1.35, headMult: 2.0, pellets: 6, spread: 0.24,  adsSpread: 0.11,  kb: 48, noise: 520, bonusAmmo: 6,  color: "#fbbf24" },
-  revolver: { id: "revolver", name: "Revólver .357",    icon: "🔥", melee: false, magSize: 6,  fireCd: 0.42,  reloadTime: 1.35, dmg: 3.1,  headMult: 2.8, pellets: 1, spread: 0.04,  adsSpread: 0.002, kb: 36, noise: 460, bonusAmmo: 6,  color: "#fda4af" },
-  rifle:    { id: "rifle",    name: "Rifle Táctico",    icon: "🎯", melee: false, magSize: 16, fireCd: 0.14,  reloadTime: 1.5,  dmg: 2.2,  headMult: 2.4, pellets: 1, spread: 0.045, adsSpread: 0.003, kb: 26, noise: 480, bonusAmmo: 10, color: "#a5b4fc" }
+  pistol:   { id: "pistol",   name: "Pistola 9mm",         icon: "🔫", melee: false, magSize: 8,  fireCd: 0.19,  reloadTime: 1.05, dmg: 1.0,  headMult: 2.2, pellets: 1, spread: 0.068, adsSpread: 0.004, kb: 9,  noise: 380, bonusAmmo: 6,  color: "#67e8f9" },
+  knife:    { id: "knife",    name: "Cuchillo táctico",    icon: "🔪", melee: true,  range: 58,   fireCd: 0.34,  dmg: 1.5, kb: 24, noise: 44,  color: "#e2e8f0" },
+  bat:      { id: "bat",      name: "Bate de béisbol",     icon: "🏏", melee: true,  range: 74,   fireCd: 0.52,  dmg: 2.6, kb: 58, noise: 68,  color: "#d97706" },
+  smg:      { id: "smg",      name: "Subfusil MP",         icon: "🔫", melee: false, magSize: 20, fireCd: 0.095, reloadTime: 1.25, dmg: 0.95, headMult: 2.0, pellets: 1, spread: 0.10,  adsSpread: 0.025, kb: 7,  noise: 400, bonusAmmo: 14, color: "#5eead4" },
+  shotgun:  { id: "shotgun",  name: "Escopeta Táctica",    icon: "💥", melee: false, magSize: 5,  fireCd: 0.62,  reloadTime: 1.45, dmg: 1.35, headMult: 2.0, pellets: 6, spread: 0.24,  adsSpread: 0.11,  kb: 48, noise: 520, bonusAmmo: 6,  color: "#fbbf24" },
+  burst:    { id: "burst",    name: "Carabina M16",        icon: "⚡", melee: false, magSize: 21, fireCd: 0.11,  reloadTime: 1.4,  dmg: 1.55, headMult: 2.4, pellets: 1, spread: 0.032, adsSpread: 0.004, kb: 20, noise: 430, bonusAmmo: 12, color: "#38bdf8" },
+  revolver: { id: "revolver", name: "Revólver .357",       icon: "🔥", melee: false, magSize: 6,  fireCd: 0.42,  reloadTime: 1.35, dmg: 3.1,  headMult: 2.8, pellets: 1, spread: 0.04,  adsSpread: 0.002, kb: 36, noise: 460, bonusAmmo: 6,  color: "#fda4af" },
+  autoshot: { id: "autoshot", name: "Escopeta Doble",      icon: "💣", melee: false, magSize: 2,  fireCd: 0.28,  reloadTime: 1.25, dmg: 1.7,  headMult: 2.2, pellets: 8, spread: 0.28,  adsSpread: 0.14,  kb: 62, noise: 560, bonusAmmo: 6,  color: "#fb923c" },
+  rifle:    { id: "rifle",    name: "Rifle Táctico",       icon: "🎯", melee: false, magSize: 16, fireCd: 0.14,  reloadTime: 1.5,  dmg: 2.2,  headMult: 2.4, pellets: 1, spread: 0.045, adsSpread: 0.003, kb: 26, noise: 480, bonusAmmo: 10, color: "#a5b4fc" },
+  sniper:   { id: "sniper",   name: "Francotirador .50",   icon: "🔭", melee: false, magSize: 5,  fireCd: 0.72,  reloadTime: 1.65, dmg: 4.8,  headMult: 3.4, pellets: 1, spread: 0.008, adsSpread: 0.001, kb: 56, noise: 620, bonusAmmo: 5,  color: "#f472b6" },
+  lmg:      { id: "lmg",      name: "Ametralladora Pesada",icon: "🟡", melee: false, magSize: 36, fireCd: 0.085, reloadTime: 2.0,  dmg: 1.35, headMult: 2.0, pellets: 1, spread: 0.08,  adsSpread: 0.025, kb: 18, noise: 540, bonusAmmo: 20, color: "#fde047" }
 };
-const SOLO_WEAPON_ORDER = ["pistol", "knife", "bat", "smg", "shotgun", "revolver", "rifle"];
+const SOLO_WEAPON_ORDER = ["pistol", "knife", "bat", "smg", "shotgun", "burst", "revolver", "autoshot", "rifle", "sniper", "lmg"];
+const MP_WEAPON_ORDER = ["pistol", "knife", "smg", "shotgun", "burst", "revolver", "autoshot", "rifle", "sniper", "lmg"];
 
 const ZOMBIE_TYPES = {
-  normal:  { name: "Caminante",         hp: 2,  speed: [44, 58], dmg: 12, radius: 13, drawSize: DRAW_ZOMBIE,  footOff: 84, headOffY: 58, headR: 16, bounty: 8,  isSpecial: false },
-  crawler: { name: "Acechador Carmesí", hp: 6,  speed: [84, 98], dmg: 16, radius: 13, drawSize: DRAW_ZOMBIE,  footOff: 78, headOffY: 44, headR: 16, bounty: 10, isSpecial: true  },
-  horned:  { name: "Infectado Astado",  hp: 8,  speed: [54, 66], dmg: 20, radius: 15, drawSize: DRAW_SPECIAL, footOff: 100, headOffY: 66, headR: 18, bounty: 10, isSpecial: true  },
-  flayed:  { name: "Coloso Desollado",  hp: 14, speed: [42, 50], dmg: 24, radius: 18, drawSize: DRAW_SPECIAL, footOff: 102, headOffY: 68, headR: 20, bounty: 10, isSpecial: true  },
-  hulk:    { name: "Bruto Musgoso",     hp: 20, speed: [34, 42], dmg: 28, radius: 22, drawSize: 122,          footOff: 112, headOffY: 78, headR: 24, bounty: 32, isSpecial: true  }
+  normal:  { name: "Caminante",         hp: 2,  speed: [44, 58], mpWalk: 50, mpRun: 112, dmg: 12, radius: 13, drawSize: DRAW_ZOMBIE,  footOff: 84, headOffY: 58, headR: 16, bounty: 8,  isSpecial: false },
+  crawler: { name: "Acechador Carmesí", hp: 6,  speed: [84, 98], mpWalk: 74, mpRun: 122, dmg: 16, radius: 13, drawSize: DRAW_ZOMBIE,  footOff: 78, headOffY: 44, headR: 16, bounty: 10, isSpecial: true  },
+  horned:  { name: "Infectado Astado",  hp: 8,  speed: [54, 66], mpWalk: 52, mpRun: 102, dmg: 20, radius: 15, drawSize: DRAW_SPECIAL, footOff: 100, headOffY: 66, headR: 18, bounty: 10, isSpecial: true  },
+  flayed:  { name: "Coloso Desollado",  hp: 14, speed: [42, 50], mpWalk: 42, mpRun: 88,  dmg: 24, radius: 18, drawSize: DRAW_SPECIAL, footOff: 102, headOffY: 68, headR: 20, bounty: 10, isSpecial: true  },
+  hulk:    { name: "Bruto Musgoso",     hp: 20, speed: [34, 42], mpWalk: 36, mpRun: 68,  dmg: 28, radius: 22, drawSize: 122,          footOff: 112, headOffY: 78, headR: 24, bounty: 32, isSpecial: true  }
 };
 
 const ITEM_DEFS = {
@@ -124,6 +134,7 @@ const elFallDots = [
 
 const elTopRight = document.getElementById("az-topright");
 const elPointsPill = document.getElementById("az-points-pill");
+const elFloorPill = document.getElementById("az-floor-pill");
 const elTimePill = document.getElementById("az-time-pill");
 const elZonePill = document.getElementById("az-zone-pill");
 const elKills = document.getElementById("az-kills");
@@ -163,6 +174,13 @@ const elTbtnReload = document.getElementById("tbtn-reload");
 const elTbtnSwap = document.getElementById("tbtn-swap");
 const elTbtnAds = document.getElementById("tbtn-ads");
 
+const elBleedVignette = document.getElementById("az-bleed-vignette");
+const elLobbyMusic = document.getElementById("az-lobby-music");
+const elBtnLobbyMusic = document.getElementById("btn-lobby-music");
+const elJoySliders = document.getElementById("az-joy-sliders");
+const elKeybindsPanel = document.getElementById("az-keybinds-panel");
+const elKeybindNote = document.getElementById("az-keybind-note");
+
 const elDownedOverlay = document.getElementById("az-downed-overlay");
 const elDownedTitle = document.getElementById("az-downed-title");
 const elReviveFill = document.getElementById("az-revive-fill");
@@ -179,6 +197,7 @@ const elBtnStartJoyCfg = document.getElementById("btn-start-joy-cfg");
 const elStartCtrlVal = document.getElementById("start-ctrl-val");
 
 const elLobbyScreen = document.getElementById("az-lobby-screen");
+const elLobbyMapLbl = document.getElementById("az-lobby-map-lbl");
 const elLobbyRoomLbl = document.getElementById("az-lobby-room-lbl");
 const elLobbyCanvas = document.getElementById("az-lobby-canvas");
 const elLobbyCount = document.getElementById("az-lobby-count");
@@ -243,11 +262,15 @@ const elPauseMenuBtn = document.getElementById("az-pause-menu-btn");
 
 const elJoyModal = document.getElementById("az-joy-modal");
 const elJoySizeRange = document.getElementById("joy-size-range");
-const elJoyXRange = document.getElementById("joy-x-range");
-const elJoyYRange = document.getElementById("joy-y-range");
+const elJoyLxRange = document.getElementById("joy-lx-range");
+const elJoyLyRange = document.getElementById("joy-ly-range");
+const elJoyRxRange = document.getElementById("joy-rx-range");
+const elJoyRyRange = document.getElementById("joy-ry-range");
 const elJoySizeVal = document.getElementById("joy-size-val");
-const elJoyXVal = document.getElementById("joy-x-val");
-const elJoyYVal = document.getElementById("joy-y-val");
+const elJoyLxVal = document.getElementById("joy-lx-val");
+const elJoyLyVal = document.getElementById("joy-ly-val");
+const elJoyRxVal = document.getElementById("joy-rx-val");
+const elJoyRyVal = document.getElementById("joy-ry-val");
 const elBtnJoyReset = document.getElementById("btn-joy-reset");
 const elBtnJoyClose = document.getElementById("btn-joy-close");
 const elBtnJoyCloseX = document.getElementById("btn-joy-close-x");
@@ -322,18 +345,20 @@ function playGunshot(weaponId = "pistol") {
   ensureAudio();
   if (!audioCtx) return;
   const t = audioCtx.currentTime;
-  const len = weaponId === "shotgun" ? 0.22 : (weaponId === "smg" ? 0.1 : 0.14);
+  const heavy = weaponId === "shotgun" || weaponId === "autoshot" || weaponId === "sniper";
+  const fast = weaponId === "smg" || weaponId === "lmg" || weaponId === "burst";
+  const len = weaponId === "sniper" ? 0.28 : (heavy ? 0.22 : (fast ? 0.1 : 0.14));
   const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * len), audioCtx.sampleRate);
   const d = buf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.24));
   const src = audioCtx.createBufferSource(); src.buffer = buf;
   const f = audioCtx.createBiquadFilter(); f.type = "bandpass";
-  f.frequency.setValueAtTime(weaponId === "shotgun" ? 680 : 1180, t);
-  f.frequency.exponentialRampToValueAtTime(220, t + len * 0.85);
-  const g = audioCtx.createGain(); g.gain.setValueAtTime(weaponId === "shotgun" ? 0.32 : 0.24, t);
+  f.frequency.setValueAtTime(weaponId === "sniper" ? 480 : (heavy ? 640 : 1180), t);
+  f.frequency.exponentialRampToValueAtTime(weaponId === "sniper" ? 110 : 220, t + len * 0.85);
+  const g = audioCtx.createGain(); g.gain.setValueAtTime(weaponId === "sniper" ? 0.36 : (heavy ? 0.32 : 0.24), t);
   g.gain.exponentialRampToValueAtTime(0.001, t + len);
   src.connect(f).connect(g).connect(audioCtx.destination); src.start(t);
-  playTone("triangle", weaponId === "revolver" ? 130 : 160, 38, 0.11, 0.22);
+  playTone("triangle", weaponId === "sniper" ? 95 : (weaponId === "revolver" ? 130 : 160), 34, weaponId === "sniper" ? 0.18 : 0.11, weaponId === "sniper" ? 0.28 : 0.22);
 }
 function playSuspenseBell() {
   ensureAudio();
@@ -411,15 +436,17 @@ let touchFireHeld = false;
 let canvasAimPointerId = null;
 let touchRunToggle = false;
 
-const JOY_CFG_DEFAULT = { size: 100, x: 26, y: 24 };
+const JOY_CFG_DEFAULT = { size: 100, lx: 26, ly: 24, rx: 26, ry: 24 };
 function loadJoyConfig() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_JOY_CFG) || "null");
     if (raw && typeof raw === "object") {
       return {
         size: Math.max(70, Math.min(140, Number(raw.size) || 100)),
-        x: Math.max(10, Math.min(110, Number(raw.x) || 26)),
-        y: Math.max(10, Math.min(140, Number(raw.y) || 24))
+        lx: Math.max(8, Math.min(180, Number(raw.lx ?? raw.x) || 26)),
+        ly: Math.max(8, Math.min(220, Number(raw.ly ?? raw.y) || 24)),
+        rx: Math.max(8, Math.min(180, Number(raw.rx ?? raw.x) || 26)),
+        ry: Math.max(8, Math.min(220, Number(raw.ry ?? raw.y) || 24))
       };
     }
   } catch {}
@@ -432,29 +459,149 @@ let exhaustStartTime = 0;
 function applyJoyConfig(cfg = joyCfg) {
   joyCfg = {
     size: Math.max(70, Math.min(140, Number(cfg.size) || 100)),
-    x: Math.max(10, Math.min(110, Number(cfg.x) || 26)),
-    y: Math.max(10, Math.min(140, Number(cfg.y) || 24))
+    lx: Math.max(8, Math.min(180, Number(cfg.lx) || 26)),
+    ly: Math.max(8, Math.min(220, Number(cfg.ly) || 24)),
+    rx: Math.max(8, Math.min(180, Number(cfg.rx) || 26)),
+    ry: Math.max(8, Math.min(220, Number(cfg.ry) || 24))
   };
   try { localStorage.setItem(STORAGE_JOY_CFG, JSON.stringify(joyCfg)); } catch {}
   const rs = document.documentElement.style;
   rs.setProperty("--joy-scale", (joyCfg.size / 100).toFixed(2));
-  rs.setProperty("--joy-x", `${joyCfg.x}px`);
-  rs.setProperty("--joy-y", `${joyCfg.y}px`);
+  rs.setProperty("--joy-lx", `${joyCfg.lx}px`);
+  rs.setProperty("--joy-ly", `${joyCfg.ly}px`);
+  rs.setProperty("--joy-rx", `${joyCfg.rx}px`);
+  rs.setProperty("--joy-ry", `${joyCfg.ry}px`);
   if (elJoySizeRange) elJoySizeRange.value = String(joyCfg.size);
-  if (elJoyXRange) elJoyXRange.value = String(joyCfg.x);
-  if (elJoyYRange) elJoyYRange.value = String(joyCfg.y);
+  if (elJoyLxRange) elJoyLxRange.value = String(joyCfg.lx);
+  if (elJoyLyRange) elJoyLyRange.value = String(joyCfg.ly);
+  if (elJoyRxRange) elJoyRxRange.value = String(joyCfg.rx);
+  if (elJoyRyRange) elJoyRyRange.value = String(joyCfg.ry);
   if (elJoySizeVal) elJoySizeVal.textContent = `${joyCfg.size}%`;
-  if (elJoyXVal) elJoyXVal.textContent = `${joyCfg.x}px`;
-  if (elJoyYVal) elJoyYVal.textContent = `${joyCfg.y}px`;
+  if (elJoyLxVal) elJoyLxVal.textContent = `${joyCfg.lx}px`;
+  if (elJoyLyVal) elJoyLyVal.textContent = `${joyCfg.ly}px`;
+  if (elJoyRxVal) elJoyRxVal.textContent = `${joyCfg.rx}px`;
+  if (elJoyRyVal) elJoyRyVal.textContent = `${joyCfg.ry}px`;
 }
+// ---- MÚSICA "Start_AZ" EN EL LOBBY MULTIJUGADOR ----
+const LOBBY_MUSIC_CANDIDATES = ["audio/Start_AZ.mp3", "Start_AZ.mp3", "audio/Start_AZ.ogg", "Start_AZ.ogg"];
+let lobbyMusicIdx = 0;
+let lobbyMusicMuted = false;
+try { lobbyMusicMuted = localStorage.getItem(STORAGE_LOBBY_MUSIC) === "0"; } catch {}
+function syncLobbyMusicBtn() {
+  if (!elBtnLobbyMusic) return;
+  elBtnLobbyMusic.textContent = lobbyMusicMuted ? "🔇 Música" : "🔊 Música";
+  elBtnLobbyMusic.classList.toggle("muted", lobbyMusicMuted);
+}
+if (elLobbyMusic) {
+  elLobbyMusic.volume = 0.42;
+  elLobbyMusic.src = LOBBY_MUSIC_CANDIDATES[0];
+  elLobbyMusic.addEventListener("error", () => {
+    lobbyMusicIdx++;
+    if (lobbyMusicIdx < LOBBY_MUSIC_CANDIDATES.length) {
+      elLobbyMusic.src = LOBBY_MUSIC_CANDIDATES[lobbyMusicIdx];
+      if (gameMode === "lobby" && !lobbyMusicMuted) elLobbyMusic.play().catch(() => {});
+    }
+  });
+}
+function startLobbyMusic() {
+  syncLobbyMusicBtn();
+  if (!elLobbyMusic || lobbyMusicMuted || lobbyMusicIdx >= LOBBY_MUSIC_CANDIDATES.length) return;
+  try {
+    if (elLobbyMusic.paused) elLobbyMusic.play().catch(() => {});
+  } catch {}
+}
+function stopLobbyMusic() {
+  if (!elLobbyMusic) return;
+  try { elLobbyMusic.pause(); elLobbyMusic.currentTime = 0; } catch {}
+}
+if (elBtnLobbyMusic) {
+  elBtnLobbyMusic.addEventListener("click", () => {
+    lobbyMusicMuted = !lobbyMusicMuted;
+    try { localStorage.setItem(STORAGE_LOBBY_MUSIC, lobbyMusicMuted ? "0" : "1"); } catch {}
+    syncLobbyMusicBtn();
+    if (lobbyMusicMuted) stopLobbyMusic();
+    else if (gameMode === "lobby") startLobbyMusic();
+  });
+}
+syncLobbyMusicBtn();
+
+// ---- TECLAS REASIGNABLES (APARTADO TECLADO EN AJUSTES) ----
+const DEFAULT_KEYBINDS = {
+  up: "w", down: "s", left: "a", right: "d",
+  run: "shift", slide: "control", interact: "e",
+  reload: "r", swap: "q", bag: "i", fullscreen: "f"
+};
+let keybinds = { ...DEFAULT_KEYBINDS };
+let rebindAction = null;
+try {
+  const savedKb = JSON.parse(localStorage.getItem(STORAGE_KEYBINDS) || "null");
+  if (savedKb && typeof savedKb === "object") {
+    Object.keys(DEFAULT_KEYBINDS).forEach((act) => {
+      if (typeof savedKb[act] === "string" && savedKb[act].length > 0) keybinds[act] = savedKb[act].toLowerCase();
+    });
+  }
+} catch {}
+function saveKeybinds() {
+  try { localStorage.setItem(STORAGE_KEYBINDS, JSON.stringify(keybinds)); } catch {}
+}
+function formatKeyLabel(k) {
+  const v = String(k || "").toLowerCase();
+  if (v === " ") return "ESPACIO";
+  if (v === "control") return "CTRL";
+  if (v === "arrowup") return "↑";
+  if (v === "arrowdown") return "↓";
+  if (v === "arrowleft") return "←";
+  if (v === "arrowright") return "→";
+  return v.toUpperCase();
+}
+function syncHudHint() {
+  if (!elHint) return;
+  const mv = `${formatKeyLabel(keybinds.up)}${formatKeyLabel(keybinds.left)}${formatKeyLabel(keybinds.down)}${formatKeyLabel(keybinds.right)}`;
+  elHint.innerHTML = `<span>${escapeHtml(mv)} mover</span><span class="dot">·</span><span>CLIC DER mira</span><span class="dot">·</span><span>${escapeHtml(formatKeyLabel(keybinds.swap))} arma</span><span class="dot">·</span><span>${escapeHtml(formatKeyLabel(keybinds.interact))} interactuar</span><span class="dot">·</span><span>${escapeHtml(formatKeyLabel(keybinds.reload))} recargar</span><span class="dot">·</span><span>ESC pausa</span>`;
+}
+function renderKeybindsUI() {
+  document.querySelectorAll("[data-bind]").forEach((btn) => {
+    const act = btn.dataset.bind;
+    const listening = rebindAction === act;
+    btn.classList.toggle("listening", listening);
+    btn.textContent = listening ? "Pulsa..." : formatKeyLabel(keybinds[act] || DEFAULT_KEYBINDS[act]);
+  });
+  syncHudHint();
+}
+document.querySelectorAll("[data-bind]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const act = btn.dataset.bind;
+    rebindAction = rebindAction === act ? null : act;
+    if (elKeybindNote) elKeybindNote.textContent = rebindAction ? "Pulsa cualquier tecla para asignar (ESC cancela)." : "Haz clic en una tecla y pulsa la nueva tecla (ESC cancela).";
+    renderKeybindsUI();
+  });
+});
+renderKeybindsUI();
+
+function syncJoyModalPanels() {
+  const isKb = controlMode === "keyboard";
+  if (elJoySliders) elJoySliders.classList.toggle("hidden", isKb);
+  if (elKeybindsPanel) elKeybindsPanel.classList.toggle("hidden", !isKb);
+  const titleEl = document.getElementById("az-joy-title");
+  if (titleEl) titleEl.textContent = isKb ? "Ajustes de Teclado" : "Ajustar Joystick";
+  if (elTouchLayer && joyModalOpen) {
+    elTouchLayer.classList.toggle("hidden", isKb);
+    elTouchLayer.classList.toggle("preview", !isKb);
+  }
+}
+
 function openJoyModal(open) {
   joyModalOpen = !!open;
+  if (!joyModalOpen) rebindAction = null;
   if (elJoyModal) elJoyModal.classList.toggle("hidden", !joyModalOpen);
   if (joyModalOpen) {
     applyJoyConfig(joyCfg);
-    if (elTouchLayer && (gameMode === "solo" || gameMode === "rounds") && controlMode === "joystick") {
-      elTouchLayer.classList.remove("hidden");
-    }
+    renderKeybindsUI();
+    syncJoyModalPanels();
+  } else if (elTouchLayer) {
+    elTouchLayer.classList.remove("preview");
+    const inPlay = gameMode === "solo" || gameMode === "rounds";
+    elTouchLayer.classList.toggle("hidden", !inPlay || controlMode !== "joystick");
   }
 }
 
@@ -466,6 +613,7 @@ function applyControlMode(mode) {
   if (elCtrlQuick) elCtrlQuick.textContent = controlMode === "joystick" ? "🕹" : "⌨";
   if (elStartCtrlVal) elStartCtrlVal.textContent = controlMode === "joystick" ? "Joystick" : "Teclado";
   applyJoyConfig(joyCfg);
+  if (joyModalOpen) syncJoyModalPanels();
   if (gameMode === "solo" || gameMode === "rounds") {
     if (elTouchLayer) elTouchLayer.classList.toggle("hidden", controlMode !== "joystick");
     if (elHint) elHint.classList.toggle("hidden", controlMode === "joystick");
@@ -515,6 +663,32 @@ let worldWeapons = createWorldWeapons(buildings);
 let chunkRenderer = new MirafloresChunkRenderer(buildings);
 let roundsHouse = createRoundsHouse();
 let roundsCanvas = buildRoundsHouseCanvas(roundsHouse);
+let mallFloorCanvases = [null, null];
+let selectedMpMap = "mansion";
+function loadRoundsMap(mapId = selectedMpMap) {
+  selectedMpMap = mapId === "mall" ? "mall" : "mansion";
+  if (selectedMpMap === "mall") {
+    roundsHouse = createMallMap();
+    mallFloorCanvases = [
+      buildMallFloorCanvas(roundsHouse, 0),
+      buildMallFloorCanvas(roundsHouse, 1)
+    ];
+    roundsCanvas = mallFloorCanvases[0];
+  } else {
+    roundsHouse = createRoundsHouse();
+    mallFloorCanvases = [null, null];
+    roundsCanvas = buildRoundsHouseCanvas(roundsHouse);
+  }
+  syncDoorCosts();
+}
+function getRoundWalls(fl = player.floor || 0) {
+  if (roundsHouse && roundsHouse.floors) return (roundsHouse.floors[fl] || roundsHouse.floors[0]).walls;
+  return roundsHouse.walls;
+}
+function getRoundFurniture(fl = player.floor || 0) {
+  if (roundsHouse && roundsHouse.floors) return (roundsHouse.floors[fl] || roundsHouse.floors[0]).furniture;
+  return roundsHouse.furniture;
+}
 const [fogCanvas, fogCtx] = makeCanvas(VIEW_W, VIEW_H);
 
 let gameMode = "auth"; // "auth" | "menu" | "lobby" | "solo" | "rounds"
@@ -522,13 +696,21 @@ let unlocked = false, paused = false, bagOpen = false, shelfModalOpen = false, g
 let camX = 0, camY = 0, shake = 0, alertTimer = 0, bleedTimer = 0, stepNoiseTimer = 0;
 let activeDoor = null, activeWallWeapon = null;
 let activeShelf = null, searchingShelf = null, searchTimer = 0, openShelf = null;
+let activeAmmoCrate = null, searchingCrate = null, crateSearchTimer = 0;
 let activePolice = null, activeWorldWeapon = null;
 let adsHeld = false, touchAdsToggle = false, meleeSwingTimer = 0, meleeSwingAngle = 0;
-const isSearchingShelf = () => !!searchingShelf;
+let localMapReady = false, readyPeers = new Set(), loadBarrierActive = false, loadCompleteCb = null, loadBarrierPingId = null, loadBarrierTimeoutId = null;
+const isSearchingShelf = () => !!searchingShelf || !!searchingCrate;
 function isSoloMelee() {
-  if (gameMode !== "solo") return false;
-  const def = SOLO_WEAPONS[player.soloWeapon];
-  return !!(def && def.melee);
+  if (gameMode === "solo") {
+    const def = SOLO_WEAPONS[player.soloWeapon];
+    return !!(def && def.melee);
+  }
+  if (gameMode === "rounds") {
+    const def = WEAPON_CATALOG[player.weaponId];
+    return !!(def && def.melee);
+  }
+  return false;
 }
 function isAimingADS() {
   if (isSoloMelee()) return false;
@@ -550,11 +732,11 @@ let revivingTargetId = null; // ID del compañero que TÚ estás reanimando
 let reviveProgress = 0;      // 0..1 progreso de reanimación
 
 const player = {
-  x: 2780, y: 2220,
+  x: 2780, y: 2220, floor: 0, floorCd: 0,
   hp: 100, maxHp: 100, stamina: 100, maxStamina: 100, exhausted: false,
   hurtTimer: 0, knockVx: 0, knockVy: 0,
   slideTimer: 0, slideCd: 0, slideVx: 0, slideVy: 0,
-  downed: false, downCount: 0, reviveTimer: 0,
+  downed: false, dead: false, downCount: 0, reviveTimer: 0, bleedOutTimer: 0,
   dir: "down", aimAngle: -Math.PI / 2, moving: false, running: false,
   walkTime: 0, idleTime: 0, baseWalk: 122, baseRun: 192,
   ammo: SOLO_START_LOADED, reserveAmmo: SOLO_START_RESERVE, soloWeapon: "pistol",
@@ -590,9 +772,12 @@ const sunMotes = Array.from({ length: 28 }, () => ({
 
 // ---- LOBBY Y SINCRONIZACIÓN REAL DE RED ----
 const lobby = elLobbyCanvas ? new GreenLabLobby(elLobbyCanvas, {
-  onUpdate: ({ inRoom, roomCode, netStatus, players, chatLog }) => {
+  onUpdate: ({ inRoom, roomCode, netStatus, mapId, players, chatLog }) => {
     currentRoomCode = roomCode || "";
     lobbyRoster = players.slice();
+    if (mapId) selectedMpMap = mapId === "mall" ? "mall" : "mansion";
+    if (elLobbyMapLbl) elLobbyMapLbl.textContent = selectedMpMap === "mall" ? "Centro comercial" : "La mansión";
+    document.querySelectorAll("[data-mp-map]").forEach((b) => b.classList.toggle("active", b.dataset.mpMap === selectedMpMap));
     const me = players.find((p) => p.isLocal);
     if (elLobbyRoomLbl) elLobbyRoomLbl.textContent = inRoom ? roomCode : "Sin sala";
     if (elLobbyCount) elLobbyCount.textContent = `${players.length} / 4 CÁPSULAS`;
@@ -642,8 +827,9 @@ const lobby = elLobbyCanvas ? new GreenLabLobby(elLobbyCanvas, {
     if (step >= 1 && step <= 4) playTone("triangle", 180 - step * 18, 55, 0.16, 0.12);
     if (step === 4) playSuspenseBell();
   },
-  onRemoteStart: (players) => {
+  onRemoteStart: (players, mapId) => {
     if (gameMode === "lobby" && !launchingMatch) {
+      if (mapId) selectedMpMap = mapId === "mall" ? "mall" : "mansion";
       lobbyRoster = players.slice();
       launchRoundsSequence(false);
     }
@@ -671,31 +857,64 @@ function applyZombieDeathFx(z, killerId, bounty) {
 }
 
 function handleGamePacket(msg) {
-  if (gameMode !== "rounds" || !msg || !msg.id) return;
+  if (!msg || !msg.id) return;
+  // Barrera de carga sincronizada: procesar ANTES de entrar a "rounds"!
+  if (msg.ev === "map_ready") {
+    readyPeers.add(msg.id);
+    updateLoadingBarrierStatus();
+    if (isMpHost() && loadBarrierActive) checkAllLoadedAndRelease();
+    return;
+  }
+  if (msg.ev === "all_ready_go") {
+    if (loadBarrierActive) releaseLoadingBarrier();
+    return;
+  }
+  if (gameMode !== "rounds") return;
+  if (msg.ev === "crate_used" && roundsHouse && roundsHouse.ammoCrates) {
+    const cr = roundsHouse.ammoCrates.find((item) => item.id === msg.crateId);
+    if (cr) cr.cd = cr.maxCd || 45;
+    return;
+  }
   if (msg.ev === "state") {
     const existing = remotePeers[msg.id];
+    const wasDown = !!existing?.downed;
+    const nowDown = !!msg.downed;
     remotePeers[msg.id] = {
       id: msg.id,
       name: msg.name || existing?.name || "Aliado",
       tint: msg.tint ?? existing?.tint ?? (Object.keys(remotePeers).length + 1),
-      x: msg.x, y: msg.y, aimAngle: msg.aimAngle, dir: msg.dir,
+      x: msg.x, y: msg.y, floor: msg.fl || 0, aimAngle: msg.aimAngle, dir: msg.dir,
       walkTime: msg.walkTime || 0, running: !!msg.running, moving: !!msg.moving,
-      downed: !!msg.downed, revivingId: msg.revivingId || null,
+      downed: nowDown, dead: !!msg.dead, revivingId: msg.revivingId || null,
       reviveProg: msg.reviveProg || 0,
       muzzleTimer: existing?.muzzleTimer || 0,
       points: msg.points ?? existing?.points ?? 0,
       kills: msg.kills ?? existing?.kills ?? 0,
       lastSeen: performance.now()
     };
+    if (!wasDown && nowDown && !msg.dead) {
+      showSpecialAlert(`✚ ¡${remotePeers[msg.id].name} cayó! Ve a reanimarlo`, 3.4);
+      playSuspenseBell();
+    }
+    checkAllPlayersDowned();
+  } else if (msg.ev === "player_died") {
+    if (remotePeers[msg.id]) {
+      remotePeers[msg.id].dead = true;
+      remotePeers[msg.id].downed = false;
+      showSpecialAlert(`☠ ${remotePeers[msg.id].name} murió · Reaparece la próxima ronda`, 3.2);
+    }
     checkAllPlayersDowned();
   } else if (msg.ev === "shot") {
-    tracers.push({ x1: msg.x1, y1: msg.y1, x2: msg.x2, y2: msg.y2, life: 0.08, color: msg.color || "#86efac" });
+    if ((msg.fl || 0) === (player.floor || 0)) {
+      tracers.push({ x1: msg.x1, y1: msg.y1, x2: msg.x2, y2: msg.y2, life: 0.08, color: msg.color || "#86efac" });
+    }
     if (remotePeers[msg.id]) remotePeers[msg.id].muzzleTimer = 0.06;
   } else if (msg.ev === "door_open") {
     const d = roundsHouse.doors.find((item) => item.id === msg.doorId);
     if (d && !d.open) { d.open = true; d.locked = false; syncDoorCosts(); playDoorSfx(false); }
   } else if (msg.ev === "round_start" && !isMpHost()) {
     roundNum = msg.round;
+    if (player.dead) respawnLocalForNextRound();
     playRoundBellAndHum();
     triggerRoundBanner(msg.round);
     if (msg.colossusCount > 0) showSpecialAlert(`¡${msg.colossusCount} COLOSO${msg.colossusCount > 1 ? "S" : ""}!`);
@@ -718,19 +937,20 @@ function handleGamePacket(msg) {
       const byUid = new Map(zombies.map((z) => [z.uid, z]));
       const next = [];
       for (let i = 0; i < msg.list.length; i++) {
-        const [uid, type, x, y, hp, maxHp, dir, isRunner, atk, wt10] = msg.list[i];
+        const [uid, type, x, y, hp, maxHp, dir, isRunner, atk, wt10, fl, ent] = msg.list[i];
         const cur = byUid.get(uid);
         if (cur) {
-          cur.netX = x; cur.netY = y;
+          cur.netX = x; cur.netY = y; cur.floor = fl || 0;
           cur.hp = hp; cur.maxHp = maxHp;
           cur.dir = dir; cur.isRunner = !!isRunner;
+          cur.state = ent ? "entering_window" : "chasing";
           if (atk && cur.attackTimer <= 0) cur.attackTimer = 0.35;
           cur.walkTime = wt10 * 0.1;
           next.push(cur);
         } else {
           next.push({
-            uid, type, x, y, netX: x, netY: y, hp, maxHp,
-            speed: 0, isRunner: !!isRunner, dir, state: "chasing",
+            uid, type, x, y, netX: x, netY: y, floor: fl || 0, hp, maxHp,
+            speed: 0, isRunner: !!isRunner, dir, state: ent ? "entering_window" : "chasing",
             targetX: x, targetY: y, wanderTimer: 0, alertHold: 99,
             walkTime: wt10 * 0.1, lastStepIdx: -1, attackTimer: atk ? 0.35 : 0,
             hitFlash: 0, atkCd: 0, alertedCue: true
@@ -809,11 +1029,11 @@ function addQuote(x, y, text, color = "#fef08a", ownerId = "local", life = 2.0) 
   quotes = quotes.filter((q) => q.ownerId !== ownerId);
   quotes.push({ x, y, text, color, ownerId, life, maxLife: life });
 }
-function showSpecialAlert(text) {
+function showSpecialAlert(text, duration = 2.6) {
   if (!elSpecialAlert) return;
   elSpecialAlert.textContent = `⚠ ${text}`;
   elSpecialAlert.classList.remove("hidden");
-  alertTimer = 2.6;
+  alertTimer = duration;
 }
 function isLocalReviving() { return !!revivingTargetId; }
 function isBeingRevivedByPeer() {
@@ -822,18 +1042,22 @@ function isBeingRevivedByPeer() {
 }
 
 // ---- COLISIONES ----
-function getWorldW() { return gameMode === "rounds" ? ROUNDS_W : WORLD_W; }
-function getWorldH() { return gameMode === "rounds" ? ROUNDS_H : WORLD_H; }
-function pointHitsWorld(x, y, r = PLAYER_R, ignoreOpenDoors = true) {
+function getWorldW() { return gameMode === "rounds" ? (roundsHouse?.w || ROUNDS_W) : WORLD_W; }
+function getWorldH() { return gameMode === "rounds" ? (roundsHouse?.h || ROUNDS_H) : WORLD_H; }
+function pointHitsWorld(x, y, r = PLAYER_R, ignoreOpenDoors = true, floor = 0) {
   const ww = getWorldW(), wh = getWorldH();
   if (x - r < 14 || x + r > ww - 14 || y - r < 14 || y + r > wh - 14) return true;
   if (gameMode === "rounds") {
-    for (let i = 0; i < roundsHouse.walls.length; i++) if (rectHitsCircle(roundsHouse.walls[i], x, y, r)) return true;
+    const fl = floor || 0;
+    const walls = getRoundWalls(fl);
+    for (let i = 0; i < walls.length; i++) if (rectHitsCircle(walls[i], x, y, r)) return true;
     for (let i = 0; i < roundsHouse.doors.length; i++) {
       const d = roundsHouse.doors[i];
+      if ((d.floor || 0) !== fl) continue;
       if ((!ignoreOpenDoors || !d.open) && rectHitsCircle(d, x, y, r)) return true;
     }
-    for (let i = 0; i < roundsHouse.furniture.length; i++) if (rectHitsCircle(roundsHouse.furniture[i], x, y, r)) return true;
+    const furn = getRoundFurniture(fl);
+    for (let i = 0; i < furn.length; i++) if (rectHitsCircle(furn[i], x, y, r)) return true;
     return false;
   }
   for (let i = 0; i < buildings.length; i++) {
@@ -861,12 +1085,23 @@ function getBuildingAt(x, y) {
 }
 function getCurrentZoneName() {
   if (gameMode === "rounds") {
+    if (roundsHouse && roundsHouse.mapId === "mall") {
+      if ((player.floor || 0) === 1) {
+        if (player.y < 540) return player.x < 750 ? "Arcade Neón · P2" : (player.x > 1650 ? "Electrónica · P2" : "Sala de Cine · P2");
+        return player.y > 960 ? (player.x < 750 ? "Lounge · P2" : (player.x > 1650 ? "Galería · P2" : "Balcón Sur · P2")) : "Galería Central · P2";
+      }
+      if (player.y < 540) return player.x < 750 ? "Tienda Moda · P1" : (player.x > 1650 ? "Supermercado · P1" : "Patio Comidas · P1");
+      if (player.y > 960) return player.x < 750 ? "Farmacia · P1" : (player.x > 1650 ? "Depósito · P1" : "Entrada Sur · P1");
+      return "Plaza Central · P1";
+    }
     if (player.y < 500) {
       if (player.x < 760) return "Laboratorio";
+      if (player.x > 2240) return "Comedor";
       if (player.x > 1520) return "Cocina";
       return "Patio Soleado ☀";
     }
     if (player.x < 760) return "Biblioteca";
+    if (player.x > 2240) return "Bodega";
     if (player.x > 1520) return "Garaje";
     return "Sala Central";
   }
@@ -878,11 +1113,12 @@ function getCurrentZoneName() {
 }
 function moveWithCollision(ent, dx, dy, r) {
   let moved = false;
-  if (!pointHitsWorld(ent.x + dx, ent.y, r)) { ent.x += dx; moved = true; }
-  if (!pointHitsWorld(ent.x, ent.y + dy, r)) { ent.y += dy; moved = true; }
+  const fl = ent.floor || 0;
+  if (!pointHitsWorld(ent.x + dx, ent.y, r, true, fl)) { ent.x += dx; moved = true; }
+  if (!pointHitsWorld(ent.x, ent.y + dy, r, true, fl)) { ent.y += dy; moved = true; }
   return moved;
 }
-// Precios crecientes por puerta en multijugador: cada puerta cuesta más que la anterior hasta 350 pts!
+// Precios crecientes por puerta/barricada en multijugador hasta 350 pts!
 function syncDoorCosts() {
   if (!roundsHouse || !Array.isArray(roundsHouse.doors)) return;
   const openedCount = roundsHouse.doors.filter((d) => d.open).length;
@@ -894,7 +1130,7 @@ function syncDoorCosts() {
 }
 
 // Verifica si una línea entre dos puntos está bloqueada por una pared o puerta cerrada
-function isLineBlockedByClosedWall(x1, y1, x2, y2, step = 18) {
+function isLineBlockedByClosedWall(x1, y1, x2, y2, step = 18, floor = 0) {
   const dx = x2 - x1, dy = y2 - y1;
   const dist = Math.hypot(dx, dy);
   if (dist < 10) return false;
@@ -902,10 +1138,12 @@ function isLineBlockedByClosedWall(x1, y1, x2, y2, step = 18) {
   for (let d = 14; d < dist - 14; d += step) {
     const px = x1 + ux * d, py = y1 + uy * d;
     if (gameMode === "rounds") {
-      for (let wi = 0; wi < roundsHouse.walls.length; wi++) if (rectHitsCircle(roundsHouse.walls[wi], px, py, 2)) return true;
+      const fl = floor || 0;
+      const walls = getRoundWalls(fl);
+      for (let wi = 0; wi < walls.length; wi++) if (rectHitsCircle(walls[wi], px, py, 2)) return true;
       for (let di = 0; di < roundsHouse.doors.length; di++) {
         const dr = roundsHouse.doors[di];
-        if (!dr.open && rectHitsCircle(dr, px, py, 2)) return true;
+        if ((dr.floor || 0) === fl && !dr.open && rectHitsCircle(dr, px, py, 2)) return true;
       }
     } else {
       for (let bi = 0; bi < buildings.length; bi++) {
@@ -922,31 +1160,33 @@ function isLineBlockedByClosedWall(x1, y1, x2, y2, step = 18) {
   return false;
 }
 
-// Navegación por habitaciones en La Mansión (Multijugador): solo cruza puertas ABIERTAS!
-const ROUNDS_DOOR_LINKS = {
-  d_biblio: ["biblio", "central"],
-  d_garaje: ["garaje", "central"],
-  d_lab: ["lab", "biblio"],
-  d_cocina: ["cocina", "garaje"],
-  d_pat_lab: ["lab", "patio"],
-  d_pat_coc: ["patio", "cocina"]
-};
+// Navegación por habitaciones en La Mansión (8 zonas, solo cruza puertas ABIERTAS!)
 function getRoundsRoom(x, y) {
-  if (y < 510) return x < 770 ? "lab" : (x > 1510 ? "cocina" : "patio");
-  return x < 770 ? "biblio" : (x > 1510 ? "garaje" : "central");
+  if (y < 510) {
+    if (x < 770) return "lab";
+    if (x > 2250) return "comedor";
+    if (x > 1510) return "cocina";
+    return "patio";
+  }
+  if (x < 770) return "biblio";
+  if (x > 2250) return "bodega";
+  if (x > 1510) return "garaje";
+  return "central";
 }
 function getNextRoundsDoorway(sx, sy, tx, ty) {
+  if (!roundsHouse || roundsHouse.mapId === "mall") return undefined;
+  const links = roundsHouse.doorLinks || {};
   const fromR = getRoundsRoom(sx, sy);
   const toR = getRoundsRoom(tx, ty);
   if (fromR === toR) return undefined;
-  const openDoors = roundsHouse.doors.filter((d) => d.open && ROUNDS_DOOR_LINKS[d.id]);
+  const openDoors = roundsHouse.doors.filter((d) => d.open && links[d.id]);
   const visited = new Set([fromR]);
   const queue = [{ room: fromR, firstDoor: null }];
   while (queue.length > 0) {
     const cur = queue.shift();
     for (let i = 0; i < openDoors.length; i++) {
       const d = openDoors[i];
-      const [a, b] = ROUNDS_DOOR_LINKS[d.id];
+      const [a, b] = links[d.id];
       const next = a === cur.room ? b : (b === cur.room ? a : null);
       if (!next || visited.has(next)) continue;
       const first = cur.firstDoor || d;
@@ -958,38 +1198,101 @@ function getNextRoundsDoorway(sx, sy, tx, ty) {
   return null;
 }
 function findNearestOpenDoorway(building, fx, fy, maxDist = 260) {
-  if (!building || !building.doors) return null;
+  if (!building) return null;
   let best = null, bestD = maxDist;
-  for (let i = 0; i < building.doors.length; i++) {
-    const d = building.doors[i];
-    if (!d.open && !d.broken) continue;
-    const cx = d.x + d.w / 2, cy = d.y + d.h / 2;
-    const dist = Math.hypot(cx - fx, cy - fy);
-    if (dist < bestD) { bestD = dist; best = { x: cx, y: cy }; }
+  if (building.doors) {
+    for (let i = 0; i < building.doors.length; i++) {
+      const d = building.doors[i];
+      if (!d.open && !d.broken) continue;
+      const cx = d.x + d.w / 2, cy = d.y + d.h / 2;
+      const dist = Math.hypot(cx - fx, cy - fy);
+      if (dist < bestD) { bestD = dist; best = { x: cx, y: cy }; }
+    }
+  }
+  if (building.breaches) {
+    for (let i = 0; i < building.breaches.length; i++) {
+      const br = building.breaches[i];
+      const cx = br.x + br.w / 2, cy = br.y + br.h / 2;
+      const dist = Math.hypot(cx - fx, cy - fy);
+      if (dist < bestD) { bestD = dist; best = { x: cx, y: cy }; }
+    }
   }
   return best;
 }
 
-// Navegación suave para zombies y Coloso con deslizamiento consistente y detección de atasco
-function moveZombieToward(z, tx, ty, spd, dt, r) {
+// Navegación suave para zombies y Coloso con sondeo multiángulo, histéresis y distancia mínima
+function moveZombieToward(z, tx, ty, spd, dt, r, stopDist = 10) {
   const dx = tx - z.x, dy = ty - z.y, d = Math.hypot(dx, dy);
-  if (d <= 8) { z.stuckTime = 0; return true; }
+  if (d <= stopDist) {
+    z.stuckTime = 0;
+    z.dir = angleToDir8(Math.atan2(dy, dx));
+    return false;
+  }
   const startX = z.x, startY = z.y;
-  const vx = (dx / d) * spd * dt, vy = (dy / d) * spd * dt;
-  const ok = moveWithCollision(z, vx, vy, r);
-  if (!ok) {
-    if (!z.slideSign) z.slideSign = ((z.uid || Math.floor(z.x)) & 1) === 0 ? 1 : -1;
+  const baseAng = Math.atan2(dy, dx);
+  const step = Math.min(spd * dt, Math.max(0, d - stopDist));
+  let movedOk = moveWithCollision(z, Math.cos(baseAng) * step, Math.sin(baseAng) * step, r);
+  if (!movedOk) {
+    if (!z.slideSign) z.slideSign = ((String(z.uid || "").charCodeAt(2) || Math.floor(z.x)) & 1) === 0 ? 1 : -1;
+    if ((z.steerHold || 0) > 0) z.steerHold -= dt;
     const s = z.slideSign;
-    if (!moveWithCollision(z, -vy * s * 0.95, vx * s * 0.95, r)) {
-      z.slideSign = -s;
-      moveWithCollision(z, vy * s * 0.95, -vx * s * 0.95, r);
+    const probes = [0.66 * s, -0.66 * s, 1.28 * s, -1.28 * s, 1.88 * s, -1.88 * s];
+    for (let pi = 0; pi < probes.length; pi++) {
+      const ang = baseAng + probes[pi];
+      if (moveWithCollision(z, Math.cos(ang) * step * 0.92, Math.sin(ang) * step * 0.92, r)) {
+        if (pi === 1 || pi === 3 || pi === 5) {
+          if ((z.steerHold || 0) <= 0) { z.slideSign = -s; z.steerHold = 0.7; }
+        } else {
+          z.steerHold = 0.45;
+        }
+        movedOk = true;
+        break;
+      }
     }
   }
   const moved = Math.hypot(z.x - startX, z.y - startY);
-  if (moved < spd * dt * 0.25) z.stuckTime = (z.stuckTime || 0) + dt;
+  if (moved < step * 0.25 && d > stopDist + 6) z.stuckTime = (z.stuckTime || 0) + dt;
   else z.stuckTime = Math.max(0, (z.stuckTime || 0) - dt * 2.5);
-  z.dir = angleToDir8(Math.atan2(dy, dx));
+  z.dir = angleToDir8(baseAng);
   return moved > 0.2;
+}
+
+// Separación dura zombie-zombie y zombie-jugador (evita que se enganchen o apilen encima del jugador en móvil!)
+function separateZombiesAndPlayer(playerActive) {
+  for (let i = 0; i < zombies.length; i++) {
+    const a = zombies[i];
+    if (a.state === "entering_window") continue;
+    const ca = ZOMBIE_TYPES[a.type];
+    const fa = a.floor || 0;
+    // Separación zombie <-> zombie
+    for (let j = i + 1; j < zombies.length; j++) {
+      const b = zombies[j];
+      if (b.state === "entering_window" || (b.floor || 0) !== fa) continue;
+      const cb = ZOMBIE_TYPES[b.type];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const minD = ca.radius + cb.radius - 2;
+      const dist = Math.hypot(dx, dy);
+      if (dist < minD) {
+        const ang = dist > 0.01 ? Math.atan2(dy, dx) : (i * 2.39996);
+        const push = (minD - dist) * 0.5;
+        moveWithCollision(a, -Math.cos(ang) * push, -Math.sin(ang) * push, ca.radius);
+        moveWithCollision(b, Math.cos(ang) * push, Math.sin(ang) * push, cb.radius);
+      }
+    }
+    // Separación dura zombie <-> jugador local (nunca se montan encima!)
+    if (playerActive && (gameMode !== "rounds" || fa === (player.floor || 0))) {
+      const dx = a.x - player.x, dy = a.y - player.y;
+      const minD = ca.radius + PLAYER_R + 2;
+      const dist = Math.hypot(dx, dy);
+      if (dist < minD) {
+        const ang = dist > 0.01 ? Math.atan2(dy, dx) : Math.atan2(Math.sin(player.aimAngle), Math.cos(player.aimAngle));
+        const push = (minD - dist) + 1;
+        if (!moveWithCollision(a, Math.cos(ang) * push, Math.sin(ang) * push, ca.radius)) {
+          moveWithCollision(a, -Math.sin(ang) * push, Math.cos(ang) * push, ca.radius);
+        }
+      }
+    }
+  }
 }
 
 // ---- CICLO DE DÍA Y NOCHE (5 MINUTOS · EN MULTIJUGADOR SIEMPRE ES DE NOCHE) ----
@@ -1107,43 +1410,83 @@ function getConeHalfAngle() {
   return isAimingADS() ? ADS_CONE_HALF_ANGLE : CONE_HALF_ANGLE;
 }
 function isInPatio(wx, wy) {
-  return gameMode === "rounds" && wx >= PATIO_RECT.x && wx <= PATIO_RECT.x + PATIO_RECT.w && wy >= PATIO_RECT.y && wy <= PATIO_RECT.y + PATIO_RECT.h;
+  return gameMode === "rounds" && roundsHouse && roundsHouse.mapId === "mansion" &&
+    wx >= PATIO_RECT.x && wx <= PATIO_RECT.x + PATIO_RECT.w && wy >= PATIO_RECT.y && wy <= PATIO_RECT.y + PATIO_RECT.h;
+}
+function isPointInOpeningCone(wx, wy, op, maxD = 260, pad = 20) {
+  const cx = op.x + op.w / 2, cy = op.y + op.h / 2;
+  const dx = wx - cx, dy = wy - cy;
+  const dist = Math.hypot(dx, dy);
+  if (dist > maxD + pad) return false;
+  if (dist <= 36 + pad) return true;
+  const nx = op.nx ?? (op.side === "west" ? -1 : (op.side === "east" ? 1 : 0));
+  const ny = op.ny ?? (op.side === "north" ? -1 : (op.side === "south" ? 1 : 0));
+  if (nx === 0 && ny === 0) return false;
+  const dot = (dx / dist) * nx + (dy / dist) * ny;
+  return dot >= 0.42; // Cono de ~65° hacia afuera por la ventana/puerta/brecha!
+}
+function isExteriorVisibleFromBuilding(b, wx, wy, pad = 20) {
+  if (!b) return true;
+  if (wx >= b.x - pad && wx <= b.x + b.w + pad && wy >= b.y - pad && wy <= b.y + b.h + pad) return true;
+  if (b.windows) {
+    for (let i = 0; i < b.windows.length; i++) if (isPointInOpeningCone(wx, wy, b.windows[i], 250, pad)) return true;
+  }
+  if (b.doors) {
+    for (let i = 0; i < b.doors.length; i++) {
+      const d = b.doors[i];
+      if ((d.open || d.broken) && isPointInOpeningCone(wx, wy, d, 210, pad)) return true;
+    }
+  }
+  if (b.breaches) {
+    for (let i = 0; i < b.breaches.length; i++) if (isPointInOpeningCone(wx, wy, b.breaches[i], 240, pad)) return true;
+  }
+  return false;
 }
 function isPointInVision(wx, wy, pad = 20) {
-  if (isInPatio(wx, wy)) return true; // ¡El patio soleado se ilumina con luz natural!
+  if (gameMode === "rounds" && player.dead) return Math.hypot(wx - player.x, wy - player.y) <= 440;
+  if (gameMode === "rounds" && player.downed) return Math.hypot(wx - player.x, wy - player.y) <= 215;
+  if (isInPatio(wx, wy)) return true;
   const ads = isAimingADS();
   if (gameMode === "rounds") return Math.hypot(wx - player.x, wy - player.y) <= (ads ? 340 : 680);
+  if (player.insideBuilding && !isExteriorVisibleFromBuilding(player.insideBuilding, wx, wy, pad)) return false;
   const dx = wx - player.x, dy = wy - (player.y - 20);
   const dist = Math.hypot(dx, dy);
   const cycle = getCycleState();
   const baseAmbient = FEET_LIGHT_R + (1 - cycle.nightFactor) * 420;
-  const ambientR = ads ? baseAmbient * 0.5 : baseAmbient; // Modo mira reduce visión a la mitad
+  const ambientR = ads ? baseAmbient * 0.5 : baseAmbient;
   if (dist <= ambientR + pad) return true;
   if (dist > getConeRange() + pad) return false;
   return Math.abs(angleDiff(Math.atan2(dy, dx), player.aimAngle)) <= getConeHalfAngle() + 0.14;
 }
-// Auto-ataque en modo Joystick: detecta si algún enemigo vivo está dentro de tu línea de tiro sin paredes de por medio
+// Auto-ataque en modo Joystick: detecta enemigos en línea de tiro O a quemarropa (evita zombies pegados sin disparar!)
 function hasZombieInSightline() {
   const maxR = getConeRange() + 30;
   const ox = player.x + Math.cos(player.aimAngle) * 16;
   const oy = player.y - 34 + Math.sin(player.aimAngle) * 10;
   for (let i = 0; i < zombies.length; i++) {
     const z = zombies[i];
-    if (z.hp <= 0 || !isPointInVision(z.x, z.y, 16)) continue;
+    if (z.hp <= 0 || (gameMode === "rounds" && (z.floor || 0) !== (player.floor || 0)) || !isPointInVision(z.x, z.y, 16)) continue;
+    const cfgZ = ZOMBIE_TYPES[z.type];
+    const pDist = Math.hypot(z.x - player.x, z.y - player.y);
+    if (pDist <= cfgZ.radius + PLAYER_R + 28) {
+      if (Math.abs(angleDiff(Math.atan2(z.y - player.y, z.x - player.x), player.aimAngle)) <= 0.72 || pDist <= cfgZ.radius + PLAYER_R + 12) return true;
+    }
     const dx = z.x - ox, dy = (z.y - (z.state === "sleeping" ? 14 : 36)) - oy;
     const dist = Math.hypot(dx, dy);
     if (dist > maxR) continue;
-    if (Math.abs(angleDiff(Math.atan2(dy, dx), player.aimAngle)) > 0.24) continue;
+    if (Math.abs(angleDiff(Math.atan2(dy, dx), player.aimAngle)) > 0.28) continue;
     // Verificar línea de visión despejada (sin paredes/puertas cerradas)
     let blocked = false;
     const ux = dx / Math.max(1, dist), uy = dy / Math.max(1, dist);
     for (let d = 14; d < dist - 14; d += 18) {
       const px = ox + ux * d, py = oy + uy * d + 14;
       if (gameMode === "rounds") {
-        for (let wi = 0; wi < roundsHouse.walls.length; wi++) if (rectHitsCircle(roundsHouse.walls[wi], px, py, 2)) { blocked = true; break; }
+        const fl = player.floor || 0;
+        const walls = getRoundWalls(fl);
+        for (let wi = 0; wi < walls.length; wi++) if (rectHitsCircle(walls[wi], px, py, 2)) { blocked = true; break; }
         if (!blocked) for (let di = 0; di < roundsHouse.doors.length; di++) {
           const dr = roundsHouse.doors[di];
-          if (!dr.open && rectHitsCircle(dr, px, py, 2)) { blocked = true; break; }
+          if ((dr.floor || 0) === fl && !dr.open && rectHitsCircle(dr, px, py, 2)) { blocked = true; break; }
         }
       } else {
         for (let bi = 0; bi < buildings.length; bi++) {
@@ -1270,43 +1613,48 @@ function spawnSoloZombieNearEdge(cycle) {
   return false;
 }
 
-// ---- RONDAS (CASA DE CONTENCIÓN) ----
+// ---- RONDAS (LA MANSIÓN 8 ZONAS / CENTRO COMERCIAL 2 PISOS) ----
 function getRoundsSpawnPoints() {
+  if (roundsHouse && roundsHouse.mapId === "mall") {
+    const activeFloors = new Set([player.floor || 0, ...Object.values(remotePeers).map((p) => p.floor || 0)]);
+    const matching = (roundsHouse.spawns || []).filter((s) => activeFloors.has(s.floor || 0));
+    return matching.length > 0 ? matching : (roundsHouse.spawns || [{ x: 1200, y: 1400, floor: 0 }]);
+  }
   const pts = [
-    { x: 880, y: 610 }, { x: 1380, y: 610 },
-    { x: 880, y: 1410 }, { x: 1380, y: 1410 }
+    { x: 880, y: 610, floor: 0 }, { x: 1380, y: 610, floor: 0 },
+    { x: 880, y: 1410, floor: 0 }, { x: 1380, y: 1410, floor: 0 }
   ];
   const byId = Object.fromEntries(roundsHouse.doors.map((d) => [d.id, d]));
-  if (byId.d_biblio.open) pts.push({ x: 180, y: 620 }, { x: 180, y: 1380 });
-  if (byId.d_garaje.open) pts.push({ x: 2120, y: 620 }, { x: 2120, y: 1380 });
-  if (byId.d_lab.open) pts.push({ x: 220, y: 110 }, { x: 650, y: 110 });
-  if (byId.d_cocina.open) pts.push({ x: 1650, y: 110 }, { x: 2100, y: 410 });
-  if (byId.d_pat_lab.open || byId.d_pat_coc.open) pts.push({ x: 1140, y: 120 }, { x: 1140, y: 430 });
+  if (byId.d_biblio?.open) pts.push({ x: 180, y: 620, floor: 0 }, { x: 180, y: 1380, floor: 0 });
+  if (byId.d_garaje?.open) pts.push({ x: 2120, y: 620, floor: 0 }, { x: 2120, y: 1380, floor: 0 });
+  if (byId.d_lab?.open) pts.push({ x: 220, y: 110, floor: 0 }, { x: 650, y: 110, floor: 0 });
+  if (byId.d_cocina?.open) pts.push({ x: 1650, y: 110, floor: 0 }, { x: 2100, y: 410, floor: 0 });
+  if (byId.d_pat_lab?.open || byId.d_pat_coc?.open) pts.push({ x: 1140, y: 120, floor: 0 }, { x: 1140, y: 430, floor: 0 });
+  if (byId.d_comedor?.open) pts.push({ x: 2840, y: 160, floor: 0 }, { x: 2440, y: 410, floor: 0 });
+  if (byId.d_bodega?.open || byId.d_com_bod?.open) pts.push({ x: 2860, y: 1320, floor: 0 }, { x: 2420, y: 660, floor: 0 });
   return pts;
 }
 function queueRound(n) {
   roundNum = n;
+  if (gameMode === "rounds" && player.dead) respawnLocalForNextRound();
   spawnQueue = [];
-  const cycle = getCycleState();
   const totalPlayers = Math.max(1, Object.keys(remotePeers).length + 1);
-  // Más jugadores = más zombies básicos; Día = menos abundantes; Noche = más abundantes y especiales
-  const baseNormals = 5 + n * 2 + (totalPlayers - 1) * 3;
-  const normalCount = Math.max(4, Math.round(baseNormals * (0.78 + cycle.nightFactor * 0.52)));
+  const normalCount = Math.max(6, 5 + n * 3 + (totalPlayers - 1) * 3);
   for (let i = 0; i < normalCount; i++) spawnQueue.push("normal");
+  // ¡Rondas 1 y 2 SOLO zombies normales y NINGUNO corre! Especiales entran gradualmente desde la ronda 3.
   const specTypes = ["crawler", "horned", "flayed"];
-  const baseSpecials = n >= 2 ? Math.min(6, Math.floor(n / 2)) : 0;
-  const specialCount = cycle.isNight
-    ? Math.min(10, baseSpecials + 2)
-    : Math.max(0, Math.round(baseSpecials * (0.55 + cycle.nightFactor * 0.65)));
+  const specialCount = n <= 2
+    ? 0
+    : (n === 3 ? 1 : (n === 4 ? 2 : Math.min(8, Math.floor((n - 2) * 1.15) + Math.floor((totalPlayers - 1) / 2))));
   for (let i = 0; i < specialCount; i++) spawnQueue.push(specTypes[i % specTypes.length]);
-  // Coloso cada 4 rondas (R4: 1, R8: 2, etc.)
   const colossusCount = (n % 4 === 0) ? Math.floor(n / 4) : 0;
   for (let i = 0; i < colossusCount; i++) spawnQueue.push("hulk");
   for (let i = spawnQueue.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [spawnQueue[i], spawnQueue[j]] = [spawnQueue[j], spawnQueue[i]];
   }
-  spawnTick = 0.7;
+  // ¡No spawnean al segundo de aparecer! Pausa inicial antes de que empiecen a entrar por las ventanas.
+  spawnTick = n === 1 ? 4.5 : 2.6;
   playRoundBellAndHum();
   triggerRoundBanner(n);
   if (colossusCount > 0) showSpecialAlert(`¡${colossusCount} COLOSO${colossusCount > 1 ? "S" : ""}!`);
@@ -1316,29 +1664,57 @@ function queueRound(n) {
   syncHUD();
 }
 function spawnRoundZombie(type) {
-  const cycle = getCycleState();
-  const pts = getRoundsSpawnPoints();
-  let sp = pts[Math.floor(Math.random() * pts.length)];
-  for (let t = 0; t < 5; t++) {
-    const cand = pts[Math.floor(Math.random() * pts.length)];
-    if (Math.hypot(cand.x - player.x, cand.y - player.y) > 220) { sp = cand; break; }
-  }
   const cfg = ZOMBIE_TYPES[type];
   const hpMult = 1 + (roundNum - 1) * 0.35;
   const maxHp = Math.ceil(cfg.hp * hpMult);
-  // Desde la ronda 5 TODOS los zombies corren! De noche corren aún más desde rondas tempranas.
-  const baseRunner = roundNum >= 5 ? 1.0 : [0.18, 0.36, 0.56, 0.74][roundNum - 1] || 1.0;
-  const runnerChance = Math.min(1.0, baseRunner + cycle.nightFactor * 0.25);
+  // ¡Rondas 1 y 2: NINGUNO corre! Rondas 3–5: pocos corren. Después de la ronda 5 (R6+): TODOS corren.
+  const runnerChance = roundNum <= 2 ? 0 : (roundNum > 5 ? 1.0 : ([0, 0, 0.14, 0.22, 0.30][roundNum - 1] ?? 0.30));
   const isRunner = Math.random() < runnerChance;
-  const spdMult = (isRunner ? (type === "hulk" ? 1.38 : 1.66) : 1) * Math.min(1.38, 1 + (roundNum - 1) * 0.035);
+  // ¡Velocidad discreta: SOLO caminan o corren!
+  const fixedSpeed = isRunner ? (cfg.mpRun || 112) : (cfg.mpWalk || 50);
+
+  // Todos los zombies (normales, especiales y coloso) entran desde las ventanas exteriores
+  const allWins = (roundsHouse && roundsHouse.windows) ? roundsHouse.windows : [];
+  const activeFloors = new Set([player.floor || 0, ...Object.values(remotePeers).map((p) => p.floor || 0)]);
+  let winPool = allWins.filter((w) => activeFloors.has(w.floor || 0));
+  if (!winPool.length) winPool = allWins;
+  // Preferir ventanas cercanas al área accesible de los jugadores (evita salas cerradas en R1)
+  const nearPool = winPool.filter((w) => Math.hypot(w.inX - player.x, w.inY - player.y) < 920);
+  if (nearPool.length && Math.random() < 0.72) winPool = nearPool;
+
+  if (winPool.length > 0) {
+    const wn = winPool[Math.floor(Math.random() * winPool.length)];
+    const entryAng = Math.atan2(wn.inY - wn.outY, wn.inX - wn.outX);
+    zombies.push({
+      uid: `z_${nextZombieUid++}`,
+      type,
+      x: wn.outX,
+      y: wn.outY,
+      floor: wn.floor || 0,
+      hp: maxHp, maxHp,
+      speed: fixedSpeed,
+      isRunner,
+      dir: angleToDir8(entryAng),
+      state: "entering_window",
+      winStartX: wn.outX, winStartY: wn.outY,
+      winEndX: wn.inX, winEndY: wn.inY,
+      winMidX: wn.x + wn.w / 2, winMidY: wn.y + wn.h / 2,
+      entryProg: 0,
+      entryDur: type === "hulk" ? 2.2 : (cfg.isSpecial ? 1.65 : 1.35),
+      entryBurstDone: false,
+      targetX: wn.inX, targetY: wn.inY,
+      wanderTimer: 0, alertHold: 99, walkTime: Math.random() * 4, lastStepIdx: -1,
+      attackTimer: 0, hitFlash: 0, atkCd: 0, alertedCue: type === "hulk"
+    });
+    return;
+  }
+
+  const pts = getRoundsSpawnPoints();
+  const sp = pts[Math.floor(Math.random() * pts.length)];
   zombies.push({
     uid: `z_${nextZombieUid++}`,
-    type,
-    x: sp.x + (Math.random() - 0.5) * 32,
-    y: sp.y + (Math.random() - 0.5) * 28,
-    hp: maxHp, maxHp,
-    speed: (cfg.speed[0] + Math.random() * (cfg.speed[1] - cfg.speed[0])) * spdMult,
-    isRunner,
+    type, x: sp.x, y: sp.y, floor: sp.floor || 0,
+    hp: maxHp, maxHp, speed: fixedSpeed, isRunner,
     dir: "down", state: "chasing", targetX: player.x, targetY: player.y,
     wanderTimer: 0, alertHold: 99, walkTime: Math.random() * 4, lastStepIdx: -1,
     attackTimer: 0, hitFlash: 0, atkCd: 0, alertedCue: type === "hulk"
@@ -1368,10 +1744,16 @@ function syncHUD() {
     elPointsPill.classList.toggle("hidden", !isRounds);
     if (isRounds) elPointsPill.textContent = `◈ ${points} pts`;
   }
+  if (elFloorPill) {
+    const isMall = isRounds && roundsHouse && roundsHouse.mapId === "mall";
+    elFloorPill.classList.toggle("hidden", !isMall);
+    if (isMall) elFloorPill.textContent = `PISO ${(player.floor || 0) + 1}`;
+  }
   if (elWeaponPill) {
     elWeaponPill.classList.remove("hidden");
     const wd = getActiveWeaponDef();
-    elWeaponPill.textContent = isRounds ? wd.name : `${wd.name} [Q]`;
+    const swapLbl = formatKeyLabel(keybinds.swap);
+    elWeaponPill.textContent = `${wd.name} [${swapLbl}]`;
   }
   if (elRoundCorner) {
     elRoundCorner.classList.toggle("hidden", !isRounds);
@@ -1419,32 +1801,32 @@ function syncHUD() {
   }
 
   const wDef = getActiveWeaponDef();
-  const isKnife = !isRounds && isSoloMelee();
+  const isKnife = isSoloMelee();
   if (elAmmoCount) elAmmoCount.textContent = isKnife ? "⚔" : String(player.ammo);
   if (elMagsCount) {
-    if (isRounds) {
+    if (isKnife) {
+      elMagsCount.textContent = " Cuerpo a cuerpo";
+    } else if (isRounds) {
       const wState = player.ownedWeapons[player.weaponId] || { mags: wDef.maxMags };
       elMagsCount.textContent = ` / ${wState.mags} cart.`;
-    } else if (isKnife) {
-      elMagsCount.textContent = " Cuerpo a cuerpo";
     } else {
       elMagsCount.textContent = ` / ${player.reserveAmmo} res.`;
     }
   }
   if (elBagWepName) elBagWepName.textContent = wDef.name;
   if (elBagWepDesc) {
-    elBagWepDesc.textContent = isRounds
-      ? `${wDef.magSize} balas · Máx. ${wDef.maxMags} cartuchos · R recargar`
-      : (isKnife
-        ? `Cuerpo a cuerpo · Alcance ${wDef.range}px · Empuje alto`
+    elBagWepDesc.textContent = isKnife
+      ? `Cuerpo a cuerpo · Alcance ${wDef.range}px · Empuje alto`
+      : (isRounds
+        ? `${wDef.magSize} balas · Máx. ${wDef.maxMags} cartuchos · R recargar`
         : `${wDef.magSize} balas · R recargar · Clic der. mira`);
   }
   if (elBagAmmo) {
-    if (isRounds) {
+    if (isKnife) {
+      elBagAmmo.textContent = "C/C";
+    } else if (isRounds) {
       const wState = player.ownedWeapons[player.weaponId] || { mags: wDef.maxMags };
       elBagAmmo.textContent = `${player.ammo} / ${wState.mags} cart.`;
-    } else if (isKnife) {
-      elBagAmmo.textContent = "C/C";
     } else {
       elBagAmmo.textContent = `${player.ammo} / ${player.reserveAmmo}`;
     }
@@ -1611,12 +1993,18 @@ function hideAllScreens() {
   joyModalOpen = false;
 }
 function goToStartScreen() {
+  stopLobbyMusic();
+  clearLoadingBarrierTimers();
+  loadBarrierActive = false; loadCompleteCb = null;
   if (lobby) lobby.leave();
   remotePeers = {};
   gameMode = "menu";
-  paused = false; bagOpen = false; shelfModalOpen = false; joyModalOpen = false; gameOver = false; player.downed = false; launchingMatch = false;
+  paused = false; bagOpen = false; shelfModalOpen = false; joyModalOpen = false; gameOver = false; player.downed = false; player.dead = false; player.bleedOutTimer = 0; launchingMatch = false;
   revivingTargetId = null; reviveProgress = 0; alertTimer = 0;
   searchingShelf = null; searchTimer = 0; openShelf = null; activeShelf = null;
+  searchingCrate = null; crateSearchTimer = 0; activeAmmoCrate = null;
+  if (elBleedVignette) { elBleedVignette.classList.add("hidden"); elBleedVignette.style.opacity = "0"; }
+  if (elDownedOverlay) elDownedOverlay.classList.remove("dead-banner");
   hideAllScreens();
   showGameHUD(false);
   if (elFadeBlack) { elFadeBlack.classList.add("hidden"); elFadeBlack.classList.remove("active"); }
@@ -1626,7 +2014,7 @@ function goToStartScreen() {
   ctx.fillStyle = "#040c09"; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 }
 function toggleBag(force) {
-  if ((gameMode !== "solo" && gameMode !== "rounds") || gameOver || player.downed) return;
+  if ((gameMode !== "solo" && gameMode !== "rounds") || gameOver || player.downed || player.dead) return;
   bagOpen = typeof force === "boolean" ? force : !bagOpen;
   if (bagOpen) {
     paused = false; shelfModalOpen = false; joyModalOpen = false; openShelf = null;
@@ -1659,13 +2047,16 @@ function togglePause(force) {
 }
 
 function resetPlayerCommon(x, y, isMp) {
-  player.x = x; player.y = y;
+  stopLobbyMusic();
+  player.x = x; player.y = y; player.floor = 0; player.floorCd = 0;
   player.hp = player.maxHp; player.stamina = player.maxStamina; player.exhausted = false; exhaustStartTime = 0;
   if (elHoloPanel) elHoloPanel.classList.remove("exhausted");
   if (elHoloBodyWrap) elHoloBodyWrap.classList.remove("zoom-chest");
+  if (elBleedVignette) { elBleedVignette.classList.add("hidden"); elBleedVignette.style.opacity = "0"; }
+  if (elDownedOverlay) elDownedOverlay.classList.remove("dead-banner");
   player.hurtTimer = 0; player.knockVx = 0; player.knockVy = 0;
   player.slideTimer = 0; player.slideCd = 0; player.slideVx = 0; player.slideVy = 0;
-  player.downed = false; player.downCount = 0; player.reviveTimer = 0;
+  player.downed = false; player.dead = false; player.downCount = 0; player.reviveTimer = 0; player.bleedOutTimer = 0;
   player.reloading = false; player.reloadTimer = 0;
   player.fireCd = 0; player.recoil = 0; player.muzzleTimer = 0; player.kills = 0;
   player.insideBuilding = null;
@@ -1678,6 +2069,7 @@ function resetPlayerCommon(x, y, isMp) {
   revivingTargetId = null; reviveProgress = 0;
   activeDoor = null; activeWallWeapon = null;
   activeShelf = null; searchingShelf = null; searchTimer = 0; openShelf = null;
+  activeAmmoCrate = null; searchingCrate = null; crateSearchTimer = 0;
   activePolice = null; activeWorldWeapon = null; adsHeld = false; touchAdsToggle = false; meleeSwingTimer = 0;
   if (elTbtnAds) { elTbtnAds.classList.remove("active"); elTbtnAds.setAttribute("aria-pressed", "false"); }
   dayTime = DAY_START_OFFSET; soloSpawnTimer = 2.0; lastIsNight = isMp; timeHudTimer = 0;
@@ -1710,35 +2102,37 @@ function startSoloGame() {
 
 function startRoundsGame(withWakeBlink = false) {
   gameMode = "rounds";
-  roundsHouse = createRoundsHouse();
-  syncDoorCosts();
-  roundsCanvas = buildRoundsHouseCanvas(roundsHouse);
-  resetPlayerCommon(1140, 1080, true);
+  loadRoundsMap(selectedMpMap);
+  const spawnX = roundsHouse.mapId === "mall" ? 1200 : 1140;
+  const spawnY = roundsHouse.mapId === "mall" ? 1080 : 1080;
+  resetPlayerCommon(spawnX, spawnY, true);
   player.weaponId = "pistol";
-  player.ownedWeapons = { pistol: { ammo: WEAPON_CATALOG.pistol.magSize, mags: WEAPON_CATALOG.pistol.maxMags } };
+  player.ownedWeapons = {
+    pistol: { ammo: WEAPON_CATALOG.pistol.magSize, mags: WEAPON_CATALOG.pistol.maxMags },
+    knife: { ammo: 0, mags: 0 }
+  };
   player.ammo = WEAPON_CATALOG.pistol.magSize;
   points = 0; zombies = []; roundWaitTimer = 0; nextZombieUid = 1; zombieSyncTimer = 0;
-  // Reconstruir lista solo con jugadores REALES conectados (sin bots)
   remotePeers = {};
   const now = performance.now();
   lobbyRoster.filter((p) => !p.isLocal).forEach((p, idx) => {
     remotePeers[p.id] = {
       id: p.id, name: p.name, tint: p.tint || (idx + 1),
-      x: 1140 + (idx % 2 === 0 ? -48 : 48), y: 1080 + (idx >= 2 ? 42 : 0),
+      x: spawnX + (idx % 2 === 0 ? -48 : 48), y: spawnY + (idx >= 2 ? 42 : 0), floor: 0,
       aimAngle: -Math.PI / 2, dir: "up", walkTime: 0, running: false, moving: false,
       downed: false, revivingId: null, reviveProg: 0, muzzleTimer: 0, points: 0, kills: 0, lastSeen: now
     };
   });
   const mySlot = Math.max(0, lobbyRoster.findIndex((p) => p.isLocal));
   if (mySlot > 0) {
-    player.x = 1140 + (mySlot % 2 === 1 ? -54 : 54);
-    player.y = 1080 + (mySlot >= 2 ? 46 : 0);
+    player.x = spawnX + (mySlot % 2 === 1 ? -54 : 54);
+    player.y = spawnY + (mySlot >= 2 ? 46 : 0);
   }
   hideAllScreens();
   showGameHUD(true);
   applyControlMode(controlMode);
-  camX = Math.max(0, Math.min(ROUNDS_W - VIEW_W, player.x - VIEW_W / 2));
-  camY = Math.max(0, Math.min(ROUNDS_H - VIEW_H, player.y - VIEW_H / 2));
+  camX = Math.max(0, Math.min(getWorldW() - VIEW_W, player.x - VIEW_W / 2));
+  camY = Math.max(0, Math.min(getWorldH() - VIEW_H, player.y - VIEW_H / 2));
   buildShellsUI();
   if (isMpHost()) queueRound(1);
   else {
@@ -1840,60 +2234,130 @@ function startDimStreetLoadingVisual() {
   loadRafId = requestAnimationFrame(drawFrame);
 }
 
+function getExpectedRosterCount() {
+  return Math.max(1, lobbyRoster.length || 1);
+}
+function updateLoadingBarrierStatus() {
+  if (!loadBarrierActive || !elLoadStatus) return;
+  const total = getExpectedRosterCount();
+  const ready = Math.min(total, readyPeers.size);
+  if (ready < total) {
+    elLoadStatus.textContent = `Esperando a los demás supervivientes (${ready}/${total})...`;
+  } else {
+    elLoadStatus.textContent = "¡Todos listos! Entrando al mapa...";
+  }
+}
+function clearLoadingBarrierTimers() {
+  if (loadBarrierPingId) { clearInterval(loadBarrierPingId); loadBarrierPingId = null; }
+  if (loadBarrierTimeoutId) { clearTimeout(loadBarrierTimeoutId); loadBarrierTimeoutId = null; }
+}
+function checkAllLoadedAndRelease() {
+  if (!loadBarrierActive || !isMpHost()) return;
+  const expectedIds = lobbyRoster.map((p) => p.id).filter(Boolean);
+  const everyoneReady = expectedIds.length <= 1
+    ? localMapReady
+    : expectedIds.every((id) => readyPeers.has(id));
+  if (everyoneReady) {
+    if (lobby && lobby.inRoom) lobby.sendGamePacket({ ev: "all_ready_go" });
+    releaseLoadingBarrier();
+  }
+}
+function releaseLoadingBarrier() {
+  if (!loadBarrierActive) return;
+  loadBarrierActive = false;
+  clearLoadingBarrierTimers();
+  if (elLoadFill) elLoadFill.style.width = "100%";
+  if (elLoadPct) elLoadPct.textContent = "100%";
+  if (elLoadStatus) elLoadStatus.textContent = "¡Todos listos! Entrando al mapa...";
+  const cb = loadCompleteCb;
+  loadCompleteCb = null;
+  setTimeout(() => {
+    if (elLoadingScreen) elLoadingScreen.classList.add("hidden");
+    if (typeof cb === "function") cb();
+  }, 320);
+}
+
 function showRandomLoadingScreen(onComplete) {
+  gameMode = "loading";
+  localMapReady = false;
+  readyPeers = new Set();
+  loadBarrierActive = true;
+  loadCompleteCb = onComplete;
+  clearLoadingBarrierTimers();
+
   currentTipIdx = Math.floor(Math.random() * LOADING_TIPS.length);
   if (elLoadTipText) elLoadTipText.textContent = LOADING_TIPS[currentTipIdx];
   if (elLoadFill) elLoadFill.style.width = "0%";
   if (elLoadPct) elLoadPct.textContent = "0%";
-  if (elLoadStatus) elLoadStatus.textContent = "Sincronizando la mansión...";
+  if (elLoadStatus) elLoadStatus.textContent = "Preparando mapa...";
   if (elLoadingScreen) elLoadingScreen.classList.remove("hidden");
   startDimStreetLoadingVisual();
 
+  const mapTitle = selectedMpMap === "mall" ? "Centro comercial" : "La mansión";
   const stages = [
-    { at: 18, txt: "Cargando mapa: La mansión..." },
-    { at: 44, txt: "Preparando hologramas y puertas..." },
+    { at: 18, txt: `Cargando mapa: ${mapTitle}...` },
+    { at: 44, txt: selectedMpMap === "mall" ? "Preparando pisos, escaleras y barricadas..." : "Preparando hologramas, ventanas y cajas..." },
     { at: 68, txt: "Sincronizando supervivientes..." },
-    { at: 88, txt: "Atenuando iluminación exterior..." },
-    { at: 100, txt: "¡Listo!" }
+    { at: 90, txt: "Atenuando iluminación exterior..." }
   ];
   let pct = 0;
   let stageIdx = 0;
-  // Tareas reales mientras progresa la barra
-  const doHeavyPrep = () => {
-    roundsHouse = createRoundsHouse();
-    roundsCanvas = buildRoundsHouseCanvas(roundsHouse);
-  };
   let prepped = false;
 
+  const markLocalReady = () => {
+    if (localMapReady) return;
+    localMapReady = true;
+    const myId = lobby?.localId || "local";
+    readyPeers.add(myId);
+    updateLoadingBarrierStatus();
+    if (!lobby || !lobby.inRoom || getExpectedRosterCount() <= 1) {
+      releaseLoadingBarrier();
+      return;
+    }
+    const ping = () => {
+      if (loadBarrierActive && lobby && lobby.inRoom) lobby.sendGamePacket({ ev: "map_ready" });
+    };
+    ping();
+    loadBarrierPingId = setInterval(ping, 550);
+    // Respaldo de seguridad si un jugador perdió conexión durante la carga
+    loadBarrierTimeoutId = setTimeout(() => {
+      if (loadBarrierActive) {
+        if (isMpHost() && lobby && lobby.inRoom) lobby.sendGamePacket({ ev: "all_ready_go" });
+        releaseLoadingBarrier();
+      }
+    }, 18000);
+    if (isMpHost()) checkAllLoadedAndRelease();
+  };
+
   const step = () => {
-    if (stageIdx === 1 && !prepped) { prepped = true; doHeavyPrep(); }
-    const jump = 4 + Math.floor(Math.random() * 14);
-    pct = Math.min(100, pct + jump);
+    if (!loadBarrierActive) return;
+    if (stageIdx === 1 && !prepped) {
+      prepped = true;
+      loadRoundsMap(selectedMpMap);
+    }
+    const jump = 6 + Math.floor(Math.random() * 14);
+    pct = Math.min(94, pct + jump);
     if (elLoadFill) elLoadFill.style.width = `${pct}%`;
     if (elLoadPct) elLoadPct.textContent = `${pct}%`;
     while (stageIdx < stages.length && pct >= stages[stageIdx].at) {
       if (elLoadStatus) elLoadStatus.textContent = stages[stageIdx].txt;
       stageIdx++;
     }
-    if (pct >= 100) {
-      setTimeout(() => {
-        if (elLoadingScreen) elLoadingScreen.classList.add("hidden");
-        onComplete();
-      }, 360);
+    if (pct >= 94) {
+      markLocalReady();
       return;
     }
-    // Pausas aleatorias realistas (simula carga y procesamiento!)
-    const pauseMs = Math.random() < 0.38 ? (380 + Math.random() * 520) : (110 + Math.random() * 180);
+    const pauseMs = Math.random() < 0.35 ? (340 + Math.random() * 420) : (110 + Math.random() * 170);
     setTimeout(step, pauseMs);
   };
-  setTimeout(step, 260);
+  setTimeout(step, 240);
 }
 
 function launchRoundsSequence(broadcast = true) {
   if (launchingMatch || !lobby) return;
   launchingMatch = true;
+  stopLobbyMusic();
   if (elBtnLobbyStart) elBtnLobbyStart.disabled = true;
-  // ¡Ocultar toda la interfaz y dejar solo las cápsulas!
   if (elLobbyScreen) elLobbyScreen.classList.add("cinematic");
   lobby.callbacks.onShutdownDone = () => {
     lobby.leaveLobbyVisual();
@@ -1910,13 +2374,13 @@ function launchRoundsSequence(broadcast = true) {
   lobby.beginShutdown(broadcast);
 }
 
-// ---- INTERACCIÓN: PUERTAS, ARMAS HOLOGRÁFICAS Y REANIMACIÓN ----
+// ---- INTERACCIÓN: PUERTAS / BARRICADAS, ARMAS HOLOGRÁFICAS Y REANIMACIÓN ----
 function findNearestDoor() {
-  let best = null, bestD = 76;
+  let best = null, bestD = 82;
   if (gameMode === "rounds") {
     for (let i = 0; i < roundsHouse.doors.length; i++) {
       const d = roundsHouse.doors[i];
-      if (d.open) continue;
+      if (d.open || (d.floor || 0) !== (player.floor || 0)) continue;
       const dist = Math.hypot(player.x - (d.x + d.w / 2), player.y - (d.y + d.h / 2));
       if (dist < bestD) { bestD = dist; best = d; }
     }
@@ -1938,16 +2402,17 @@ function findNearestWallWeapon() {
   let best = null, bestD = 68;
   for (let i = 0; i < roundsHouse.wallWeapons.length; i++) {
     const ww = roundsHouse.wallWeapons[i];
+    if ((ww.floor || 0) !== (player.floor || 0)) continue;
     const dist = Math.hypot(player.x - ww.x, player.y - ww.y);
     if (dist < bestD) { bestD = dist; best = ww; }
   }
   return best;
 }
 function findNearestDownedPeer() {
-  if (gameMode !== "rounds" || player.downed) return null;
-  let best = null, bestD = 66;
+  if (gameMode !== "rounds" || player.downed || player.dead) return null;
+  let best = null, bestD = 72;
   Object.values(remotePeers).forEach((p) => {
-    if (!p.downed) return;
+    if (!p.downed || p.dead || (p.floor || 0) !== (player.floor || 0)) return;
     const d = Math.hypot(player.x - p.x, player.y - p.y);
     if (d < bestD) { bestD = d; best = p; }
   });
@@ -1955,12 +2420,48 @@ function findNearestDownedPeer() {
 }
 function switchWeapon(wId) {
   if (gameMode !== "rounds" || !player.ownedWeapons[wId] || player.weaponId === wId) return;
-  player.ownedWeapons[player.weaponId].ammo = player.ammo;
+  const curDef = WEAPON_CATALOG[player.weaponId];
+  if (curDef && !curDef.melee) player.ownedWeapons[player.weaponId].ammo = player.ammo;
   player.weaponId = wId;
-  player.ammo = player.ownedWeapons[wId].ammo;
+  const nextDef = WEAPON_CATALOG[wId];
+  player.ammo = nextDef && nextDef.melee ? 0 : player.ownedWeapons[wId].ammo;
   player.reloading = false;
+  if (nextDef && nextDef.melee) {
+    adsHeld = false;
+    touchAdsToggle = false;
+    if (elTbtnAds) { elTbtnAds.classList.remove("active"); elTbtnAds.setAttribute("aria-pressed", "false"); }
+  }
   buildShellsUI();
+  playTone("square", nextDef?.melee ? 360 : 220, nextDef?.melee ? 520 : 180, 0.07, 0.06);
+  showSpecialAlert(`${nextDef?.icon || "🔫"} ${nextDef?.name || wId}`, 1.4);
   syncHUD();
+}
+function toggleMpWeapon() {
+  if (gameMode !== "rounds") return;
+  const owned = MP_WEAPON_ORDER.filter((id) => Object.prototype.hasOwnProperty.call(player.ownedWeapons, id));
+  if (owned.length <= 1) return;
+  const idx = owned.indexOf(player.weaponId);
+  switchWeapon(owned[(idx + 1) % owned.length]);
+}
+function findNearestAmmoCrate() {
+  if (gameMode !== "rounds" || !roundsHouse || !roundsHouse.ammoCrates) return null;
+  let best = null, bestD = 74;
+  for (let i = 0; i < roundsHouse.ammoCrates.length; i++) {
+    const cr = roundsHouse.ammoCrates[i];
+    if ((cr.floor || 0) !== (player.floor || 0)) continue;
+    const d = Math.hypot(player.x - cr.x, player.y - cr.y);
+    if (d < bestD) { bestD = d; best = cr; }
+  }
+  return best;
+}
+function startCrateSearch(crate) {
+  if (!crate || crate.cd > 0 || searchingCrate || gameOver || player.downed || player.dead) return;
+  searchingCrate = crate;
+  crateSearchTimer = CRATE_SEARCH_DURATION;
+  mouse.down = false; touchFireHeld = false;
+  player.moving = false; player.running = false; player.reloading = false;
+  playTone("triangle", 220, 150, 0.14, 0.08);
+  showSpecialAlert(`Rebuscando munición...`);
 }
 function findNearestShelf() {
   if (gameMode !== "solo" || !player.insideBuilding || !player.insideBuilding.shelves) return null;
@@ -2029,6 +2530,7 @@ function setSoloWeapon(w) {
   syncHUD();
 }
 function toggleSoloWeapon() {
+  if (gameMode === "rounds") { toggleMpWeapon(); return; }
   if (gameMode !== "solo") return;
   const owned = SOLO_WEAPON_ORDER.filter((id) => Object.prototype.hasOwnProperty.call(player.soloOwned, id));
   if (owned.length <= 1) return;
@@ -2036,10 +2538,15 @@ function toggleSoloWeapon() {
   setSoloWeapon(owned[(idx + 1) % owned.length]);
 }
 function interactAction() {
-  if (player.downed || paused || gameOver) return;
+  if (player.downed || player.dead || paused || gameOver) return;
   if (shelfModalOpen) { closeShelfModal(); return; }
   if (isSearchingShelf()) return;
   if (gameMode === "rounds") {
+    const cr = findNearestAmmoCrate();
+    if (cr && !(cr.cd > 0)) {
+      startCrateSearch(cr);
+      return;
+    }
     const ww = findNearestWallWeapon();
     if (ww) {
       const def = WEAPON_CATALOG[ww.weaponId];
@@ -2047,7 +2554,7 @@ function interactAction() {
       if (!owned) {
         if (points < def.price) { playDryClick(); showSpecialAlert(`Necesitas ${def.price} pts`); return; }
         points -= def.price;
-        if (player.ownedWeapons[player.weaponId]) player.ownedWeapons[player.weaponId].ammo = player.ammo;
+        if (player.ownedWeapons[player.weaponId] && !WEAPON_CATALOG[player.weaponId]?.melee) player.ownedWeapons[player.weaponId].ammo = player.ammo;
         player.ownedWeapons[ww.weaponId] = { ammo: def.magSize, mags: def.maxMags };
         player.weaponId = ww.weaponId; player.ammo = def.magSize; player.reloading = false;
         playBuySfx(); buildShellsUI(); showSpecialAlert(`${def.name} adquirida`); syncHUD();
@@ -2067,7 +2574,7 @@ function interactAction() {
       if (points < d.cost) { playDryClick(); showSpecialAlert(`Necesitas ${d.cost} pts`); return; }
       points -= d.cost; d.open = true; d.locked = false;
       syncDoorCosts();
-      playDoorSfx(false); playBuySfx(); showSpecialAlert(`${d.name} abierta`);
+      playDoorSfx(d.kind === "barricade"); playBuySfx(); showSpecialAlert(d.kind === "barricade" ? `${d.name} despejada` : `${d.name} abierta`);
       if (lobby) lobby.sendGamePacket({ ev: "door_open", doorId: d.id });
       syncHUD();
     }
@@ -2119,15 +2626,15 @@ function interactAction() {
 
 // ---- DESLIZAMIENTO TÁCTICO ----
 function triggerSlide() {
-  if ((gameMode !== "solo" && gameMode !== "rounds") || gameOver || paused || shelfModalOpen || player.downed || isLocalReviving() || isSearchingShelf()) return;
+  if ((gameMode !== "solo" && gameMode !== "rounds") || gameOver || paused || shelfModalOpen || player.downed || player.dead || isLocalReviving() || isSearchingShelf()) return;
   if (player.slideTimer > 0 || player.slideCd > 0 || player.exhausted || player.stamina < 14) return;
   let sx = 0, sy = 0;
   if (controlMode === "joystick" && touchMove.active) { sx = touchMove.dx; sy = touchMove.dy; }
   else {
-    if (keys.has("a") || keys.has("arrowleft")) sx -= 1;
-    if (keys.has("d") || keys.has("arrowright")) sx += 1;
-    if (keys.has("w") || keys.has("arrowup")) sy -= 1;
-    if (keys.has("s") || keys.has("arrowdown")) sy += 1;
+    if (keys.has(keybinds.left) || keys.has("arrowleft")) sx -= 1;
+    if (keys.has(keybinds.right) || keys.has("arrowright")) sx += 1;
+    if (keys.has(keybinds.up) || keys.has("arrowup")) sy -= 1;
+    if (keys.has(keybinds.down) || keys.has("arrowdown")) sy += 1;
   }
   const len = Math.hypot(sx, sy);
   if (len < 0.15) { sx = Math.cos(player.aimAngle); sy = Math.sin(player.aimAngle); }
@@ -2250,7 +2757,7 @@ function meleeAttack() {
   let hitCount = 0;
   for (let i = zombies.length - 1; i >= 0; i--) {
     const z = zombies[i];
-    if (z.hp <= 0) continue;
+    if (z.hp <= 0 || (gameMode === "rounds" && (z.floor || 0) !== (player.floor || 0))) continue;
     const dx = z.x - player.x, dy = z.y - player.y;
     const dist = Math.hypot(dx, dy);
     if (dist > range + ZOMBIE_TYPES[z.type].radius) continue;
@@ -2265,7 +2772,7 @@ function meleeAttack() {
 
 function shoot() {
   // ¡Ni el reanimado, ni el reanimante, ni quien revisa un estante pueden disparar! (Con mochila abierta SÍ!)
-  if ((gameMode !== "solo" && gameMode !== "rounds") || gameOver || paused || shelfModalOpen || player.downed || isLocalReviving() || isBeingRevivedByPeer() || isSearchingShelf() || player.reloading || player.fireCd > 0) return;
+  if ((gameMode !== "solo" && gameMode !== "rounds") || gameOver || paused || shelfModalOpen || player.downed || player.dead || isLocalReviving() || isBeingRevivedByPeer() || isSearchingShelf() || player.reloading || player.fireCd > 0) return;
   if (isSoloMelee()) { meleeAttack(); return; }
   if (player.ammo <= 0) { player.fireCd = 0.2; playDryClick(); syncHUD(); return; }
 
@@ -2275,8 +2782,8 @@ function shoot() {
   player.ammo--;
   if (gameMode === "rounds" && player.ownedWeapons[player.weaponId]) player.ownedWeapons[player.weaponId].ammo = player.ammo;
   else if (gameMode === "solo") player.soloOwned[player.soloWeapon] = player.ammo;
-  player.fireCd = cd; player.recoil = ads ? 3.5 : (wDef.id === "shotgun" ? 8 : 5); player.muzzleTimer = 0.06;
-  shake = Math.min(10, shake + (wDef.id === "shotgun" ? 7 : (wDef.id === "revolver" ? 5 : (ads ? 1.8 : 3))));
+  player.fireCd = cd; player.recoil = ads ? 3.5 : (wDef.id === "shotgun" || wDef.id === "autoshot" ? 8 : (wDef.id === "sniper" ? 9 : 5)); player.muzzleTimer = 0.06;
+  shake = Math.min(11, shake + (wDef.id === "sniper" ? 9 : (wDef.id === "shotgun" || wDef.id === "autoshot" ? 7 : (wDef.id === "revolver" ? 5 : (ads ? 1.8 : 3)))));
   playGunshot(wDef.id || "pistol");
   emitNoise(player.x, player.y, wDef.noise || (gameMode === "rounds" ? 260 : 380));
 
@@ -2289,7 +2796,7 @@ function shoot() {
   const kbPerPellet = wDef.kb ? (pellets > 1 ? Math.round(wDef.kb / 2.2) : wDef.kb) : 9;
   const baseRange = getBaseConeRange();
   // ¡En modo mira la bala viaja mucho más lejos!
-  const maxDist = ads ? Math.round(baseRange * 1.95) : (wDef.id === "shotgun" ? Math.round(baseRange * 0.85) : Math.round(baseRange + 40));
+  const maxDist = wDef.id === "sniper" ? Math.round(baseRange * 2.4) : (ads ? Math.round(baseRange * 1.95) : (wDef.id === "shotgun" || wDef.id === "autoshot" ? Math.round(baseRange * 0.85) : Math.round(baseRange + 40)));
   const ox = player.x + Math.cos(player.aimAngle) * 16;
   const oy = player.y - 40 + Math.sin(player.aimAngle) * 10;
 
@@ -2298,15 +2805,17 @@ function shoot() {
     const dx = Math.cos(ang), dy = Math.sin(ang);
     let hitX = ox + dx * maxDist, hitY = oy + dy * maxDist, hitZ = null, hitDoor = null, hitStep = maxDist;
 
-    for (let d = 6; d <= maxDist; d += 5) {
+    for (let d = 0; d <= maxDist; d += 5) {
       const px = ox + dx * d, py = oy + dy * d;
       if (gameMode === "rounds") {
         let wallHit = false;
-        for (let wi = 0; wi < roundsHouse.walls.length; wi++) if (rectHitsCircle(roundsHouse.walls[wi], px, py + 14, 2)) { wallHit = true; break; }
+        const fl = player.floor || 0;
+        const walls = getRoundWalls(fl);
+        for (let wi = 0; wi < walls.length; wi++) if (rectHitsCircle(walls[wi], px, py + 14, 2)) { wallHit = true; break; }
         if (!wallHit) {
           for (let di = 0; di < roundsHouse.doors.length; di++) {
             const dr = roundsHouse.doors[di];
-            if (!dr.open && rectHitsCircle(dr, px, py + 14, 2)) { wallHit = true; break; }
+            if ((dr.floor || 0) === fl && !dr.open && rectHitsCircle(dr, px, py + 14, 2)) { wallHit = true; break; }
           }
         }
         if (wallHit) { hitX = px; hitY = py; hitStep = d; break; }
@@ -2326,7 +2835,7 @@ function shoot() {
       if (hitDoor || hitStep < maxDist) break;
       for (let i = 0; i < zombies.length; i++) {
         const z = zombies[i];
-        if (z.hp <= 0) continue;
+        if (z.hp <= 0 || (gameMode === "rounds" && (z.floor || 0) !== (player.floor || 0))) continue;
         // En modo mira la bala sí alcanza enemigos más allá del rango visual reducido
         if (!ads && !isPointInVision(z.x, z.y, 26)) continue;
         const cfg = ZOMBIE_TYPES[z.type];
@@ -2341,7 +2850,7 @@ function shoot() {
 
     tracers.push({ x1: ox, y1: oy, x2: hitX, y2: hitY, life: 0.08, color: wDef.color || "#e0f7fa" });
     if (gameMode === "rounds" && lobby) {
-      lobby.sendGamePacket({ ev: "shot", x1: ox, y1: oy, x2: hitX, y2: hitY, color: wDef.color });
+      lobby.sendGamePacket({ ev: "shot", x1: ox, y1: oy, x2: hitX, y2: hitY, fl: player.floor || 0, color: wDef.color });
     }
 
     if (hitDoor) {
@@ -2365,6 +2874,11 @@ function shoot() {
     }
   }
   particles.push({ x: ox - Math.sin(player.aimAngle) * 3, y: oy + Math.cos(player.aimAngle) * 2, vx: -Math.sin(player.aimAngle) * 28, vy: -38, g: 180, life: 0.42, color: "#cbd5e1", size: 2 });
+  // ¡Recarga automática al quedarse sin balas en modo Joystick!
+  if (controlMode === "joystick" && player.ammo <= 0 && !isSoloMelee()) {
+    const hasReserve = gameMode === "rounds" ? ((player.ownedWeapons[player.weaponId]?.mags || 0) > 0) : (player.reserveAmmo > 0);
+    if (hasReserve) startReload();
+  }
   syncHUD();
 }
 
@@ -2373,13 +2887,37 @@ const keys = new Set();
 window.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : "";
-  if (k === "f" && !e.ctrlKey && !e.metaKey && !e.altKey && tag !== "INPUT" && tag !== "TEXTAREA") {
+  if (rebindAction) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (k === "escape") {
+      rebindAction = null;
+      if (elKeybindNote) elKeybindNote.textContent = "Reasignación cancelada.";
+      renderKeybindsUI();
+      return;
+    }
+    const prevKey = keybinds[rebindAction];
+    // Si otra acción ya usa esta tecla, intercambiarlas limpiamente
+    Object.keys(keybinds).forEach((act) => {
+      if (act !== rebindAction && keybinds[act] === k) keybinds[act] = prevKey;
+    });
+    keybinds[rebindAction] = k;
+    saveKeybinds();
+    const doneAct = rebindAction;
+    rebindAction = null;
+    if (elKeybindNote) elKeybindNote.textContent = `✓ Tecla asignada: ${formatKeyLabel(k)}`;
+    renderKeybindsUI();
+    return;
+  }
+  if (gameMode === "lobby" && !lobbyMusicMuted) startLobbyMusic();
+  if (k === keybinds.fullscreen && !e.ctrlKey && !e.metaKey && !e.altKey && tag !== "INPUT" && tag !== "TEXTAREA") {
     e.preventDefault();
     toggleFullscreen();
     return;
   }
   if (gameMode !== "solo" && gameMode !== "rounds") return;
-  if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "shift", "control", "r", "e", "i", "tab", "escape"].includes(k)) e.preventDefault();
+  const boundKeys = Object.values(keybinds);
+  if (boundKeys.includes(k) || ["arrowup", "arrowdown", "arrowleft", "arrowright", " ", "tab", "escape"].includes(k)) e.preventDefault();
   if (k === "escape") {
     if (joyModalOpen) openJoyModal(false);
     else if (shelfModalOpen) closeShelfModal();
@@ -2387,23 +2925,22 @@ window.addEventListener("keydown", (e) => {
     else togglePause();
     return;
   }
-  if (shelfModalOpen) { if (k === "e") closeShelfModal(); return; }
-  if (k === "i" || k === "tab") { toggleBag(); return; }
+  if (shelfModalOpen) { if (k === keybinds.interact) closeShelfModal(); return; }
+  if (k === keybinds.bag || k === "tab") { toggleBag(); return; }
   if (gameOver) return;
   keys.add(k);
-  if (paused || joyModalOpen) return;
-  if (k === "r") startReload();
-  if (k === "e") interactAction();
-  if (k === "q" && gameMode === "solo") toggleSoloWeapon();
-  if (k === "control") triggerSlide();
+  if (paused || joyModalOpen || player.dead) return;
+  if (k === keybinds.reload) startReload();
+  if (k === keybinds.interact) interactAction();
+  if (k === keybinds.swap) toggleSoloWeapon();
+  if (k === keybinds.slide) triggerSlide();
   if (gameMode === "solo") {
     const owned = SOLO_WEAPON_ORDER.filter((id) => Object.prototype.hasOwnProperty.call(player.soloOwned, id));
     const idx = parseInt(k, 10) - 1;
     if (idx >= 0 && idx < owned.length) setSoloWeapon(owned[idx]);
   } else if (gameMode === "rounds") {
-    const order = ["pistol", "smg", "shotgun", "revolver", "rifle"];
     const idx = parseInt(k, 10) - 1;
-    if (idx >= 0 && idx < order.length) switchWeapon(order[idx]);
+    if (idx >= 0 && idx < MP_WEAPON_ORDER.length) switchWeapon(MP_WEAPON_ORDER[idx]);
   }
 });
 window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
@@ -2498,23 +3035,49 @@ if (elTbtnAds) {
 }
 if (elWeaponPill) {
   elWeaponPill.style.cursor = "pointer";
-  elWeaponPill.addEventListener("click", () => { if (gameMode === "solo") { ensureAudio(); toggleSoloWeapon(); } });
+  elWeaponPill.addEventListener("click", () => {
+    if (gameMode === "solo") { ensureAudio(); toggleSoloWeapon(); }
+    else if (gameMode === "rounds") { ensureAudio(); toggleMpWeapon(); }
+  });
 }
 if (elCtrlQuick) elCtrlQuick.addEventListener("click", () => applyControlMode(controlMode === "joystick" ? "keyboard" : "joystick"));
 document.querySelectorAll("[data-ctrl]").forEach((btn) => btn.addEventListener("click", () => applyControlMode(btn.dataset.ctrl)));
 
-// Personalización de joystick (tamaño y posición)
+// Personalización de joystick (tamaño y posición independiente)
 if (elBtnStartJoyCfg) elBtnStartJoyCfg.addEventListener("click", () => openJoyModal(true));
 if (elPauseJoyBtn) elPauseJoyBtn.addEventListener("click", () => openJoyModal(true));
 if (elBtnJoyClose) elBtnJoyClose.addEventListener("click", () => openJoyModal(false));
 if (elBtnJoyCloseX) elBtnJoyCloseX.addEventListener("click", () => openJoyModal(false));
-if (elBtnJoyReset) elBtnJoyReset.addEventListener("click", () => applyJoyConfig(JOY_CFG_DEFAULT));
+if (elBtnJoyReset) elBtnJoyReset.addEventListener("click", () => {
+  if (controlMode === "keyboard") {
+    keybinds = { ...DEFAULT_KEYBINDS };
+    rebindAction = null;
+    saveKeybinds();
+    renderKeybindsUI();
+    if (elKeybindNote) elKeybindNote.textContent = "Teclas restablecidas por defecto.";
+  } else {
+    applyJoyConfig(JOY_CFG_DEFAULT);
+  }
+});
 if (elJoySizeRange) elJoySizeRange.addEventListener("input", () => applyJoyConfig({ ...joyCfg, size: Number(elJoySizeRange.value) }));
-if (elJoyXRange) elJoyXRange.addEventListener("input", () => applyJoyConfig({ ...joyCfg, x: Number(elJoyXRange.value) }));
-if (elJoyYRange) elJoyYRange.addEventListener("input", () => applyJoyConfig({ ...joyCfg, y: Number(elJoyYRange.value) }));
+if (elJoyLxRange) elJoyLxRange.addEventListener("input", () => applyJoyConfig({ ...joyCfg, lx: Number(elJoyLxRange.value) }));
+if (elJoyLyRange) elJoyLyRange.addEventListener("input", () => applyJoyConfig({ ...joyCfg, ly: Number(elJoyLyRange.value) }));
+if (elJoyRxRange) elJoyRxRange.addEventListener("input", () => applyJoyConfig({ ...joyCfg, rx: Number(elJoyRxRange.value) }));
+if (elJoyRyRange) elJoyRyRange.addEventListener("input", () => applyJoyConfig({ ...joyCfg, ry: Number(elJoyRyRange.value) }));
+
+// Selector de mapa multijugador (La mansión / Centro comercial 2 pisos)
+document.querySelectorAll("[data-mp-map]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const id = btn.dataset.mpMap === "mall" ? "mall" : "mansion";
+    selectedMpMap = id;
+    if (elLobbyMapLbl) elLobbyMapLbl.textContent = id === "mall" ? "Centro comercial" : "La mansión";
+    document.querySelectorAll("[data-mp-map]").forEach((b) => b.classList.toggle("active", b.dataset.mpMap === id));
+    if (lobby) lobby.setMap(id);
+  });
+});
 
 // Menú Start / Sala / P2P
-if (elBtnStartSolo) elBtnStartSolo.addEventListener("click", () => { ensureAudio(); startSoloGame(); });
+if (elBtnStartSolo) elBtnStartSolo.addEventListener("click", () => { ensureAudio(); stopLobbyMusic(); startSoloGame(); });
 if (elBtnStartCtrl) elBtnStartCtrl.addEventListener("click", () => applyControlMode(controlMode === "joystick" ? "keyboard" : "joystick"));
 if (elBtnStartMp) elBtnStartMp.addEventListener("click", () => {
   ensureAudio();
@@ -2525,6 +3088,7 @@ if (elBtnStartMp) elBtnStartMp.addEventListener("click", () => {
   if (elLobbyScreen) {
     elLobbyScreen.classList.remove("hidden", "cinematic");
   }
+  startLobbyMusic();
   if (lobby) lobby.openPreview(survivorName);
 });
 if (elBtnLobbyCreate) elBtnLobbyCreate.addEventListener("click", () => {
@@ -2667,24 +3231,86 @@ function triggerMpGameOver() {
 function checkAllPlayersDowned() {
   if (gameMode !== "rounds" || gameOver) return;
   const peers = Object.values(remotePeers);
-  const allPeersDown = peers.every((p) => p.downed);
-  if (player.downed && allPeersDown) {
+  const allPeersOut = peers.every((p) => p.downed || p.dead);
+  if ((player.downed || player.dead) && allPeersOut) {
     if (lobby) lobby.sendGamePacket({ ev: "mp_gameover" });
     triggerMpGameOver();
   }
 }
+function dieFromBleedOut() {
+  if (gameMode !== "rounds" || player.dead) return;
+  player.downed = false;
+  player.dead = true;
+  player.bleedOutTimer = 0;
+  // ¡Pierdes todas las armas compradas y te quedas con la mitad del dinero!
+  points = Math.floor(points / 2);
+  player.weaponId = "pistol";
+  player.ownedWeapons = {
+    pistol: { ammo: WEAPON_CATALOG.pistol.magSize, mags: WEAPON_CATALOG.pistol.maxMags },
+    knife: { ammo: 0, mags: 0 }
+  };
+  player.ammo = WEAPON_CATALOG.pistol.magSize;
+  player.reloading = false;
+  if (elBleedVignette) { elBleedVignette.classList.remove("hidden"); elBleedVignette.style.opacity = "0.26"; }
+  if (elDownedOverlay) {
+    elDownedOverlay.classList.remove("hidden");
+    elDownedOverlay.classList.add("dead-banner");
+  }
+  if (elDownedTitle) elDownedTitle.textContent = "HAS MUERTO";
+  if (elDownedSub) elDownedSub.textContent = `Reapareces en la siguiente ronda · Te quedan ${points} pts, pistola y cuchillo`;
+  if (elReviveFill) elReviveFill.style.width = "0%";
+  if (lobby) lobby.sendGamePacket({ ev: "player_died" });
+  playSuspenseBell();
+  buildShellsUI();
+  syncHUD();
+  checkAllPlayersDowned();
+}
+function respawnLocalForNextRound() {
+  const spawnX = roundsHouse && roundsHouse.mapId === "mall" ? 1200 : 1140;
+  const spawnY = 1080;
+  player.dead = false;
+  player.downed = false;
+  player.bleedOutTimer = 0;
+  player.hp = player.maxHp;
+  player.stamina = player.maxStamina;
+  player.exhausted = false;
+  player.hurtTimer = 2.0;
+  player.injuries = { head: false, torso: false, arms: false, legs: false };
+  player.floor = 0;
+  player.x = spawnX;
+  player.y = spawnY;
+  // ¡Reapareces sin armas compradas (pistola + cuchillo base) y ya con la mitad del dinero!
+  player.weaponId = "pistol";
+  player.ownedWeapons = {
+    pistol: { ammo: WEAPON_CATALOG.pistol.magSize, mags: WEAPON_CATALOG.pistol.maxMags },
+    knife: { ammo: 0, mags: 0 }
+  };
+  player.ammo = WEAPON_CATALOG.pistol.magSize;
+  player.reloading = false;
+  if (elBleedVignette) { elBleedVignette.classList.add("hidden"); elBleedVignette.style.opacity = "0"; }
+  if (elDownedOverlay) {
+    elDownedOverlay.classList.add("hidden");
+    elDownedOverlay.classList.remove("dead-banner");
+  }
+  playReviveSfx();
+  buildShellsUI();
+  showSpecialAlert(`↻ Reapareciste (${points} pts · Pistola 9mm)`, 3.2);
+  syncHUD();
+}
 function completeLocalMpRevive(helperName) {
   player.downed = false;
+  player.bleedOutTimer = 0;
   player.hp = Math.round(player.maxHp * 0.5);
   player.hurtTimer = 2.0;
   player.injuries = { head: false, torso: false, arms: false, legs: false };
-  if (elDownedOverlay) elDownedOverlay.classList.add("hidden");
+  if (elBleedVignette) { elBleedVignette.classList.add("hidden"); elBleedVignette.style.opacity = "0"; }
+  if (elDownedOverlay) { elDownedOverlay.classList.add("hidden"); elDownedOverlay.classList.remove("dead-banner"); }
   playReviveSfx();
   showSpecialAlert(`${helperName || "Aliado"} te reanimó`);
   syncHUD();
 }
 function applyZombieHit(z, cfg) {
-  if (player.downed) return;
+  if (player.downed || player.dead) return;
   const cycle = getCycleState();
   z.atkCd = (z.type === "hulk" ? 1.25 : 0.92) * cycle.atkCdMult;
   z.attackTimer = 0.42;
@@ -2717,18 +3343,20 @@ function applyZombieHit(z, cfg) {
 
   if (player.hp <= 0) {
     if (gameMode === "rounds") {
-      // ¡En multijugador NO hay botiquín! Si estás solo o todos caen -> fin con puntajes.
+      // ¡En multijugador NO hay botiquín! 12s invisibles (pantalla cada vez más roja) hasta morir.
       player.downed = true;
+      player.bleedOutTimer = BLEED_OUT_DURATION;
       mouse.down = false;
-      const alivePeers = Object.values(remotePeers).filter((p) => !p.downed);
+      const alivePeers = Object.values(remotePeers).filter((p) => !p.downed && !p.dead);
       if (alivePeers.length === 0) {
         if (lobby) lobby.sendGamePacket({ ev: "mp_gameover" });
         triggerMpGameOver();
       } else {
+        if (elBleedVignette) { elBleedVignette.classList.remove("hidden"); elBleedVignette.style.opacity = "0.08"; }
         if (elDownedTitle) elDownedTitle.textContent = "CAÍDO";
-        if (elDownedSub) elDownedSub.textContent = "Esperando que un compañero mantenga [E] cerca de ti";
+        if (elDownedSub) elDownedSub.textContent = "Esperando que un compañero te reanime";
         if (elReviveFill) elReviveFill.style.width = "0%";
-        if (elDownedOverlay) elDownedOverlay.classList.remove("hidden");
+        if (elDownedOverlay) { elDownedOverlay.classList.remove("hidden", "dead-banner"); }
       }
     } else {
       // Solo Miraflores: botiquín auto-reanima hasta 2 veces
@@ -2766,6 +3394,47 @@ function update(dt) {
       }
     }
   }
+  if (searchingCrate) {
+    if (player.downed || player.dead || gameMode !== "rounds") {
+      searchingCrate = null;
+      crateSearchTimer = 0;
+    } else {
+      crateSearchTimer -= dt;
+      if (crateSearchTimer <= 0) {
+        const cr = searchingCrate;
+        searchingCrate = null;
+        crateSearchTimer = 0;
+        cr.cd = cr.maxCd || 45;
+        // Reponer cargadores para el arma equipada (si traes cuchillo, repone pistola)
+        const targetId = (WEAPON_CATALOG[player.weaponId] && !WEAPON_CATALOG[player.weaponId].melee) ? player.weaponId : "pistol";
+        const wDef = WEAPON_CATALOG[targetId];
+        const wState = player.ownedWeapons[targetId];
+        if (wDef && wState) {
+          const addMags = (targetId === "sniper" || targetId === "lmg") ? 1 : 2;
+          const prevMags = wState.mags || 0;
+          wState.mags = Math.min((wDef.maxMags || 6) + 2, prevMags + addMags);
+          if (player.weaponId === targetId && player.ammo < wDef.magSize && wState.mags > 0) {
+            player.ammo = Math.min(wDef.magSize, player.ammo + Math.ceil(wDef.magSize * 0.5));
+            wState.ammo = player.ammo;
+          }
+          playLootSfx();
+          addPopup(cr.x, cr.y - 26, `+${addMags} carg. ${wDef.name}`, "#fde047", 1.25);
+          showSpecialAlert(`📦 +${addMags} cargador${addMags > 1 ? "es" : ""} de ${wDef.name}`, 2.4);
+        }
+        if (lobby && lobby.inRoom) lobby.sendGamePacket({ ev: "crate_used", crateId: cr.id });
+        syncHUD();
+      }
+    }
+  }
+  if (gameMode === "rounds" && roundsHouse && roundsHouse.ammoCrates) {
+    for (let ci = 0; ci < roundsHouse.ammoCrates.length; ci++) {
+      const cr = roundsHouse.ammoCrates[ci];
+      if (cr.cd > 0) cr.cd = Math.max(0, cr.cd - dt);
+    }
+    activeAmmoCrate = findNearestAmmoCrate();
+  } else {
+    activeAmmoCrate = null;
+  }
 
   // Avance continuo del ciclo de día y noche (5 min = 300 s; en multijugador siempre es de noche)
   if (gameMode !== "rounds") {
@@ -2774,10 +3443,10 @@ function update(dt) {
     if (cycleNow.isNight !== lastIsNight) {
       lastIsNight = cycleNow.isNight;
       if (cycleNow.isNight) {
-        showSpecialAlert("🌙 CAE LA NOCHE · Zombies más rápidos y especiales");
+        showSpecialAlert("🌙 CAE LA NOCHE · Zombies más rápidos y especiales", 2.4);
         playSuspenseBell();
       } else {
-        showSpecialAlert("☀ AMANECE · Los zombies se vuelven más lentos");
+        showSpecialAlert("☀ AMANECE · Los zombies se vuelven más lentos", 2.4);
       }
       syncTimeHUD();
     }
@@ -2798,16 +3467,31 @@ function update(dt) {
       playReviveSfx(); showSpecialAlert("¡REANIMADO! (50% HP)"); syncHUD();
     }
   } else if (player.downed && gameMode === "rounds") {
-    const reviver = Object.values(remotePeers).find((p) => !p.downed && p.revivingId === lobby?.localId);
-    if (elDownedTitle) elDownedTitle.textContent = reviver ? "REANIMANDO..." : "CAÍDO";
-    if (elDownedSub) elDownedSub.textContent = reviver ? `${reviver.name} te está reanimando (nadie puede disparar)` : "Esperando a un compañero con [E]";
-    if (elReviveFill) elReviveFill.style.width = reviver ? `${Math.round((reviver.reviveProg || 0) * 100)}%` : "0%";
+    const reviver = Object.values(remotePeers).find((p) => !p.downed && !p.dead && p.revivingId === lobby?.localId);
+    // ¡12s invisibles! Solo se pone cada vez más rojo (se pausa mientras te reaniman).
+    if (!reviver) {
+      player.bleedOutTimer = Math.max(0, (player.bleedOutTimer || 0) - dt);
+    }
+    const bleedProg = Math.max(0, Math.min(1, 1 - (player.bleedOutTimer / BLEED_OUT_DURATION)));
+    if (elBleedVignette) {
+      elBleedVignette.classList.remove("hidden");
+      const pulse = Math.sin(performance.now() * (0.005 + bleedProg * 0.012)) * (0.05 + bleedProg * 0.09);
+      const op = Math.max(0.08, Math.min(0.92, 0.08 + bleedProg * 0.80 + pulse));
+      elBleedVignette.style.opacity = op.toFixed(3);
+    }
+    if (player.bleedOutTimer <= 0 && !reviver) {
+      dieFromBleedOut();
+    } else {
+      if (elDownedTitle) elDownedTitle.textContent = reviver ? "REANIMANDO..." : "CAÍDO";
+      if (elDownedSub) elDownedSub.textContent = reviver ? `${reviver.name} te está reanimando (nadie puede disparar)` : "Esperando a un compañero";
+      if (elReviveFill) elReviveFill.style.width = reviver ? `${Math.round((reviver.reviveProg || 0) * 100)}%` : "0%";
+    }
   }
 
-  // Reanimando a un compañero caído (mantener [E] cerca; ¡ninguno puede disparar!)
-  if (gameMode === "rounds" && !player.downed) {
+  // Reanimando a un compañero caído (mantener tecla interactuar cerca; ¡ninguno puede disparar!)
+  if (gameMode === "rounds" && !player.downed && !player.dead) {
     const downedPeer = findNearestDownedPeer();
-    if (downedPeer && keys.has("e")) {
+    if (downedPeer && keys.has(keybinds.interact)) {
       revivingTargetId = downedPeer.id;
       reviveProgress += dt / REVIVE_MP_DURATION;
       mouse.down = false;
@@ -2837,17 +3521,17 @@ function update(dt) {
   }
 
   let mx = 0, my = 0;
-  if (!player.downed && !isLocalReviving() && !isSearchingShelf() && player.slideTimer <= 0) {
+  if (!player.downed && !player.dead && !isLocalReviving() && !isSearchingShelf() && player.slideTimer <= 0) {
     if (controlMode === "joystick" && touchMove.active) { mx = touchMove.dx; my = touchMove.dy; }
     else {
-      if (keys.has("a") || keys.has("arrowleft")) mx -= 1;
-      if (keys.has("d") || keys.has("arrowright")) mx += 1;
-      if (keys.has("w") || keys.has("arrowup")) my -= 1;
-      if (keys.has("s") || keys.has("arrowdown")) my += 1;
+      if (keys.has(keybinds.left) || keys.has("arrowleft")) mx -= 1;
+      if (keys.has(keybinds.right) || keys.has("arrowright")) mx += 1;
+      if (keys.has(keybinds.up) || keys.has("arrowup")) my -= 1;
+      if (keys.has(keybinds.down) || keys.has("arrowdown")) my += 1;
     }
     const mLen = Math.hypot(mx, my);
     player.moving = mLen > 0.12;
-    const runInput = controlMode === "joystick" ? (touchRunToggle || mLen > 0.88) : keys.has("shift");
+    const runInput = controlMode === "joystick" ? (touchRunToggle || mLen > 0.88) : keys.has(keybinds.run);
     const wantsRun = runInput && player.moving && !player.exhausted;
     player.running = wantsRun;
     if (wantsRun) {
@@ -2880,6 +3564,23 @@ function update(dt) {
       player.walkTime += dt * (wantsRun ? 11.2 : 7.0);
     } else { player.idleTime += dt; player.walkTime = 0; }
   } else { player.moving = false; player.running = false; }
+
+  // Escaleras mecánicas en Centro Comercial (cambian entre Piso 1 y Piso 2!)
+  if (player.floorCd > 0) player.floorCd = Math.max(0, player.floorCd - dt);
+  if (gameMode === "rounds" && roundsHouse && roundsHouse.mapId === "mall" && !player.downed && player.floorCd <= 0 && roundsHouse.escalators) {
+    for (let ei = 0; ei < roundsHouse.escalators.length; ei++) {
+      const es = roundsHouse.escalators[ei];
+      if (player.x > es.x + 8 && player.x < es.x + es.w - 8 && player.y > es.y + 18 && player.y < es.y + es.h - 18) {
+        player.floor = (player.floor || 0) === 0 ? 1 : 0;
+        player.floorCd = 1.6;
+        roundsCanvas = mallFloorCanvases[player.floor] || mallFloorCanvases[0];
+        playTone("triangle", player.floor === 1 ? 360 : 520, player.floor === 1 ? 640 : 280, 0.16, 0.1);
+        showSpecialAlert(player.floor === 1 ? "▲ Subiste al Piso 2 · Galería" : "▼ Bajaste al Piso 1 · Plaza", 1.8);
+        syncHUD();
+        break;
+      }
+    }
+  }
 
   const ww = getWorldW(), wh = getWorldH();
   const aimLX = controlMode === "joystick" ? Math.cos(player.aimAngle) * 44 : Math.max(-68, Math.min(68, (mouse.sx - VIEW_W / 2) * 0.16));
@@ -2942,13 +3643,13 @@ function update(dt) {
   } else {
     // Solo el anfitrión genera zombies y avanza rondas para mantener 100% sincronización!
     if (isMpHost()) {
-      const maxParallel = Math.min(48, Math.round((12 + roundNum * 4) * (0.85 + cycle.nightFactor * 0.30)));
+      const maxParallel = Math.min(48, Math.round(10 + roundNum * 4));
       if (spawnQueue.length > 0) {
         spawnTick -= dt;
         if (spawnTick <= 0 && zombies.length < maxParallel) {
           spawnRoundZombie(spawnQueue.shift());
-          const daySpd = 1.22 - cycle.nightFactor * 0.44; // Más lento de día, oleadas rápidas de noche
-          spawnTick = Math.max(0.28, (1.35 - roundNum * 0.09) * daySpd);
+          // Entran de a pocos en las primeras rondas; gradualmente más rápido en rondas altas
+          spawnTick = roundNum === 1 ? 2.1 : (roundNum === 2 ? 1.7 : Math.max(0.55, 1.6 - roundNum * 0.12));
         }
       } else if (zombies.length === 0) {
         if (roundWaitTimer <= 0) {
@@ -2975,22 +3676,23 @@ function update(dt) {
         const list = zombies.map((z) => [
           z.uid, z.type, Math.round(z.x), Math.round(z.y),
           Math.ceil(z.hp), z.maxHp, z.dir, z.isRunner ? 1 : 0,
-          z.attackTimer > 0 ? 1 : 0, Math.round(z.walkTime * 10)
+          z.attackTimer > 0 ? 1 : 0, Math.round(z.walkTime * 10), z.floor || 0,
+          z.state === "entering_window" ? 1 : 0
         ]);
         lobby.sendGamePacket({ ev: "z_sync", r: roundNum, d: openDoors, ct: Number(dayTime.toFixed(1)), list });
       }
     }
 
-    // Sincronización periódica de jugadores reales (incluye progreso de reanimación!)
+    // Sincronización periódica de jugadores reales (incluye progreso de reanimación y piso!)
     netSyncTimer -= dt;
     if (netSyncTimer <= 0 && lobby && lobby.inRoom) {
       netSyncTimer = 0.08;
       const mySlot = Math.max(0, lobbyRoster.findIndex((p) => p.isLocal));
       lobby.sendGamePacket({
-        ev: "state", x: Math.round(player.x), y: Math.round(player.y), tint: mySlot,
+        ev: "state", x: Math.round(player.x), y: Math.round(player.y), fl: player.floor || 0, tint: mySlot,
         aimAngle: Number(player.aimAngle.toFixed(2)), dir: player.dir,
         walkTime: Number(player.walkTime.toFixed(1)), running: player.running, moving: player.moving,
-        downed: player.downed, revivingId: revivingTargetId,
+        downed: player.downed, dead: player.dead, revivingId: revivingTargetId,
         reviveProg: Number(reviveProgress.toFixed(2)),
         points, kills: player.kills
       });
@@ -3004,7 +3706,7 @@ function update(dt) {
   }
 
   // Timers
-  if (player.injuries.torso && !player.downed) {
+  if (player.injuries.torso && !player.downed && !player.dead) {
     bleedTimer += dt;
     if (bleedTimer >= 3.5) { bleedTimer = 0; player.hp = Math.max(1, player.hp - 1); syncHUD(); }
   }
@@ -3024,7 +3726,7 @@ function update(dt) {
   if (shake > 0) shake = Math.max(0, shake - dt * 22);
   if (alertTimer > 0) { alertTimer -= dt; if (alertTimer <= 0 && elSpecialAlert) elSpecialAlert.classList.add("hidden"); }
 
-  if (!player.downed && !isLocalReviving() && !isBeingRevivedByPeer() && !isSearchingShelf()) {
+  if (!player.downed && !player.dead && !isLocalReviving() && !isBeingRevivedByPeer() && !isSearchingShelf()) {
     if (player.reloading) {
       player.reloadTimer -= dt;
       if (player.reloadTimer <= 0) {
@@ -3044,22 +3746,30 @@ function update(dt) {
         syncHUD();
       }
     } else if (!paused && !joyModalOpen) {
-      // ¡En modo Joystick, el personaje ataca automáticamente cuando apuntas a un enemigo!
       const isKnife = isSoloMelee();
-      const meleeR = isKnife ? ((getActiveWeaponDef().range || MELEE_RANGE) + 14) : 0;
-      const autoAimFire = controlMode === "joystick" && player.fireCd <= 0 && (isKnife ? zombies.some((z) => z.hp > 0 && Math.hypot(z.x - player.x, z.y - player.y) <= meleeR) : (player.ammo > 0 && hasZombieInSightline()));
-      if ((mouse.down || touchFireHeld || autoAimFire) && player.fireCd <= 0 && (isKnife || player.ammo > 0)) shoot();
+      // ¡Recarga automática al quedarse sin balas en modo Joystick!
+      if (controlMode === "joystick" && !isKnife && player.ammo <= 0) {
+        const hasRes = gameMode === "rounds" ? ((player.ownedWeapons[player.weaponId]?.mags || 0) > 0) : (player.reserveAmmo > 0);
+        if (hasRes) { startReload(); }
+      }
+      if (!player.reloading) {
+        const meleeR = isKnife ? ((getActiveWeaponDef().range || MELEE_RANGE) + 14) : 0;
+        const autoAimFire = controlMode === "joystick" && player.fireCd <= 0 && (isKnife ? zombies.some((z) => z.hp > 0 && (gameMode !== "rounds" || (z.floor || 0) === (player.floor || 0)) && Math.hypot(z.x - player.x, z.y - player.y) <= meleeR) : (player.ammo > 0 && hasZombieInSightline()));
+        if ((mouse.down || touchFireHeld || autoAimFire) && player.fireCd <= 0 && (isKnife || player.ammo > 0)) shoot();
+      }
     }
   }
 
   // IA zombies (Host simula y sincroniza; Invitado interpola suavemente!)
   const pHouse = player.insideBuilding;
+  const wallGroups = pHouse ? new Map() : null;
   for (let i = 0; i < zombies.length; i++) {
     const z = zombies[i];
     const cfg = ZOMBIE_TYPES[z.type];
     if (z.hitFlash > 0) z.hitFlash = Math.max(0, z.hitFlash - dt);
     if (z.atkCd > 0) z.atkCd = Math.max(0, z.atkCd - dt);
     if (z.attackTimer > 0) z.attackTimer = Math.max(0, z.attackTimer - dt);
+    if (z.floorCd > 0) z.floorCd = Math.max(0, z.floorCd - dt);
     // Retroceso físico suave (knockback de armas cuerpo a cuerpo y escopetas/alto calibre!)
     if (z.kbVx || z.kbVy) {
       if (Math.hypot(z.kbVx || 0, z.kbVy || 0) > 6) {
@@ -3070,15 +3780,15 @@ function update(dt) {
     }
     if (z.staggerTimer > 0) { z.staggerTimer = Math.max(0, z.staggerTimer - dt); continue; }
 
+    const sameFloor = gameMode !== "rounds" || (z.floor || 0) === (player.floor || 0);
     const dist = Math.hypot(player.x - z.x, player.y - z.y);
 
     if (gameMode === "rounds" && !isMpHost()) {
-      // Interpolación suave hacia la posición autoritativa del anfitrión
       if (typeof z.netX === "number") {
         z.x += (z.netX - z.x) * Math.min(1, dt * 14);
         z.y += (z.netY - z.y) * Math.min(1, dt * 14);
       }
-      if (z.type === "hulk" && dist < 440) {
+      if (sameFloor && z.type === "hulk" && dist < 440) {
         const stepIdx = Math.floor(z.walkTime / 2);
         if (stepIdx !== z.lastStepIdx) {
           z.lastStepIdx = stepIdx;
@@ -3087,31 +3797,103 @@ function update(dt) {
           noiseRings.push({ x: z.x, y: z.y, r: 6, maxR: 52, life: 0.35 });
         }
       }
-      if (dist < cfg.radius + PLAYER_R + 6 && z.atkCd <= 0 && player.hurtTimer <= 0 && !player.downed) applyZombieHit(z, cfg);
+      if (sameFloor && dist < cfg.radius + PLAYER_R + 10 && z.atkCd <= 0 && player.hurtTimer <= 0 && !player.downed && !player.dead) applyZombieHit(z, cfg);
+      continue;
+    }
+
+    if (gameMode === "rounds" && z.state === "entering_window") {
+      z.entryProg = Math.min(1, (z.entryProg || 0) + dt / Math.max(0.4, z.entryDur || 1.35));
+      const p = z.entryProg;
+      // Curva suave: camina afuera (0..0.38), trepa/rompe marco (0.38..0.72), cae adentro (0.72..1.0)
+      const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      z.x = z.winStartX + (z.winEndX - z.winStartX) * ease;
+      z.y = z.winStartY + (z.winEndY - z.winStartY) * ease;
+      z.walkTime += dt * (z.type === "hulk" ? 5.2 : 6.4);
+      if (p >= 0.36 && !z.entryBurstDone) {
+        z.entryBurstDone = true;
+        const isHulk = z.type === "hulk";
+        const bx = z.winMidX ?? z.x, by = z.winMidY ?? z.y;
+        const count = isHulk ? 20 : (cfg.isSpecial ? 10 : 6);
+        for (let k = 0; k < count; k++) {
+          particles.push({
+            x: bx + (Math.random() - 0.5) * 28,
+            y: by + (Math.random() - 0.5) * 18,
+            vx: (Math.random() - 0.5) * (isHulk ? 170 : 95),
+            vy: (Math.random() - 0.5) * (isHulk ? 130 : 75) - 20,
+            g: 165, life: 0.45 + Math.random() * 0.25,
+            color: k % 2 === 0 ? "#7dd3fc" : "#92400e",
+            size: isHulk ? 4 : 3
+          });
+        }
+        if (sameFloor && dist < 520) {
+          if (isHulk) { shake = Math.max(shake, 11); playDoorSfx(true); }
+          else playTone("triangle", 260, 95, 0.14, 0.08);
+        }
+      }
+      if (p >= 1) {
+        z.state = "chasing";
+        z.x = z.winEndX;
+        z.y = z.winEndY;
+        if (cfg.isSpecial && !z.alertedCue) {
+          z.alertedCue = true;
+          showSpecialAlert(cfg.name, 2.2);
+          playSpecialCue();
+        }
+      }
       continue;
     }
 
     if (gameMode === "rounds") {
-      // Anfitrión: perseguir al jugador VIVO más cercano usando solo puertas ABIERTAS!
-      let tx = player.x, ty = player.y, bestD = player.downed ? Infinity : dist;
+      // Anfitrión: perseguir al jugador VIVO más cercano (prioriza mismo piso; si está en otro piso usa escaleras!)
+      let tx = player.x, ty = player.y, tFloor = player.floor || 0, bestScore = (player.downed || player.dead) ? Infinity : (dist + ((z.floor || 0) === tFloor ? 0 : 900));
       Object.values(remotePeers).forEach((p) => {
-        if (p.downed) return;
-        const dp = Math.hypot(p.x - z.x, p.y - z.y);
-        if (dp < bestD) { bestD = dp; tx = p.x; ty = p.y; }
+        if (p.downed || p.dead) return;
+        const pf = p.floor || 0;
+        const sc = Math.hypot(p.x - z.x, p.y - z.y) + ((z.floor || 0) === pf ? 0 : 900);
+        if (sc < bestScore) { bestScore = sc; tx = p.x; ty = p.y; tFloor = pf; }
       });
-      const doorway = getNextRoundsDoorway(z.x, z.y, tx, ty);
-      if (doorway === undefined) {
-        // Misma habitación: persecución directa con deslizamiento
-        z.state = "chasing"; z.targetX = tx; z.targetY = ty;
-      } else if (doorway !== null) {
-        // Otra habitación conectada por puerta abierta: cruzar la puerta!
-        z.state = "chasing"; z.targetX = doorway.x; z.targetY = doorway.y;
+      if (roundsHouse && roundsHouse.mapId === "mall" && (z.floor || 0) !== tFloor && roundsHouse.escalators.length > 0) {
+        let bestEsc = roundsHouse.escalators[0], bestED = Infinity;
+        for (let ei = 0; ei < roundsHouse.escalators.length; ei++) {
+          const es = roundsHouse.escalators[ei];
+          const ed = Math.hypot(es.x + es.w / 2 - z.x, es.y + es.h / 2 - z.y);
+          if (ed < bestED) { bestED = ed; bestEsc = es; }
+        }
+        const ecx = bestEsc.x + bestEsc.w / 2, ecy = bestEsc.y + bestEsc.h / 2;
+        z.state = "chasing"; z.targetX = ecx; z.targetY = ecy;
+        if (bestED < 48 && !(z.floorCd > 0)) {
+          z.floor = tFloor; z.floorCd = 2.0;
+        }
       } else {
-        // Habitación sellada por puerta cerrada: no caminar contra la pared!
-        if (z.state === "chasing") { z.state = "wandering"; z.wanderTimer = 0; }
+        const doorway = getNextRoundsDoorway(z.x, z.y, tx, ty);
+        if (doorway === undefined) {
+          z.state = "chasing"; z.targetX = tx; z.targetY = ty;
+        } else if (doorway !== null) {
+          z.state = "chasing"; z.targetX = doorway.x; z.targetY = doorway.y;
+        } else {
+          if (z.state === "chasing") { z.state = "wandering"; z.wanderTimer = 0; }
+        }
       }
     } else {
       const zHouse = getBuildingAt(z.x, z.y);
+      // Acumular zombies exteriores frustrados contra paredes del edificio del jugador para derribarla!
+      if (pHouse && !zHouse && z.state !== "sleeping") {
+        let bestWi = -1, bestWD = 125;
+        for (let wi = 0; wi < pHouse.walls.length; wi++) {
+          const wl = pHouse.walls[wi];
+          if (Math.max(wl.w, wl.h) < 120) continue; // Solo tramos de pared suficientemente anchos
+          const cxW = Math.max(wl.x, Math.min(wl.x + wl.w, z.x));
+          const cyW = Math.max(wl.y, Math.min(wl.y + wl.h, z.y));
+          const dw = Math.hypot(z.x - cxW, z.y - cyW);
+          if (dw < bestWD) { bestWD = dw; bestWi = wi; }
+        }
+        if (bestWi >= 0) {
+          let grp = wallGroups.get(bestWi);
+          if (!grp) { grp = { specials: 0, normals: 0, list: [] }; wallGroups.set(bestWi, grp); }
+          if (cfg.isSpecial) grp.specials++; else grp.normals++;
+          grp.list.push(z);
+        }
+      }
       const sameSpace = pHouse === zHouse;
       const losClear = sameSpace && !isLineBlockedByClosedWall(z.x, z.y, player.x, player.y, 20);
       const canSee = losClear && (dist < cycle.detectDist || (dist < getConeRange() && isPointInVision(z.x, z.y, 0)));
@@ -3146,14 +3928,17 @@ function update(dt) {
       }
     }
 
-    const effSpeed = z.speed * cycle.speedMult;
+    // En multijugador: velocidad estrictamente caminar o correr (sin multiplicador adicional!)
+    const effSpeed = gameMode === "rounds" ? z.speed : z.speed * cycle.speedMult;
+    const combatStop = (gameMode === "rounds" || z.state === "chasing") ? (cfg.radius + PLAYER_R + 2) : 10;
     if (z.state === "chasing" || z.state === "alerted") {
       z.alertHold -= dt;
-      moveZombieToward(z, z.targetX, z.targetY, effSpeed, dt, cfg.radius);
-      z.walkTime += dt * (z.isRunner ? 10.6 : (z.type === "crawler" ? 8.2 : 4.5)) * (0.82 + cycle.nightFactor * 0.36);
-      if (z.stuckTime > 1.1) {
+      moveZombieToward(z, z.targetX, z.targetY, effSpeed, dt, cfg.radius, combatStop);
+      z.walkTime += dt * (z.isRunner ? 10.6 : (z.type === "crawler" ? 8.2 : 4.5)) * (gameMode === "rounds" ? 1 : (0.82 + cycle.nightFactor * 0.36));
+      if (z.stuckTime > 1.0) {
         z.stuckTime = 0;
         z.slideSign = -(z.slideSign || 1);
+        z.steerHold = 0.7;
         const ang = Math.atan2(z.y - z.targetY, z.x - z.targetX) + (Math.random() - 0.5) * 1.8;
         z.targetX = Math.max(80, Math.min(ww - 80, z.x + Math.cos(ang) * 150));
         z.targetY = Math.max(80, Math.min(wh - 80, z.y + Math.sin(ang) * 150));
@@ -3161,7 +3946,7 @@ function update(dt) {
           z.state = "wandering";
           z.wanderTimer = 2.6 + Math.random() * 2.2;
         }
-      } else if (gameMode === "solo" && Math.hypot(z.targetX - z.x, z.targetY - z.y) <= 10 && (z.state === "alerted" || z.alertHold <= 0)) {
+      } else if (gameMode === "solo" && Math.hypot(z.targetX - z.x, z.targetY - z.y) <= 12 && (z.state === "alerted" || z.alertHold <= 0)) {
         z.state = "wandering"; z.wanderTimer = 2 + Math.random() * 3;
       }
     } else {
@@ -3173,11 +3958,11 @@ function update(dt) {
         z.targetY = Math.max(100, Math.min(wh - 100, z.y + Math.sin(ang) * 160));
         z.wanderTimer = 3 + Math.random() * 3;
       }
-      moveZombieToward(z, z.targetX, z.targetY, effSpeed * 0.48, dt, cfg.radius);
+      moveZombieToward(z, z.targetX, z.targetY, effSpeed * 0.48, dt, cfg.radius, 10);
       z.walkTime += dt * 3.0 * (0.82 + cycle.nightFactor * 0.32);
     }
 
-    if (z.type === "hulk" && dist < 440) {
+    if (sameFloor && z.type === "hulk" && dist < 440) {
       const stepIdx = Math.floor(z.walkTime / 2);
       if (stepIdx !== z.lastStepIdx) {
         z.lastStepIdx = stepIdx;
@@ -3187,7 +3972,67 @@ function update(dt) {
       }
     }
 
-    if (dist < cfg.radius + PLAYER_R + 6 && z.atkCd <= 0 && player.hurtTimer <= 0 && !player.downed) applyZombieHit(z, cfg);
+    if (sameFloor && dist < cfg.radius + PLAYER_R + 10 && z.atkCd <= 0 && player.hurtTimer <= 0 && !player.downed && !player.dead) applyZombieHit(z, cfg);
+  }
+  // ¡Separación física final: impide que los zombies se monten o se bugeen encima del jugador!
+  separateZombiesAndPlayer(!player.dead);
+
+  // ¡Los zombies especiales o 4+ normales pueden hartarse y romper un pedazo de pared (112px, cabe el Coloso)!
+  if (pHouse && wallGroups && wallGroups.size > 0) {
+    let brokenIdx = -1;
+    wallGroups.forEach((grp, wIdx) => {
+      if (brokenIdx >= 0) return;
+      const canBreak = grp.specials >= 1 || grp.normals >= 4;
+      if (!canBreak) return;
+      const wl = pHouse.walls[wIdx];
+      if (!wl) return;
+      const stressKey = `${wl.x}_${wl.y}_${wl.w}_${wl.h}`;
+      const rate = grp.specials >= 1 ? (1.1 + grp.specials * 0.4) : (0.68 + (grp.normals - 3) * 0.18);
+      pHouse.wallStress[stressKey] = (pHouse.wallStress[stressKey] || 0) + dt * rate;
+      if (Math.random() < 0.25) {
+        const pxB = wl.x + Math.random() * wl.w, pyB = wl.y + Math.random() * wl.h;
+        particles.push({ x: pxB, y: pyB, vx: (Math.random() - 0.5) * 70, vy: -30 + Math.random() * 60, g: 160, life: 0.35, color: "#94a3b8", size: 3 });
+      }
+      if (pHouse.wallStress[stressKey] >= 3.0) {
+        brokenIdx = wIdx;
+        const gap = 112; // ¡Suficiente para que entre el Coloso!
+        const isH = wl.w >= wl.h;
+        const avgX = grp.list.reduce((s, item) => s + item.x, 0) / grp.list.length;
+        const avgY = grp.list.reduce((s, item) => s + item.y, 0) / grp.list.length;
+        let br;
+        const pieces = [];
+        if (isH) {
+          const minG = wl.x + 8, maxG = Math.max(minG, wl.x + wl.w - gap - 8);
+          const gx = Math.max(minG, Math.min(maxG, Math.round(avgX - gap / 2)));
+          const side = Math.abs(wl.y - pHouse.y) <= 4 ? "north" : "south";
+          br = { x: gx, y: wl.y, w: Math.min(gap, wl.w - 16), h: wl.h, side, nx: 0, ny: side === "north" ? -1 : 1 };
+          if (br.x > wl.x + 2) pieces.push({ x: wl.x, y: wl.y, w: br.x - wl.x, h: wl.h });
+          if (br.x + br.w < wl.x + wl.w - 2) pieces.push({ x: br.x + br.w, y: wl.y, w: (wl.x + wl.w) - (br.x + br.w), h: wl.h });
+        } else {
+          const minG = wl.y + 8, maxG = Math.max(minG, wl.y + wl.h - gap - 8);
+          const gy = Math.max(minG, Math.min(maxG, Math.round(avgY - gap / 2)));
+          const side = Math.abs(wl.x - pHouse.x) <= 4 ? "west" : "east";
+          br = { x: wl.x, y: gy, w: wl.w, h: Math.min(gap, wl.h - 16), side, nx: side === "west" ? -1 : 1, ny: 0 };
+          if (br.y > wl.y + 2) pieces.push({ x: wl.x, y: wl.y, w: wl.w, h: br.y - wl.y });
+          if (br.y + br.h < wl.y + wl.h - 2) pieces.push({ x: wl.x, y: br.y + br.h, w: wl.w, h: (wl.y + wl.h) - (br.y + br.h) });
+        }
+        pHouse.walls.splice(wIdx, 1, ...pieces);
+        pHouse.breaches = pHouse.breaches || [];
+        pHouse.breaches.push(br);
+        if (pHouse.windows) {
+          pHouse.windows = pHouse.windows.filter((wn) => !(wn.x < br.x + br.w && wn.x + wn.w > br.x && wn.y < br.y + br.h && wn.y + wn.h > br.y));
+        }
+        delete pHouse.wallStress[stressKey];
+        if (chunkRenderer && chunkRenderer.invalidateArea) chunkRenderer.invalidateArea(br.x - 24, br.y - 24, br.w + 48, br.h + 48);
+        playDoorSfx(true);
+        shake = Math.max(shake, 12);
+        emitNoise(br.x + br.w / 2, br.y + br.h / 2, 420, "¡PARED DERRIBADA!");
+        for (let k = 0; k < 24; k++) {
+          particles.push({ x: br.x + Math.random() * br.w, y: br.y + Math.random() * br.h, vx: (Math.random() - 0.5) * 160, vy: (Math.random() - 0.5) * 160 - 20, g: 190, life: 0.55, color: k % 2 === 0 ? "#64748b" : "#cbd5e1", size: 4 });
+        }
+        grp.list.forEach((zz) => { zz.state = "chasing"; zz.targetX = br.x + br.w / 2; zz.targetY = br.y + br.h / 2; });
+      }
+    });
   }
 
   for (let i = corpses.length - 1; i >= 0; i--) { corpses[i].life -= dt; if (corpses[i].life <= 0) corpses.splice(i, 1); }
@@ -3340,22 +4185,50 @@ function render(now) {
   ctx.fillStyle = PAL.void; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
   if (gameMode === "rounds") {
-    ctx.drawImage(roundsCanvas, cx, cy, VIEW_W, VIEW_H, 0, 0, VIEW_W, VIEW_H);
-    // Motas doradas flotando bajo el sol del Patio Soleado
-    ctx.fillStyle = "rgba(255, 248, 186, 0.72)";
-    sunMotes.forEach((m) => ctx.fillRect(Math.round(m.x - cx), Math.round(m.y - cy), 2, 2));
-    // Puertas cerradas (116px de ancho)
+    const fl = player.floor || 0;
+    const activeCanvas = (roundsHouse.mapId === "mall" && mallFloorCanvases[fl]) ? mallFloorCanvases[fl] : roundsCanvas;
+    ctx.drawImage(activeCanvas, cx, cy, VIEW_W, VIEW_H, 0, 0, VIEW_W, VIEW_H);
+    // Motas doradas solo en el Patio Soleado de La Mansión
+    if (roundsHouse.mapId !== "mall") {
+      ctx.fillStyle = "rgba(255, 248, 186, 0.72)";
+      sunMotes.forEach((m) => ctx.fillRect(Math.round(m.x - cx), Math.round(m.y - cy), 2, 2));
+    }
+    // Puertas cerradas (Mansión) o Barricadas despejables (Centro Comercial)
     roundsHouse.doors.forEach((d) => {
-      if (d.open) return;
+      if (d.open || (d.floor || 0) !== fl) return;
       const dx = Math.round(d.x - cx), dy = Math.round(d.y - cy);
-      R(ctx, dx, dy, d.w, d.h, "#183622");
-      R(ctx, dx + 2, dy + 2, d.w - 4, d.h - 4, "#245435");
-      ctx.font = "bold 10px monospace"; ctx.fillStyle = "#bbf7d0"; ctx.textAlign = "center";
-      ctx.fillText(`${d.cost}`, dx + d.w / 2, dy + d.h / 2 + 4);
-      ctx.textAlign = "left";
+      if (d.kind === "barricade") {
+        R(ctx, dx, dy, d.w, d.h, "#271c15");
+        R(ctx, dx + 2, dy + 2, d.w - 4, d.h - 4, "#78350f");
+        // Franjas de precaución amarillo/negro estilo barricada de centro comercial
+        const isH = d.w >= d.h;
+        const len = isH ? d.w : d.h;
+        for (let s = 4; s < len - 6; s += 16) {
+          if (isH) R(ctx, dx + s, dy + 4, 8, d.h - 8, (s / 16) % 2 === 0 ? "#facc15" : "#18181b");
+          else R(ctx, dx + 4, dy + s, d.w - 8, 8, (s / 16) % 2 === 0 ? "#facc15" : "#18181b");
+        }
+        ctx.fillStyle = "rgba(0,0,0,0.78)";
+        ctx.fillRect(dx + d.w / 2 - 16, dy + d.h / 2 - 8, 32, 16);
+        ctx.font = "bold 10px monospace"; ctx.fillStyle = "#fde047"; ctx.textAlign = "center";
+        ctx.fillText(`${d.cost}`, dx + d.w / 2, dy + d.h / 2 + 4);
+        ctx.textAlign = "left";
+      } else {
+        R(ctx, dx, dy, d.w, d.h, "#183622");
+        R(ctx, dx + 2, dy + 2, d.w - 4, d.h - 4, "#245435");
+        ctx.font = "bold 10px monospace"; ctx.fillStyle = "#bbf7d0"; ctx.textAlign = "center";
+        ctx.fillText(`${d.cost}`, dx + d.w / 2, dy + d.h / 2 + 4);
+        ctx.textAlign = "left";
+      }
     });
-    // ¡Hologramas de armas mirando hacia la pantalla!
-    roundsHouse.wallWeapons.forEach((ww) => drawHologramWeapon(ctx, ww, cx, cy, now));
+    // Hologramas de armas y cajas de munición rebuscables del piso actual
+    roundsHouse.wallWeapons.forEach((ww) => {
+      if ((ww.floor || 0) === fl) drawHologramWeapon(ctx, ww, cx, cy, now);
+    });
+    if (roundsHouse.ammoCrates) {
+      roundsHouse.ammoCrates.forEach((cr) => {
+        if ((cr.floor || 0) === fl) drawAmmoCrate(ctx, cr, cx, cy, now);
+      });
+    }
   } else {
     chunkRenderer.drawVisible(ctx, cx, cy, VIEW_W, VIEW_H);
     buildings.forEach((b) => {
@@ -3545,6 +4418,7 @@ function render(now) {
 
   for (let i = 0; i < zombies.length; i++) {
     const z = zombies[i];
+    if (gameMode === "rounds" && (z.floor || 0) !== (player.floor || 0)) continue;
     if (!isPointInVision(z.x, z.y, 24)) continue;
     const cfg = ZOMBIE_TYPES[z.type];
     const zsx = Math.round(z.x - cx), zsy = Math.round(z.y - cy);
@@ -3564,8 +4438,26 @@ function render(now) {
         const dSet = sprites[z.type][z.x > player.x ? "left" : "right"];
         frame = (isAtk ? dSet.attack : dSet.walk)[Math.abs(Math.floor(z.walkTime)) % 4];
       }
-      if (z.hitFlash > 0) { ctx.save(); ctx.filter = "brightness(2.2)"; ctx.drawImage(frame, zsx - cfg.drawSize / 2, zsy - cfg.footOff, cfg.drawSize, cfg.drawSize); ctx.restore(); }
-      else ctx.drawImage(frame, zsx - cfg.drawSize / 2, zsy - cfg.footOff, cfg.drawSize, cfg.drawSize);
+      const isEntering = z.state === "entering_window";
+      const climbHop = isEntering ? Math.sin((z.entryProg || 0.5) * Math.PI) * (z.type === "hulk" ? 10 : 16) : 0;
+      ctx.save();
+      if (isEntering) {
+        ctx.translate(zsx, zsy - climbHop);
+        ctx.rotate(Math.sin((z.walkTime || 0) * 1.4) * 0.14);
+        ctx.scale(1, 0.94 + Math.sin((z.entryProg || 0.5) * Math.PI) * 0.08);
+        if (z.hitFlash > 0) {
+          if ("filter" in ctx) ctx.filter = "brightness(2.2)";
+          else ctx.globalAlpha = 0.72;
+        }
+        ctx.drawImage(frame, -cfg.drawSize / 2, -cfg.footOff, cfg.drawSize, cfg.drawSize);
+      } else if (z.hitFlash > 0) {
+        if ("filter" in ctx) ctx.filter = "brightness(2.2)";
+        else ctx.globalAlpha = 0.72;
+        ctx.drawImage(frame, zsx - cfg.drawSize / 2, zsy - cfg.footOff, cfg.drawSize, cfg.drawSize);
+      } else {
+        ctx.drawImage(frame, zsx - cfg.drawSize / 2, zsy - cfg.footOff, cfg.drawSize, cfg.drawSize);
+      }
+      ctx.restore();
       if (z.state === "sleeping") { ctx.fillStyle = "rgba(186,230,253,0.68)"; ctx.font = "bold 11px monospace"; ctx.fillText("z", zsx + 12, zsy - 26 - ((now * 0.015) % 8)); }
       if (z.hp < z.maxHp) {
         ctx.fillStyle = "#160d1c"; ctx.fillRect(zsx - 18, zsy - cfg.footOff - 4, 36, 4);
@@ -3576,6 +4468,7 @@ function render(now) {
 
   // Jugadores REALES conectados (sin hue-rotate: conservan piel trigueña cálida!)
   Object.values(remotePeers).forEach((sm) => {
+    if (gameMode === "rounds" && (sm.floor || 0) !== (player.floor || 0)) return;
     const sx = Math.round(sm.x - cx), sy = Math.round(sm.y - cy);
     const badge = BADGE_COLORS[(sm.tint || 1) % BADGE_COLORS.length];
     drawables.push({ y: sm.y, draw: () => {
@@ -3585,17 +4478,18 @@ function render(now) {
         ? pSet.run[Math.abs(Math.floor(sm.walkTime)) % 4]
         : (sm.moving ? pSet.walk[Math.abs(Math.floor(sm.walkTime)) % 4] : pSet.idle[0]);
       ctx.save();
-      if (sm.downed) {
+      if (sm.dead) ctx.globalAlpha = 0.42;
+      if (sm.downed || sm.dead) {
         ctx.translate(sx, sy - 10); ctx.rotate(-1.25);
         ctx.drawImage(frame, -DRAW_PLAYER / 2, -72, DRAW_PLAYER, DRAW_PLAYER);
       } else {
         ctx.drawImage(frame, sx - DRAW_PLAYER / 2, sy - 85, DRAW_PLAYER, DRAW_PLAYER);
       }
       ctx.restore();
-      if (!sm.downed) drawWeapon(ctx, sx, sy, sm.aimAngle, sm.muzzleTimer > 0, badge, false, 0);
+      if (!sm.downed && !sm.dead) drawWeapon(ctx, sx, sy, sm.aimAngle, sm.muzzleTimer > 0, badge, false, 0);
       ctx.font = "bold 9px monospace"; ctx.textAlign = "center";
-      ctx.fillStyle = badge;
-      ctx.fillText(sm.downed ? `⚠ ${sm.name}` : sm.name, sx, sy - 86);
+      ctx.fillStyle = sm.dead ? "#94a3b8" : (sm.downed ? "#f87171" : badge);
+      ctx.fillText(sm.dead ? `☠ ${sm.name}` : (sm.downed ? `✚ ${sm.name}` : sm.name), sx, sy - 86);
       ctx.textAlign = "left";
     } });
   });
@@ -3607,17 +4501,18 @@ function render(now) {
   drawables.push({ y: player.y, draw: () => {
     ctx.fillStyle = "rgba(6,5,16,0.58)"; ctx.fillRect(psx - 14, psy - 4, 28, 7);
     const facingUp = player.dir === "up" || player.dir === "up_left" || player.dir === "up_right";
-    if (facingUp && !player.downed) drawWeapon(ctx, psx, psy, player.aimAngle, player.muzzleTimer > 0, wCol, player.reloading, reloadProg, true);
+    if (facingUp && !player.downed && !player.dead) drawWeapon(ctx, psx, psy, player.aimAngle, player.muzzleTimer > 0, wCol, player.reloading, reloadProg, true);
     const pSet = sprites.player[player.dir] || sprites.player.right;
     const frame = player.running
       ? pSet.run[Math.abs(Math.floor(player.walkTime)) % 4]
       : (player.moving ? pSet.walk[Math.abs(Math.floor(player.walkTime)) % 4]
         : (player.exhausted ? pSet.tired[Math.abs(Math.floor(player.idleTime * 2.2)) % 2] : pSet.idle[Math.abs(Math.floor(player.idleTime * 1.4)) % 2]));
     ctx.save();
-    if (player.hurtTimer > 0 && Math.floor(now / 70) % 2 === 0) ctx.globalAlpha = 0.52;
-    if (player.downed || wakeTimer > 0.6) {
+    if (player.dead) ctx.globalAlpha = 0.42;
+    else if (player.hurtTimer > 0 && Math.floor(now / 70) % 2 === 0) ctx.globalAlpha = 0.52;
+    if (player.downed || player.dead || wakeTimer > 0.6) {
       ctx.translate(psx, psy - 10);
-      ctx.rotate(-1.25 * (player.downed ? 1 : Math.min(1, (wakeTimer - 0.6) / 1.2)));
+      ctx.rotate(-1.25 * ((player.downed || player.dead) ? 1 : Math.min(1, (wakeTimer - 0.6) / 1.2)));
       ctx.drawImage(frame, -DRAW_PLAYER / 2, -72, DRAW_PLAYER, DRAW_PLAYER);
     } else if (player.slideTimer > 0) {
       ctx.translate(psx, psy - 4);
@@ -3628,7 +4523,7 @@ function render(now) {
       ctx.drawImage(frame, psx - DRAW_PLAYER / 2, psy - 85, DRAW_PLAYER, DRAW_PLAYER);
     }
     ctx.restore();
-    if (!facingUp && !player.downed) drawWeapon(ctx, psx, psy, player.aimAngle, player.muzzleTimer > 0, wCol, player.reloading, reloadProg, true);
+    if (!facingUp && !player.downed && !player.dead) drawWeapon(ctx, psx, psy, player.aimAngle, player.muzzleTimer > 0, wCol, player.reloading, reloadProg, true);
   } });
 
   drawables.sort((a, b) => a.y - b.y);
@@ -3649,23 +4544,29 @@ function render(now) {
     for (let i = 0; i < drizzle.length; i++) { const d = drizzle[i]; ctx.fillStyle = `rgba(148,212,222,${d.alpha})`; ctx.fillRect(Math.round(d.x), Math.round(d.y), 1, d.len); }
   }
 
-  // ---- LINTERNA EN CONO + CICLO DÍA/NOCHE + ¡PATIO SOLEADO! ----
+  // ---- LINTERNA EN CONO + CICLO DÍA/NOCHE + ¡PATIO SOLEADO! (también cuando estás caído!) ----
   const cycle = getCycleState();
   const nf = cycle.nightFactor;
+  const fx = psx, fy = psy - 38;
+  const ads = isAimingADS();
+  const range = getConeRange();
+  const cAng = player.aimAngle + (player.injuries.head ? Math.sin(now * 0.008) * 0.07 : 0);
+
+  // ¡Cuando estás caído AÚN mantienes el campo de visión limitado!
   fogCtx.clearRect(0, 0, VIEW_W, VIEW_H);
   fogCtx.globalCompositeOperation = "source-over";
   if (gameMode === "rounds") {
     const r = Math.round(14 - nf * 10);
     const gC = Math.round(28 - nf * 18);
     const bC = Math.round(22 - nf * 8);
-    const a = (0.28 + nf * 0.58).toFixed(2);
-    fogCtx.fillStyle = `rgba(${r}, ${gC}, ${bC}, ${a})`;
+    const a = player.downed ? 0.90 : (0.28 + nf * 0.58);
+    fogCtx.fillStyle = `rgba(${r}, ${gC}, ${bC}, ${a.toFixed(2)})`;
   } else {
     const r = Math.round(24 - nf * 18);
     const gC = Math.round(38 - nf * 30);
     const bC = Math.round(58 - nf * 38);
-    const a = (0.24 + nf * 0.70).toFixed(2);
-    fogCtx.fillStyle = `rgba(${r}, ${gC}, ${bC}, ${a})`;
+    const a = player.downed ? 0.92 : (0.24 + nf * 0.70);
+    fogCtx.fillStyle = `rgba(${r}, ${gC}, ${bC}, ${a.toFixed(2)})`;
   }
   fogCtx.fillRect(0, 0, VIEW_W, VIEW_H);
   const wispScale = 0.35 + nf * 0.65;
@@ -3679,36 +4580,122 @@ function render(now) {
   });
   fogCtx.globalCompositeOperation = "destination-out";
 
-  // ¡Recorte solar sobre el Patio Soleado (brillante de día, luz de luna tenue de noche)!
-  if (gameMode === "rounds") {
+  // ¡Recorte solar sobre el Patio Soleado (solo en La Mansión)!
+  if (gameMode === "rounds" && roundsHouse && roundsHouse.mapId === "mansion") {
     const patioAlpha = (0.98 - nf * 0.42).toFixed(2);
     fogCtx.fillStyle = `rgba(0,0,0,${patioAlpha})`;
     fogCtx.fillRect(PATIO_RECT.x - cx, PATIO_RECT.y - cy, PATIO_RECT.w, PATIO_RECT.h);
   }
 
-  const fx = psx, fy = psy - 38;
-  const ads = isAimingADS();
-  const baseFeet = gameMode === "rounds" ? 225 : FEET_LIGHT_R;
-  const rawFeetR = baseFeet + (1 - nf) * (gameMode === "rounds" ? 180 : 280);
-  const feetR = ads ? rawFeetR * 0.5 : rawFeetR; // ¡Modo mira reduce a la mitad el rango de visión!
+  const baseFeet = gameMode === "rounds" ? (player.downed ? 190 : (player.dead ? 390 : 225)) : (player.downed ? 140 : FEET_LIGHT_R);
+  const rawFeetR = baseFeet + (player.downed ? 0 : (1 - nf) * (gameMode === "rounds" ? 180 : 280));
+  const feetR = ads && !player.downed && !player.dead ? rawFeetR * 0.5 : rawFeetR;
   const feetG = fogCtx.createRadialGradient(fx, fy + 18, 12, fx, fy + 18, feetR);
   feetG.addColorStop(0, "rgba(0,0,0,0.95)"); feetG.addColorStop(1, "rgba(0,0,0,0)");
   fogCtx.fillStyle = feetG; fogCtx.beginPath(); fogCtx.arc(fx, fy + 18, feetR, 0, Math.PI * 2); fogCtx.fill();
 
-  const cAng = player.aimAngle + (player.injuries.head ? Math.sin(now * 0.008) * 0.07 : 0);
-  const range = getConeRange();
-  const halfAng = getConeHalfAngle();
-  const coneStrength = ads ? 0.96 : (0.42 + nf * 0.58); // En modo mira enfoca el haz
-  [{ s: halfAng + 0.14, p: 0.24, r: 1.04 }, { s: halfAng + 0.06, p: 0.52, r: 1.02 }, { s: halfAng, p: 1.0, r: 1.0 }].forEach((cp) => {
-    const rp = range * cp.r;
-    const pEff = cp.p * coneStrength;
-    const cg = fogCtx.createRadialGradient(fx, fy, 10, fx, fy, rp);
-    cg.addColorStop(0, `rgba(0,0,0,${pEff.toFixed(2)})`); cg.addColorStop(0.55, `rgba(0,0,0,${(pEff * 0.86).toFixed(2)})`);
-    cg.addColorStop(0.84, `rgba(0,0,0,${(pEff * 0.36).toFixed(2)})`); cg.addColorStop(1, "rgba(0,0,0,0)");
-    fogCtx.fillStyle = cg; fogCtx.beginPath(); fogCtx.moveTo(fx, fy); fogCtx.arc(fx, fy, rp, cAng - cp.s, cAng + cp.s); fogCtx.closePath(); fogCtx.fill();
-  });
+  if (!player.downed && !player.dead) {
+    const halfAng = getConeHalfAngle();
+    const coneStrength = ads ? 0.96 : (0.42 + nf * 0.58);
+    [{ s: halfAng + 0.14, p: 0.24, r: 1.04 }, { s: halfAng + 0.06, p: 0.52, r: 1.02 }, { s: halfAng, p: 1.0, r: 1.0 }].forEach((cp) => {
+      const rp = range * cp.r;
+      const pEff = cp.p * coneStrength;
+      const cg = fogCtx.createRadialGradient(fx, fy, 10, fx, fy, rp);
+      cg.addColorStop(0, `rgba(0,0,0,${pEff.toFixed(2)})`); cg.addColorStop(0.55, `rgba(0,0,0,${(pEff * 0.86).toFixed(2)})`);
+      cg.addColorStop(0.84, `rgba(0,0,0,${(pEff * 0.36).toFixed(2)})`); cg.addColorStop(1, "rgba(0,0,0,0)");
+      fogCtx.fillStyle = cg; fogCtx.beginPath(); fogCtx.moveTo(fx, fy); fogCtx.arc(fx, fy, rp, cAng - cp.s, cAng + cp.s); fogCtx.closePath(); fogCtx.fill();
+    });
+  }
   fogCtx.globalCompositeOperation = "source-over";
   ctx.drawImage(fogCanvas, 0, 0);
+
+  // ¡Dentro de un edificio en Solo: NO ves el exterior salvo a través de ventanas, puertas abiertas o brechas!
+  if (gameMode === "solo" && player.insideBuilding) {
+    const b = player.insideBuilding;
+    fogCtx.clearRect(0, 0, VIEW_W, VIEW_H);
+    fogCtx.globalCompositeOperation = "source-over";
+    fogCtx.fillStyle = "rgba(4, 6, 12, 0.97)";
+    fogCtx.fillRect(0, 0, VIEW_W, VIEW_H);
+    fogCtx.globalCompositeOperation = "destination-out";
+    fogCtx.fillStyle = "rgba(0,0,0,1)";
+    fogCtx.fillRect(b.x - cx - 4, b.y - cy - 4, b.w + 8, b.h + 8);
+    const cutOpening = (op, len) => {
+      const ocx = op.x + op.w / 2 - cx;
+      const ocy = op.y + op.h / 2 - cy;
+      const nx = op.nx ?? (op.side === "west" ? -1 : (op.side === "east" ? 1 : 0));
+      const ny = op.ny ?? (op.side === "north" ? -1 : (op.side === "south" ? 1 : 0));
+      if (nx === 0 && ny === 0) return;
+      const ang = Math.atan2(ny, nx);
+      const og = fogCtx.createRadialGradient(ocx, ocy, 8, ocx, ocy, len);
+      og.addColorStop(0, "rgba(0,0,0,1)");
+      og.addColorStop(0.62, "rgba(0,0,0,0.88)");
+      og.addColorStop(1, "rgba(0,0,0,0)");
+      fogCtx.fillStyle = og;
+      fogCtx.beginPath();
+      fogCtx.moveTo(ocx - ny * 26, ocy + nx * 26);
+      fogCtx.arc(ocx, ocy, len, ang - 0.56, ang + 0.56);
+      fogCtx.lineTo(ocx + ny * 26, ocy - nx * 26);
+      fogCtx.closePath();
+      fogCtx.fill();
+    };
+    if (b.windows) b.windows.forEach((wn) => cutOpening(wn, 250));
+    if (b.doors) b.doors.forEach((d) => { if (d.open || d.broken) cutOpening(d, 210); });
+    if (b.breaches) b.breaches.forEach((br) => cutOpening(br, 240));
+    fogCtx.globalCompositeOperation = "source-over";
+    ctx.drawImage(fogCanvas, 0, 0);
+  }
+
+  // ¡SEÑAL DE AUXILIO (VISIBLE SOBRE LA NIEBLA) PARA REANIMAR COMPAÑEROS CAÍDOS!
+  if (gameMode === "rounds") {
+    const pulseR = 1 + Math.sin(now * 0.0085) * 0.22;
+    Object.values(remotePeers).forEach((p) => {
+      if (!p.downed || p.dead) return;
+      const sx = p.x - cx, sy = p.y - cy - 28;
+      const otherFloor = (p.floor || 0) !== (player.floor || 0);
+      const distM = Math.max(1, Math.round(Math.hypot(p.x - player.x, p.y - player.y) / 28));
+      const inView = !otherFloor && sx >= 46 && sx <= VIEW_W - 46 && sy >= 46 && sy <= VIEW_H - 46;
+      if (inView) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(248, 113, 113, 0.9)";
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(sx, sy, 22 * pulseR, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "rgba(185, 28, 28, 0.92)";
+        ctx.beginPath(); ctx.arc(sx, sy - 30, 14, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(sx - 3, sy - 38, 6, 16);
+        ctx.fillRect(sx - 8, sy - 33, 16, 6);
+        ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
+        ctx.fillStyle = "#fef08a";
+        ctx.fillText(`REVIVIR · ${p.name}`, sx, sy - 50);
+        ctx.textAlign = "left";
+        ctx.restore();
+      } else {
+        // Flecha direccional en el borde de la pantalla apuntando al compañero caído
+        const ang = Math.atan2(p.y - player.y, p.x - player.x);
+        const pad = 56;
+        const ex = Math.max(pad, Math.min(VIEW_W - pad, VIEW_W / 2 + Math.cos(ang) * (VIEW_W / 2 - pad)));
+        const ey = Math.max(pad, Math.min(VIEW_H - pad, VIEW_H / 2 + Math.sin(ang) * (VIEW_H / 2 - pad)));
+        ctx.save();
+        ctx.translate(ex, ey);
+        ctx.fillStyle = `rgba(220, 38, 38, ${(0.78 + Math.sin(now * 0.01) * 0.22).toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(0, 0, 19 * pulseR * 0.92, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#fef08a"; ctx.lineWidth = 2; ctx.stroke();
+        ctx.save(); ctx.rotate(ang);
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath(); ctx.moveTo(26, 0); ctx.lineTo(15, -7); ctx.lineTo(15, 7); ctx.closePath(); ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(-3, -8, 6, 16);
+        ctx.fillRect(-8, -3, 16, 6);
+        ctx.font = "bold 9px monospace"; ctx.textAlign = "center";
+        ctx.fillStyle = "#fef08a";
+        const floorTag = otherFloor ? ((p.floor || 0) === 1 ? "▲ P2" : "▼ P1") : `${distM}m`;
+        ctx.fillText(`${p.name} · ${floorTag}`, 0, 30);
+        ctx.textAlign = "left";
+        ctx.restore();
+      }
+    });
+  }
 
   // Efecto visual de enfoque + línea láser en Modo Mira (clic derecho / botón MIRA)
   if (ads && !player.downed && !gameOver) {
@@ -3777,52 +4764,80 @@ function render(now) {
     ctx.fillStyle = "#fef08a";
     ctx.fillText(`Revisando... ${Math.max(0.1, searchTimer).toFixed(1)}s`, psx, by + 12);
     ctx.textAlign = "left";
+  } else if (searchingCrate && !paused && !gameOver) {
+    const prog = Math.max(0, Math.min(1, 1 - crateSearchTimer / CRATE_SEARCH_DURATION));
+    const bx = Math.round(psx - 74), by = Math.round(psy - 102);
+    ctx.fillStyle = "rgba(8, 12, 24, 0.92)";
+    ctx.fillRect(bx, by, 148, 26);
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(bx, by, 148, 26);
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(bx + 6, by + 16, 136, 6);
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(bx + 6, by + 16, Math.round(136 * prog), 6);
+    ctx.font = "bold 9px monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#fef9c3";
+    ctx.fillText(`Rebuscando munición... ${Math.max(0.1, crateSearchTimer).toFixed(1)}s`, psx, by + 12);
+    ctx.textAlign = "left";
   }
 
-  // Prompts de reanimación / holograma arma / arma suelo / estante / policía / puerta
-  if (!paused && !shelfModalOpen && !searchingShelf && !player.downed) {
+  // Prompts de reanimación / holograma arma / caja munición / arma suelo / estante / policía / puerta
+  if (!paused && !shelfModalOpen && !isSearchingShelf() && !player.downed && !player.dead) {
+    const eLbl = formatKeyLabel(keybinds.interact);
     const downedPeer = findNearestDownedPeer();
     if (gameMode === "rounds" && downedPeer) {
-      const txt = revivingTargetId ? `Reanimando ${Math.round(reviveProgress * 100)}%` : `Mantén [E] Reanimar a ${downedPeer.name}`;
+      const txt = revivingTargetId ? `Reanimando ${Math.round(reviveProgress * 100)}%` : `Mantén [${eLbl}] Reanimar a ${downedPeer.name}`;
       drawPromptBox(ctx, Math.round(downedPeer.x - cx), Math.round(downedPeer.y - cy - 38), txt, "#4ade80", "#dcfce7");
     } else if (gameMode === "rounds" && activeWallWeapon) {
       const def = WEAPON_CATALOG[activeWallWeapon.weaponId];
       const owned = player.ownedWeapons[activeWallWeapon.weaponId];
       const pxW = Math.round(activeWallWeapon.x - cx), pyW = Math.round(activeWallWeapon.y - cy - 34);
-      if (!owned) drawPromptBox(ctx, pxW, pyW, `[E] ${def.name} · ${def.price} pts`, def.color, "#e0f2fe");
+      if (!owned) drawPromptBox(ctx, pxW, pyW, `[${eLbl}] ${def.name} · ${def.price} pts`, def.color, "#e0f2fe");
       else {
         const curA = player.weaponId === activeWallWeapon.weaponId ? player.ammo : owned.ammo;
         const spent = curA < def.magSize || owned.mags < def.maxMags;
         const half = Math.ceil(def.price / 2);
-        drawPromptBox(ctx, pxW, pyW, spent ? `[E] Munición ${def.name} · ${half} pts` : `${def.name} llena`, "#4ade80", "#dcfce7");
+        drawPromptBox(ctx, pxW, pyW, spent ? `[${eLbl}] Munición ${def.name} · ${half} pts` : `${def.name} llena`, "#4ade80", "#dcfce7");
+      }
+    } else if (gameMode === "rounds" && activeAmmoCrate) {
+      const pxC = Math.round(activeAmmoCrate.x - cx), pyC = Math.round(activeAmmoCrate.y - cy - 28);
+      if (activeAmmoCrate.cd > 0) {
+        drawPromptBox(ctx, pxC, pyC, `Caja vacía (${Math.ceil(activeAmmoCrate.cd)}s)`, "#94a3b8", "#cbd5e1");
+      } else {
+        drawPromptBox(ctx, pxC, pyC, `[${eLbl}] Rebuscar munición`, "#facc15", "#fef9c3");
       }
     } else if (gameMode === "solo" && activeWorldWeapon) {
       const def = SOLO_WEAPONS[activeWorldWeapon.weaponId];
       if (def) {
         const owned = Object.prototype.hasOwnProperty.call(player.soloOwned, activeWorldWeapon.weaponId);
         const pxW = Math.round(activeWorldWeapon.x - cx), pyW = Math.round(activeWorldWeapon.y - cy - 26);
-        const label = owned && !def.melee ? `[E] Munición ${def.name} (+${def.bonusAmmo})` : `[E] Recoger ${def.name}`;
+        const label = owned && !def.melee ? `[${eLbl}] Munición ${def.name} (+${def.bonusAmmo})` : `[${eLbl}] Recoger ${def.name}`;
         drawPromptBox(ctx, pxW, pyW, label, def.color, "#f8fafc");
       }
     } else if (gameMode === "solo" && activeShelf) {
       const pxS = Math.round(activeShelf.x + activeShelf.w / 2 - cx), pyS = Math.round(activeShelf.y - cy - 12);
       const label = activeShelf.searched
-        ? (activeShelf.items && activeShelf.items.length > 0 ? `[E] Ver ${activeShelf.name}` : `[E] ${activeShelf.name} (vacío)`)
-        : `[E] Revisar ${activeShelf.name} (3s)`;
+        ? (activeShelf.items && activeShelf.items.length > 0 ? `[${eLbl}] Ver ${activeShelf.name}` : `[${eLbl}] ${activeShelf.name} (vacío)`)
+        : `[${eLbl}] Revisar ${activeShelf.name} (3s)`;
       drawPromptBox(ctx, pxS, pyS, label, activeShelf.searched ? "#94a3b8" : "#fbbf24", activeShelf.searched ? "#cbd5e1" : "#fef08a");
     } else if (gameMode === "solo" && activePolice) {
       const pxP = Math.round(activePolice.x - cx), pyP = Math.round(activePolice.y - cy - 26);
-      drawPromptBox(ctx, pxP, pyP, `[E] Revisar policía (+${activePolice.ammo} balas)`, "#60a5fa", "#dbeafe");
+      drawPromptBox(ctx, pxP, pyP, `[${eLbl}] Revisar policía (+${activePolice.ammo} balas)`, "#60a5fa", "#dbeafe");
     } else if (activeDoor && !activeDoor.broken) {
       const pxD = Math.round(activeDoor.x + activeDoor.w / 2 - cx), pyD = Math.round(activeDoor.y - cy - 12);
-      if (gameMode === "rounds") drawPromptBox(ctx, pxD, pyD, `[E] ${activeDoor.name} · ${activeDoor.cost} pts`, "#4ade80", "#dcfce7");
+      if (gameMode === "rounds") {
+        const prefix = activeDoor.kind === "barricade" ? "Despejar " : "";
+        drawPromptBox(ctx, pxD, pyD, `[${eLbl}] ${prefix}${activeDoor.name} · ${activeDoor.cost} pts`, activeDoor.kind === "barricade" ? "#facc15" : "#4ade80", "#fef9c3");
+      }
       else {
-        const txt = activeDoor.locked ? "🔒 Cerrada · Dispárale" : (activeDoor.open ? "[E] Cerrar" : "[E] Abrir");
+        const txt = activeDoor.locked ? "🔒 Cerrada · Dispárale" : (activeDoor.open ? `[${eLbl}] Cerrar` : `[${eLbl}] Abrir`);
         drawPromptBox(ctx, pxD, pyD, txt, activeDoor.locked ? "#f87171" : "#5eead4", activeDoor.locked ? "#fecaca" : "#e0f2fe");
       }
     }
   }
-  if (!gameOver && !paused && !shelfModalOpen && !searchingShelf && !player.downed) drawAimReticle(ctx, mouse.sx, mouse.sy);
+  if (!gameOver && !paused && !shelfModalOpen && !isSearchingShelf() && !player.downed && !player.dead) drawAimReticle(ctx, mouse.sx, mouse.sy);
 }
 
 let lastTs = null, rafStarted = false;
@@ -3835,17 +4850,290 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
+// ---- SISTEMA DE AMIGOS E INVITACIONES DIRECTAS (SIN CÓDIGO DE SALA) ----
+const elBtnLobbyFriends = document.getElementById("btn-lobby-friends");
+const elAzFriendsBadge = document.getElementById("az-friends-badge");
+const elPauseFriendsBtn = document.getElementById("az-pause-friends-btn");
+const elAzFriendsModal = document.getElementById("az-friends-modal");
+const elBtnAzFriendsClose = document.getElementById("btn-az-friends-close");
+const elBtnAzFriendsCloseX = document.getElementById("btn-az-friends-close-x");
+const elAzFriendsMyCode = document.getElementById("az-friends-my-code");
+const elBtnAzCopyFriendCode = document.getElementById("btn-az-copy-friend-code");
+const elAzFriendsAddForm = document.getElementById("az-friends-add-form");
+const elAzFriendsAddCode = document.getElementById("az-friends-add-code");
+const elAzFriendsAddAlias = document.getElementById("az-friends-add-alias");
+const elAzFriendsAddErr = document.getElementById("az-friends-add-err");
+const elAzFriendsReqHead = document.getElementById("az-friends-req-head");
+const elAzFriendsReqCount = document.getElementById("az-friends-req-count");
+const elAzFriendsReqList = document.getElementById("az-friends-req-list");
+const elAzFriendsListCount = document.getElementById("az-friends-list-count");
+const elAzFriendsList = document.getElementById("az-friends-list");
+const elAzFriendsNetStatus = document.getElementById("az-friends-net-status");
+const elBtnAzFriendsOnline = document.getElementById("btn-az-friends-online");
+const elAzInviteToast = document.getElementById("az-invite-toast");
+const elAzInviteToastMsg = document.getElementById("az-invite-toast-msg");
+const elBtnAzInviteAccept = document.getElementById("btn-az-invite-accept");
+const elBtnAzInviteIgnore = document.getElementById("btn-az-invite-ignore");
+
+let pendingAzInvite = null;
+function showAzInviteToast(inv) {
+  pendingAzInvite = inv;
+  if (!elAzInviteToast || !elAzInviteToastMsg) return;
+  const mapName = inv.mapId === "mall" ? "Centro comercial" : "La mansión";
+  elAzInviteToastMsg.innerHTML = `<strong>${escapeHtml(inv.fromName)}</strong> te invita a <strong>${mapName}</strong> (sin código)`;
+  elAzInviteToast.classList.remove("hidden");
+  ensureAudio();
+  playTone("triangle", 520, 740, 0.14, 0.08);
+}
+function hideAzInviteToast() {
+  pendingAzInvite = null;
+  if (elAzInviteToast) elAzInviteToast.classList.add("hidden");
+}
+function joinInvitedRoomDirect(roomCode, mapId) {
+  const cleanRoom = String(roomCode || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 7);
+  if (cleanRoom.length !== 7) return;
+  const cleanMap = mapId === "mall" ? "mall" : "mansion";
+  survivorName = (getSavedPlayerName() || "Superviviente").slice(0, 16);
+  selectedMpMap = cleanMap;
+  hideAllScreens();
+  showGameHUD(false);
+  gameMode = "lobby";
+  if (elLobbyNameInput) elLobbyNameInput.value = survivorName;
+  if (elLobbyMapLbl) elLobbyMapLbl.textContent = cleanMap === "mall" ? "Centro comercial" : "La mansión";
+  document.querySelectorAll("[data-mp-map]").forEach((b) => b.classList.toggle("active", b.dataset.mpMap === cleanMap));
+  if (elLobbyScreen) elLobbyScreen.classList.remove("hidden", "cinematic");
+  startLobbyMusic();
+  if (lobby) {
+    lobby.setMap(cleanMap);
+    lobby.joinRoom(survivorName, cleanRoom);
+  }
+  azFriends.setPresence({ status: "lobby", roomCode: cleanRoom, mapId: cleanMap });
+}
+
+function renderAzFriendsUI(state) {
+  if (elAzFriendsMyCode) elAzFriendsMyCode.textContent = state.myCode;
+  if (elAzFriendsBadge) {
+    elAzFriendsBadge.textContent = String(state.pendingCount || 0);
+    elAzFriendsBadge.classList.toggle("hidden", !state.pendingCount);
+  }
+  if (elAzFriendsNetStatus) {
+    if (state.onlineReady) elAzFriendsNetStatus.textContent = "🟢 Online + local activo";
+    else if (state.peerConnecting) elAzFriendsNetStatus.textContent = "⏳ Conectando online...";
+    else elAzFriendsNetStatus.textContent = "🟡 Canal local activo";
+  }
+  if (elBtnAzFriendsOnline) {
+    elBtnAzFriendsOnline.classList.toggle("hidden", !!state.onlineReady);
+    elBtnAzFriendsOnline.disabled = !!state.peerConnecting;
+  }
+
+  if (elAzFriendsReqHead && elAzFriendsReqList && elAzFriendsReqCount) {
+    const hasReqs = state.requests.length > 0;
+    elAzFriendsReqHead.classList.toggle("hidden", !hasReqs);
+    elAzFriendsReqList.classList.toggle("hidden", !hasReqs);
+    elAzFriendsReqCount.textContent = String(state.requests.length);
+    elAzFriendsReqList.innerHTML = "";
+    state.requests.forEach((r) => {
+      const li = document.createElement("li");
+      li.className = "az-friends-row";
+      li.innerHTML = `
+        <div class="az-fr-info">
+          <span class="az-fr-dot online"></span>
+          <div class="az-fr-txt">
+            <strong>${escapeHtml(r.name)}</strong>
+            <span>${escapeHtml(r.code)}</span>
+          </div>
+        </div>
+        <div class="az-fr-actions">
+          <button type="button" class="az-fr-btn ok" data-az-req-accept="${escapeHtml(r.code)}">Aceptar</button>
+          <button type="button" class="az-fr-btn danger" data-az-req-reject="${escapeHtml(r.code)}">✕</button>
+        </div>`;
+      elAzFriendsReqList.appendChild(li);
+    });
+  }
+
+  if (elAzFriendsList && elAzFriendsListCount) {
+    elAzFriendsListCount.textContent = String(state.friends.length);
+    elAzFriendsList.innerHTML = "";
+    if (!state.friends.length) {
+      elAzFriendsList.innerHTML = `<li class="az-friends-empty">Añade el código <strong>ZW-XXXXX</strong> de tus amigos para invitarlos con un clic.</li>`;
+      return;
+    }
+    state.friends.forEach((f) => {
+      const li = document.createElement("li");
+      li.className = "az-friends-row";
+      const stLabel = f.status === "lobby"
+        ? (f.roomCode ? "En sala A-Z" : "En lobby")
+        : f.status === "playing"
+          ? "En partida"
+          : f.status === "online"
+            ? "En línea"
+            : "Desconectado";
+      const joinBtn = (f.roomCode && f.roomCode.length === 7 && f.roomCode !== currentRoomCode)
+        ? `<button type="button" class="az-fr-btn" data-az-fr-join="${escapeHtml(f.roomCode)}" data-az-fr-map="${escapeHtml(f.mapId || "mansion")}">Unirse</button>`
+        : "";
+      li.innerHTML = `
+        <div class="az-fr-info">
+          <span class="az-fr-dot ${escapeHtml(f.status)}"></span>
+          <div class="az-fr-txt">
+            <strong>${escapeHtml(f.name)}</strong>
+            <span>${escapeHtml(f.code)} · ${stLabel}</span>
+          </div>
+        </div>
+        <div class="az-fr-actions">
+          ${joinBtn}
+          <button type="button" class="az-fr-btn ok" data-az-fr-invite="${escapeHtml(f.code)}">Invitar</button>
+          <button type="button" class="az-fr-btn danger" data-az-fr-remove="${escapeHtml(f.code)}" title="Eliminar">✕</button>
+        </div>`;
+      elAzFriendsList.appendChild(li);
+    });
+  }
+}
+
+const azFriends = new FriendsService({
+  name: survivorName || "Superviviente",
+  status: "online",
+  onChange: renderAzFriendsUI,
+  onInvite: showAzInviteToast,
+  onToast: (t) => showSpecialAlert(t, 2.6)
+});
+
+function syncFriendsPresence() {
+  const st = gameMode === "rounds" ? "playing" : (gameMode === "lobby" ? "lobby" : "online");
+  azFriends.setPresence({ status: st, roomCode: currentRoomCode || "", mapId: selectedMpMap });
+  if (elPauseFriendsBtn) elPauseFriendsBtn.classList.toggle("hidden", gameMode !== "rounds" && gameMode !== "lobby");
+}
+
+function openAzFriendsModal(open) {
+  if (!elAzFriendsModal) return;
+  elAzFriendsModal.classList.toggle("hidden", !open);
+  if (open) {
+    if (elAzFriendsAddErr) elAzFriendsAddErr.textContent = "";
+    azFriends.setName((elLobbyNameInput ? elLobbyNameInput.value : "").trim() || survivorName || "Superviviente");
+    renderAzFriendsUI(azFriends.getState());
+    azFriends.connectOnline().catch(() => {});
+  }
+}
+
+async function inviteFriendDirect(friendCode) {
+  ensureAudio();
+  let roomCode = currentRoomCode;
+  if (!roomCode || roomCode.length !== 7) {
+    if (!lobby) return;
+    const nm = (elLobbyNameInput ? elLobbyNameInput.value : "").trim() || survivorName || "Superviviente";
+    survivorName = nm.slice(0, 16);
+    try { localStorage.setItem(STORAGE_SURV, survivorName); } catch {}
+    roomCode = await lobby.createRoom(survivorName);
+    currentRoomCode = roomCode;
+    lobby.setMap(selectedMpMap);
+  }
+  await azFriends.inviteFriend(friendCode, { roomCode, mapId: selectedMpMap, game: "az" });
+  syncFriendsPresence();
+}
+
+if (elBtnLobbyFriends) elBtnLobbyFriends.addEventListener("click", () => openAzFriendsModal(true));
+if (elPauseFriendsBtn) elPauseFriendsBtn.addEventListener("click", () => openAzFriendsModal(true));
+if (elBtnAzFriendsClose) elBtnAzFriendsClose.addEventListener("click", () => openAzFriendsModal(false));
+if (elBtnAzFriendsCloseX) elBtnAzFriendsCloseX.addEventListener("click", () => openAzFriendsModal(false));
+if (elAzFriendsModal) elAzFriendsModal.addEventListener("click", (e) => { if (e.target === elAzFriendsModal) openAzFriendsModal(false); });
+if (elBtnAzCopyFriendCode) {
+  elBtnAzCopyFriendCode.addEventListener("click", () => {
+    const code = azFriends.myCode;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).catch(() => {});
+    elBtnAzCopyFriendCode.textContent = "¡Copiado!";
+    setTimeout(() => { if (elBtnAzCopyFriendCode) elBtnAzCopyFriendCode.textContent = "Copiar"; }, 1400);
+  });
+}
+if (elBtnAzFriendsOnline) elBtnAzFriendsOnline.addEventListener("click", () => azFriends.connectOnline());
+if (elAzFriendsAddForm) {
+  elAzFriendsAddForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const res = azFriends.addFriendByCode(elAzFriendsAddCode ? elAzFriendsAddCode.value : "", elAzFriendsAddAlias ? elAzFriendsAddAlias.value : "");
+    if (!res.ok) {
+      if (elAzFriendsAddErr) elAzFriendsAddErr.textContent = res.error;
+      return;
+    }
+    if (elAzFriendsAddErr) elAzFriendsAddErr.textContent = "";
+    if (elAzFriendsAddCode) elAzFriendsAddCode.value = "";
+    if (elAzFriendsAddAlias) elAzFriendsAddAlias.value = "";
+  });
+}
+if (elAzFriendsReqList) {
+  elAzFriendsReqList.addEventListener("click", (e) => {
+    const acc = e.target.closest("[data-az-req-accept]");
+    const rej = e.target.closest("[data-az-req-reject]");
+    if (acc) azFriends.acceptRequest(acc.dataset.azReqAccept);
+    else if (rej) azFriends.rejectRequest(rej.dataset.azReqReject);
+  });
+}
+if (elAzFriendsList) {
+  elAzFriendsList.addEventListener("click", (e) => {
+    const inv = e.target.closest("[data-az-fr-invite]");
+    const jn = e.target.closest("[data-az-fr-join]");
+    const rm = e.target.closest("[data-az-fr-remove]");
+    if (inv) inviteFriendDirect(inv.dataset.azFrInvite);
+    else if (jn) { openAzFriendsModal(false); joinInvitedRoomDirect(jn.dataset.azFrJoin, jn.dataset.azFrMap); }
+    else if (rm) azFriends.removeFriend(rm.dataset.azFrRemove);
+  });
+}
+if (elBtnAzInviteAccept) {
+  elBtnAzInviteAccept.addEventListener("click", () => {
+    if (!pendingAzInvite) return;
+    const inv = pendingAzInvite;
+    hideAzInviteToast();
+    if (!unlocked) {
+      try {
+        sessionStorage.setItem("ziwhats_az_auth", "1");
+        sessionStorage.setItem("ziwhats_auto_join_room", inv.roomCode);
+        sessionStorage.setItem("ziwhats_auto_join_map", inv.mapId || "mansion");
+      } catch {}
+      unlockGame();
+    } else {
+      joinInvitedRoomDirect(inv.roomCode, inv.mapId);
+    }
+  });
+}
+if (elBtnAzInviteIgnore) elBtnAzInviteIgnore.addEventListener("click", () => hideAzInviteToast());
+setInterval(syncFriendsPresence, 4000);
+
+function checkPendingAutoJoin() {
+  let autoRoom = "", autoMap = "mansion";
+  try {
+    autoRoom = sessionStorage.getItem("ziwhats_auto_join_room") || "";
+    autoMap = sessionStorage.getItem("ziwhats_auto_join_map") || "mansion";
+    if (autoRoom) {
+      sessionStorage.removeItem("ziwhats_auto_join_room");
+      sessionStorage.removeItem("ziwhats_auto_join_map");
+    }
+  } catch {}
+  if (autoRoom && autoRoom.length === 7) {
+    joinInvitedRoomDirect(autoRoom, autoMap);
+    return true;
+  }
+  return false;
+}
+
 function unlockGame() {
   unlocked = true;
-  goToStartScreen();
+  azFriends.start(getSavedPlayerName() || survivorName || "Superviviente");
+  if (!checkPendingAutoJoin()) {
+    goToStartScreen();
+  }
   if (!rafStarted) { rafStarted = true; requestAnimationFrame(loop); }
 }
 
 function initAuthGate() {
   applyControlMode(controlMode);
   let authed = false;
-  try { authed = sessionStorage.getItem("ziwhats_az_auth") === "1"; } catch {}
-  if (authed) { unlockGame(); return; }
+  let hasAutoJoin = false;
+  try {
+    authed = sessionStorage.getItem("ziwhats_az_auth") === "1";
+    hasAutoJoin = (sessionStorage.getItem("ziwhats_auto_join_room") || "").length === 7;
+  } catch {}
+  if (authed || hasAutoJoin) {
+    if (hasAutoJoin) { try { sessionStorage.setItem("ziwhats_az_auth", "1"); } catch {} }
+    unlockGame();
+    return;
+  }
   gameMode = "auth";
   showGameHUD(false);
   if (elGate) elGate.classList.remove("hidden");
@@ -3864,3 +5152,4 @@ function initAuthGate() {
   }
 }
 initAuthGate();
+window.__AZ_BOOTED__ = true;

@@ -9,7 +9,7 @@ import {
   GRAPHICS_PRESETS, ARMOR_TINTS, AURA_STYLES, CAPE_STYLES,
   applyCosmeticsToFighter,
   STAGES, FIGHTERS, DIFFICULTY, getStoryDialogue
-} from "./data.js";
+} from "./data.js?v=20261227a";
 import {
   setSoundEnabled, setMusicEnabled, setPortalMusicVolume,
   startPortalMusic, stopPortalMusic, resumePortalMusicIfNeeded,
@@ -23,24 +23,24 @@ import {
   sfxHeavyStep, sfxColossusGrow, sfxFireBreath, sfxTitanFist,
   sfxThunderCrack, sfxIceFreeze, sfxIceShatter, sfxWindVortex,
   sfxDashBlink, sfxVoidCollapse
-} from "./audio.js";
+} from "./audio.js?v=20261227a";
 import {
   POSES, getIdlePose, clonePose, lerpPose, drawWarriorBody, drawAmericanoPortrait, drawElementalBackdrop,
   ARMOR_PART_KEYS, createDefaultArmorParts, createArmorPartDrop, getArmorStage, createArmorPieceDrops, drawDroppedArmorPiece,
   drawGiantSun, drawTitanFist, drawFireBreathCone, drawTornadoVortex,
   drawEarthPillars, drawVoidSingularity, drawTacticalCrosshair,
   drawSpeedLines, drawLightningBolt
-} from "./fighterRenderer.js";
+} from "./fighterRenderer.js?v=20261227a";
 import {
   drawStageScene, drawWeather, getStageRimColor,
   createStageDamage, addStageImpact
-} from "./stageRenderer.js";
-import { OnlineManager } from "./network.js";
+} from "./stageRenderer.js?v=20261227a";
+import { OnlineManager } from "./network.js?v=20261227a";
 import {
   STORY_ARMORS, STORY_SKILLS, STORY_ENEMIES, STORY_COMICS, STORY_MAP_NODES,
   REPLAY_DIALOGUES, LEVEL_TAUNTS, TAUNT_PORTRAITS,
   createInitialStorySave, loadStorySave, persistStorySave, clearStorySave
-} from "./storyData.js";
+} from "./storyData.js?v=20261227a";
 const STORAGE_FORGE_KEY = "palitos_war_forge_best_v1";
 const STORAGE_PLAYER_NAME_KEY = "ziwhats_player_name_v1";
 const $ = (id) => document.getElementById(id);
@@ -5489,4 +5489,5 @@ renderCosmeticsUI();
 renderRosterSelectors();
 showScreen("portal");
 handleIncomingCrtBoot();
+window.__PW_BOOTED__ = true;
 requestAnimationFrame(renderLoop);
