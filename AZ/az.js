@@ -3491,10 +3491,14 @@ function interactAction() {
     }
     const d = findNearestDoor();
     if (d && !d.open) {
+<<<<<<< HEAD
       if (d.kind === "rubble") {
         if (!touchInteractHeld) showSpecialAlert(controlMode === "joystick" ? "Mantén el botón E para excavar escombros (5s · 2.5s en equipo)" : "Mantén [E] para excavar escombros (5s · 2.5s en equipo)", 2.2);
         return;
       }
+=======
+      if (d.kind === "rubble") { showSpecialAlert("Mantén [E] para excavar escombros (5s · 2.5s en equipo)", 2.2); return; }
+>>>>>>> d7d10f04faf81cb600aca4621226403d7baf827f
       if (points < d.cost) { playDryClick(); showSpecialAlert(`Necesitas ${d.cost} pts`); return; }
       points -= d.cost;
       onRoundsDoorOpened(d);
@@ -3974,11 +3978,15 @@ window.addEventListener("keydown", (e) => {
   }
 });
 window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
+<<<<<<< HEAD
 window.addEventListener("blur", () => {
   keys.clear(); mouse.down = false; adsHeld = false; adsProgress = 0; touchFireHeld = false; canvasAimPointerId = null;
   touchInteractHeld = false; touchInteractPointerId = null;
   if (elTbtnDoor) elTbtnDoor.classList.remove("active");
 });
+=======
+window.addEventListener("blur", () => { keys.clear(); mouse.down = false; adsHeld = false; adsProgress = 0; touchFireHeld = false; canvasAimPointerId = null; });
+>>>>>>> d7d10f04faf81cb600aca4621226403d7baf827f
 
 function updateMousePos(e) {
   const r = canvas.getBoundingClientRect();
@@ -4056,6 +4064,7 @@ if (elTbtnRun) {
     elTbtnRun.setAttribute("aria-pressed", String(touchRunToggle));
   });
 }
+<<<<<<< HEAD
 if (elTbtnDoor) {
   const releaseDoorHold = (e) => {
     if (e && touchInteractPointerId !== null && e.pointerId !== touchInteractPointerId) return;
@@ -4095,6 +4104,9 @@ if (elTbtnDoor) {
     interactAction();
   });
 }
+=======
+if (elTbtnDoor) elTbtnDoor.addEventListener("click", () => { ensureAudio(); interactAction(); });
+>>>>>>> d7d10f04faf81cb600aca4621226403d7baf827f
 if (elTbtnGrenade) elTbtnGrenade.addEventListener("click", () => { ensureAudio(); throwGrenade(); });
 if (elTbtnReload) elTbtnReload.addEventListener("click", () => { ensureAudio(); startReload(); });
 if (elTbtnSwap) elTbtnSwap.addEventListener("click", () => { ensureAudio(); toggleSoloWeapon(); });
@@ -4647,7 +4659,11 @@ function update(dt) {
   if (gameMode === "rounds" && !player.downed && !player.dead && !isSearchingShelf()) {
     const downedPeer = findNearestDownedPeer();
     const injuredPeer = !downedPeer ? findNearestInjuredPeer() : null;
+<<<<<<< HEAD
     const holdingInteract = keys.has(keybinds.interact) || touchInteractHeld;
+=======
+    const holdingInteract = keys.has(keybinds.interact);
+>>>>>>> d7d10f04faf81cb600aca4621226403d7baf827f
     if (downedPeer && holdingInteract) {
       revivingTargetId = downedPeer.id;
       helpingPeerId = null; helpProgress = 0;
