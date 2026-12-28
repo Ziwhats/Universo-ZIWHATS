@@ -2429,8 +2429,56 @@ body.mode-joystick.mode-rounds .az-holo-panel {
 .az-load-fill {
   width: 0%;
   height: 100%;
-  background: linear-gradient(90deg, #14532d, #22c55e, #86efac);
+  background: linear-gradient(90deg, #1e3a4c, #4f8fae, #a8d8ea);
   transition: width 120ms ease-out;
+}
+/* Enemigo gigante y tenue detrás del consejo (pixel art "3D") */
+.az-load-monster {
+  position: absolute;
+  left: 50%;
+  bottom: -4vh;
+  height: 112vh;
+  width: auto;
+  max-width: none;
+  transform: translateX(-50%) scale(1);
+  transform-origin: 50% 85%;
+  opacity: 0;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 1;
+  filter: saturate(0.7) contrast(1.08) brightness(0.9);
+  -webkit-mask-image: radial-gradient(ellipse 62% 70% at 50% 46%, #000 40%, transparent 100%);
+  mask-image: radial-gradient(ellipse 62% 70% at 50% 46%, #000 40%, transparent 100%);
+  transition: opacity 1.4s ease;
+}
+.az-load-monster.show {
+  opacity: 0.36;
+  animation: azMonsterBreath 6.5s ease-in-out infinite, azMonsterFlicker 5.3s steps(1) infinite;
+}
+@keyframes azMonsterBreath {
+  0%, 100% { transform: translateX(-50%) scale(1); }
+  50% { transform: translateX(-50%) scale(1.035) translateY(-0.6vh); }
+}
+@keyframes azMonsterFlicker {
+  0%, 100% { filter: saturate(0.7) contrast(1.08) brightness(0.9); }
+  46% { filter: saturate(0.7) contrast(1.08) brightness(0.9); }
+  47% { filter: saturate(0.5) contrast(1.2) brightness(0.55); }
+  49% { filter: saturate(0.7) contrast(1.08) brightness(1.08); }
+  51% { filter: saturate(0.7) contrast(1.08) brightness(0.9); }
+}
+.az-load-continue {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #cfe8f5;
+  text-shadow: 0 0 10px rgba(120, 190, 230, 0.6);
+  animation: azContinuePulse 1.4s ease-in-out infinite;
+}
+@keyframes azContinuePulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
 }
 .az-fs-corner {
   position: fixed;

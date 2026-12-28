@@ -4,148 +4,149 @@
 // Zombies tradicionales (8 direcciones, brazos extendidos, tambaleo, dormidos + animación de mordida/golpe)
 // 4 Zombies especiales anatómicos (Bruto/Tank con golpe que lanza lejos, Desollado, Astado, Acechador) + ataque
 
-export const SPRITE_SIZE = 124;
+export const SPRITE_SIZE = 160;
+const BASE_SCALE = SPRITE_SIZE / 124;
 export const DIRS_8 = [
   "right", "down_right", "down", "down_left",
   "left", "up_left", "up", "up_right"
 ];
 
 export const PAL = {
-  outline: "#090b16",
-  void: "#0c0e1d",
-  // Paleta Miraflores frío/índigo/teal + ámbar/coral
-  roadDeep: "#13162a",
-  roadBase: "#1c2438",
-  roadTile: "#25334a",
-  roadSpeck: "#2f4159",
-  roadCrack: "#0d0f1d",
-  lane: "#51808a",
-  laneFade: "#33525c",
-  crosswalk: "#4f7e87",
-  medianGreen: "#234744",
-  medianHi: "#35665d",
-  stoneDark: "#1f3a45",
-  stoneMid: "#2c5461",
-  stoneHi: "#40717c",
-  stoneSeam: "#121b28",
-  pizzaBrickA: "#452834",
-  pizzaBrickB: "#36202b",
-  pizzaBrickHi: "#613946",
-  curbTop: "#5c8f99",
-  curbFace: "#1b2938",
-  grassDark: "#183333",
-  grassMid: "#244a46",
-  grassHi: "#33665c",
-  grassTip: "#468070",
-  // Interiores
-  floorTileA: "#2a3347",
-  floorTileB: "#21293a",
-  floorWoodA: "#3d2c29",
-  floorWoodB: "#2f2221",
-  floorChurch: "#342d42",
-  floorPizzaA: "#3e2b2e",
-  floorPizzaB: "#2d1f22",
-  // Edificios
-  roofDeep: "#111222",
-  roofMid: "#1c1f34",
-  roofEdge: "#39616f",
-  wallDeep: "#16162a",
-  wallMid: "#242642",
-  wallAlt: "#2d2342",
-  wallHi: "#43707d",
-  wallCoral: "#7a3b4c",
-  churchStone: "#3a3f54",
-  churchHi: "#616c85",
-  churchGold: "#e0aa52",
-  shutterDark: "#141526",
-  shutterMid: "#252945",
-  shutterHi: "#3c4766",
-  winFrame: "#0d0e1c",
-  winGlass: "#1e3a4a",
-  winWarm: "#e07b42",
-  winWarmHi: "#ffd166",
-  puddleDark: "#1a3142",
-  puddleMid: "#2d596d",
-  puddleHi: "#72b6c2",
-  lampDark: "#101222",
-  lampMid: "#282b47",
-  lampWarm: "#ff9e42",
-  lampCore: "#fff2bd",
-  // Jugador (proporción humana, piel trigueña cálida, corte honguito natural)
-  skinL: "#dba777",
-  skinM: "#b87e4e",
-  skinD: "#7f4f2b",
-  hairD: "#131521",
-  hairM: "#23283d",
-  hairH: "#3d4a6b",
-  hairRim: "#5c7496",
-  jacketH: "#5f9eb2",
-  jacketM: "#346275",
-  jacketD: "#1d3a49",
-  jacketRim: "#85c7d4",
-  scarfL: "#a7cfd8",
-  scarfM: "#588292",
-  scarfD: "#2c4552",
-  shirt: "#dde8ee",
-  pantsH: "#42536e",
-  pantsM: "#273047",
-  pantsD: "#161c2e",
-  bootD: "#0e121e",
-  bootM: "#21293f",
-  bootH: "#4c6180",
-  packD: "#161d2e",
-  packM: "#2d3f57",
-  packH: "#4f6f8f",
-  gunD: "#0e1320",
-  gunM: "#36455c",
-  gunH: "#a6bdd1",
-  eye: "#0d111c",
-  eyeGlint: "#e0f7ff",
-  // Zombie tradicional
-  zSkinL: "#98b093",
-  zSkinM: "#6b826d",
-  zSkinD: "#425444",
-  zClothH: "#434c6b",
-  zCloth: "#2c3147",
-  zClothD: "#191c2b",
-  zJeans: "#212638",
-  zStain: "#6e1c2b",
-  zEye: "#e8f5a2",
-  // Tank / Bruto Musgoso
-  hulkL: "#afc299",
-  hulkM: "#7e9470",
-  hulkD: "#495942",
-  hulkMoss: "#8c7a3e",
-  hulkBlood: "#96201a",
-  hulkBloodD: "#4d0f10",
-  hulkEye: "#fde047",
+  outline: "#07090e",
+  void: "#070a0f",
+  // Paleta fría desaturada (inspirada en Holstin, Desecrated Light y Vlad Bacescu)
+  roadDeep: "#0e1217",
+  roadBase: "#151a21",
+  roadTile: "#1e252e",
+  roadSpeck: "#29313b",
+  roadCrack: "#090c10",
+  lane: "#6c7782",
+  laneFade: "#3d464f",
+  crosswalk: "#7c8894",
+  medianGreen: "#2b382c",
+  medianHi: "#40523d",
+  stoneDark: "#242b31",
+  stoneMid: "#333c44",
+  stoneHi: "#4a5660",
+  stoneSeam: "#12161a",
+  pizzaBrickA: "#3c2a2c",
+  pizzaBrickB: "#2d2023",
+  pizzaBrickHi: "#543c3e",
+  curbTop: "#6a7682",
+  curbFace: "#1d2329",
+  grassDark: "#1f2a22",
+  grassMid: "#2b382b",
+  grassHi: "#3d4e38",
+  grassTip: "#566a4a",
+  // Interiores fríos con madera desaturada y losetas gastadas
+  floorTileA: "#2b3238",
+  floorTileB: "#22282d",
+  floorWoodA: "#3b302a",
+  floorWoodB: "#2c231f",
+  floorChurch: "#2d2b35",
+  floorPizzaA: "#392c2b",
+  floorPizzaB: "#2b2121",
+  // Edificios desgastados (concreto/ladrillo húmedo)
+  roofDeep: "#0f1318",
+  roofMid: "#1d232a",
+  roofEdge: "#4c5a67",
+  wallDeep: "#14181e",
+  wallMid: "#262e36",
+  wallAlt: "#312c34",
+  wallHi: "#5a6875",
+  wallCoral: "#6e4042",
+  churchStone: "#3a3f47",
+  churchHi: "#666e7a",
+  churchGold: "#c99b4d",
+  shutterDark: "#12161b",
+  shutterMid: "#232a32",
+  shutterHi: "#414c58",
+  winFrame: "#0b0f14",
+  winGlass: "#2b4759",
+  winWarm: "#d97b38",
+  winWarmHi: "#f5c26b",
+  puddleDark: "#15212b",
+  puddleMid: "#284152",
+  puddleHi: "#6ea4bf",
+  lampDark: "#0e1217",
+  lampMid: "#262e38",
+  lampWarm: "#f59d45",
+  lampCore: "#fff0bf",
+  // Jugador (piel trigueña cálida contrastando contra entorno frío, corte honguito natural)
+  skinL: "#d9a679",
+  skinM: "#b57c4f",
+  skinD: "#784c2b",
+  hairD: "#111319",
+  hairM: "#212530",
+  hairH: "#3a4357",
+  hairRim: "#7892ab",
+  jacketH: "#5a8294",
+  jacketM: "#355363",
+  jacketD: "#1b2e3a",
+  jacketRim: "#8cb8cc",
+  scarfL: "#a9bfc9",
+  scarfM: "#58717e",
+  scarfD: "#2a3b45",
+  shirt: "#d6dee3",
+  pantsH: "#434f61",
+  pantsM: "#29313f",
+  pantsD: "#151a24",
+  bootD: "#0c0f15",
+  bootM: "#1e242e",
+  bootH: "#4d5c6e",
+  packD: "#161b22",
+  packM: "#2f3942",
+  packH: "#566673",
+  gunD: "#0d1117",
+  gunM: "#37414c",
+  gunH: "#a9bac9",
+  eye: "#0b0f14",
+  eyeGlint: "#e2f1ff",
+  // Zombie tradicional (ceniza cadavérica + ropa rasgada fría)
+  zSkinL: "#9aa592",
+  zSkinM: "#6c7869",
+  zSkinD: "#3f4940",
+  zClothH: "#4c5463",
+  zCloth: "#2d333d",
+  zClothD: "#171b22",
+  zJeans: "#222833",
+  zStain: "#611f28",
+  zEye: "#e6f299",
+  // Tank / Bruto Musgoso (inspirado en ref_7)
+  hulkL: "#99a690",
+  hulkM: "#667360",
+  hulkD: "#3a4237",
+  hulkMoss: "#6e6942",
+  hulkBlood: "#782022",
+  hulkBloodD: "#3d0e11",
+  hulkEye: "#ff4d4d",
   // Coloso Desollado
-  flayL: "#cc4835",
-  flayM: "#91291d",
-  flayD: "#4a1410",
-  flayBone: "#cfc5b6",
-  flayBoneD: "#7d7366",
-  flayInner: "#3b0d14",
+  flayL: "#b34538",
+  flayM: "#782620",
+  flayD: "#3d1212",
+  flayBone: "#d4ccc0",
+  flayBoneD: "#7a7369",
+  flayInner: "#290b0f",
   // Acechador Carmesí
-  crawlL: "#e65373",
-  crawlM: "#a82a4a",
-  crawlD: "#52142d",
-  crawlTeeth: "#eee5c8",
+  crawlL: "#c9465f",
+  crawlM: "#822337",
+  crawlD: "#3d101c",
+  crawlTeeth: "#e3dcc8",
   // Infectado Astado
-  hornL: "#d4c9a1",
-  hornM: "#9e8b67",
-  hornD: "#5c262a",
-  hornBlood: "#4a0e18",
-  hornCloth: "#6f7564",
-  hornNail: "#9eb3bd",
-  // Mutante Demonio (Sons of the Forest reference: arched pale taupe mutant)
-  demonL: "#d6c3b6",
-  demonM: "#aa9487",
-  demonD: "#6e5c54",
-  demonDeep: "#423430",
-  demonBone: "#eaded4",
-  demonEye: "#edeae2",
-  demonMouth: "#36181a"
+  hornL: "#bab29e",
+  hornM: "#7e7562",
+  hornD: "#453130",
+  hornBlood: "#381218",
+  hornCloth: "#565e55",
+  hornNail: "#8fa2b0",
+  // Mutante Demonio (inspirado en ref_8: pálido espectral frío)
+  demonL: "#cfd6dc",
+  demonM: "#98a4ad",
+  demonD: "#5f6b75",
+  demonDeep: "#323b42",
+  demonBone: "#e6edf2",
+  demonEye: "#f1f7fc",
+  demonMouth: "#1d1a21"
 };
 
 function hash(x, y) {
@@ -162,6 +163,41 @@ function makeCanvas(w = SPRITE_SIZE, h = SPRITE_SIZE) {
   const g = c.getContext("2d");
   g.imageSmoothingEnabled = false;
   return [c, g];
+}
+
+// Post-procesado pixel art 160x160: añade contorno de luz fría (rim light), grano sutil y oclusión inferior!
+function applySpriteAtmosphere(canvas, rimRGB = [148, 198, 224], rimAlpha = 0.52, grimeAmt = 10) {
+  const w = canvas.width, h = canvas.height;
+  const g = canvas.getContext("2d");
+  const img = g.getImageData(0, 0, w, h);
+  const d = img.data;
+  const alphaAt = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? 0 : d[(y * w + x) * 4 + 3];
+  for (let y = 1; y < h - 1; y++) {
+    const footShade = y > h * 0.72 ? (y - h * 0.72) / (h * 0.28) : 0;
+    for (let x = 1; x < w - 1; x++) {
+      const idx = (y * w + x) * 4;
+      const a = d[idx + 3];
+      if (a < 20) continue;
+      // 1) Rim light fría en bordes superiores/izquierdos dentro de la silueta (sin manchar el outline exterior)
+      const isEdgeTopLeft = alphaAt(x - 1, y) < 20 || alphaAt(x, y - 1) < 20 || alphaAt(x - 2, y) < 20;
+      const isInnerLit = !isEdgeTopLeft && (alphaAt(x - 2, y) < 20 || alphaAt(x, y - 2) < 20 || alphaAt(x - 1, y - 1) < 20);
+      if (isInnerLit || (isEdgeTopLeft && (d[idx] + d[idx + 1] + d[idx + 2]) > 45)) {
+        const k = isInnerLit ? rimAlpha * 0.65 : rimAlpha;
+        d[idx]     = Math.min(255, Math.round(d[idx]     + (rimRGB[0] - d[idx])     * k));
+        d[idx + 1] = Math.min(255, Math.round(d[idx + 1] + (rimRGB[1] - d[idx + 1]) * k));
+        d[idx + 2] = Math.min(255, Math.round(d[idx + 2] + (rimRGB[2] - d[idx + 2]) * k));
+      } else {
+        // 2) Micro-dithering/textura orgánica tipo pixel-art survival
+        const n = (hash(x * 3, y * 5) - 0.5) * grimeAmt;
+        const ao = 1 - footShade * 0.24;
+        d[idx]     = Math.max(0, Math.min(255, Math.round((d[idx] + n) * ao)));
+        d[idx + 1] = Math.max(0, Math.min(255, Math.round((d[idx + 1] + n) * ao)));
+        d[idx + 2] = Math.max(0, Math.min(255, Math.round((d[idx + 2] + n + footShade * 3) * ao)));
+      }
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return canvas;
 }
 
 function R(g, x, y, w, h, c) {
@@ -355,7 +391,8 @@ function drawPlayerHuman124(g, dir, mode, phase) {
   const isDownDiag = baseDir === "down_right";
 
   g.save();
-  if (mirror) { g.translate(SPRITE_SIZE, 0); g.scale(-1, 1); }
+  g.scale(BASE_SCALE, BASE_SCALE);
+  if (mirror) { g.translate(124, 0); g.scale(-1, 1); }
 
   let bob = 0, lean = 0, strideL = 0, strideR = 0, armSwL = 0, armSwR = 0, scarfTail = 0;
   if (mode === "idle") {
@@ -518,7 +555,8 @@ function drawZombieHuman124(g, dir, phase, mode = "walk") {
   const isDownDiag = baseDir === "down_right";
 
   g.save();
-  if (mirror) { g.translate(SPRITE_SIZE, 0); g.scale(-1, 1); }
+  g.scale(BASE_SCALE, BASE_SCALE);
+  if (mirror) { g.translate(124, 0); g.scale(-1, 1); }
 
   if (mode === "sleep") {
     // Cuerpo humano tendido / dormido en el asfalto
@@ -555,23 +593,30 @@ function drawZombieHuman124(g, dir, phase, mode = "walk") {
     limb(g, cx - 4 - st * 0.55, hipY + 23, cx - 6 - st * 0.9, footY - 6, 8, PAL.zClothD);
     limb(g, cx + 1, hipY, cx + 2 + st * 0.55, hipY + 23, 9, PAL.zJeans, PAL.zClothH, PAL.zClothD);
     limb(g, cx + 2 + st * 0.55, hipY + 23, cx + 3 + st * 0.9, footY - 6, 8, PAL.zJeans);
+    R(g, cx - 9 - st * 0.9, footY - 7, 10, 5, PAL.bootD);
+    R(g, cx + 1 + st * 0.9, footY - 7, 11, 5, PAL.bootM);
 
     // Brazo trasero extendido recto / golpeando / braceando
     const reachB = isAtk ? (phase % 2 === 0 ? 36 : 22) : (isRun ? 24 + (phase % 2 === 0 ? 10 : -8) : 28);
     limb(g, cx + 3, shoulderY + 2, cx + reachB, shoulderY + (isAtk ? -2 : (isRun ? (phase % 2 === 0 ? -6 : 12) : 1)), 7, PAL.zClothD);
     R(g, cx + reachB - 2, shoulderY + (isRun ? (phase % 2 === 0 ? -9 : 8) : -3), 7, 6, PAL.zSkinD);
 
-    // Torso encorvado, joroba y desgarraduras con costillas
+    // Torso encorvado, joroba, ropa hecha jirones y costillas expuestas
     R(g, cx - 10, shoulderY - 3, 19, 34, PAL.outline);
     R(g, cx - 8, shoulderY - 1, 15, 30, PAL.zCloth);
     R(g, cx - 6, shoulderY + 1, 11, 2, PAL.zClothH);
-    R(g, cx + 1, shoulderY + 7, 6, 9, PAL.zStain);
-    R(g, cx + 2, shoulderY + 9, 4, 1, "#d8cfc2");
-    R(g, cx + 2, shoulderY + 12, 4, 1, "#d8cfc2");
+    R(g, cx - 9, shoulderY + 27, 4, 6, PAL.zClothD);
+    R(g, cx - 3, shoulderY + 28, 3, 5, PAL.zCloth);
+    R(g, cx + 4, shoulderY + 27, 4, 6, PAL.zClothD);
+    R(g, cx + 1, shoulderY + 7, 6, 10, PAL.zStain);
+    R(g, cx + 2, shoulderY + 8, 4, 1, "#d8d4c8");
+    R(g, cx + 2, shoulderY + 11, 4, 1, "#c8c4b8");
+    R(g, cx + 2, shoulderY + 14, 3, 1, "#b8b4a8");
     R(g, cx - 6, shoulderY + 18, 6, 8, PAL.zClothD);
 
-    // Cabeza echada hacia adelante (¡en mordida o carrera se adelanta!)
+    // Cabeza echada hacia adelante con brillo tenue en ojo
     drawHumanHead(g, cx + (isAtk ? 9 : (isRun ? 7 : 4)), headY, true, false, false, false, true);
+    R(g, cx + (isAtk ? 11 : (isRun ? 9 : 6)), headY - 2, 2, 2, PAL.zEye);
     if (isAtk || isRun) {
       const mx = cx + (isAtk ? 13 : 11);
       R(g, mx, headY + 2, 6, 6, PAL.outline);
@@ -579,13 +624,14 @@ function drawZombieHuman124(g, dir, phase, mode = "walk") {
       R(g, mx + 3, headY + 3, 2, 1, "#f1f5f9");
     }
 
-    // Brazo delantero LARGO extendido al frente con garras
+    // Brazo delantero LARGO extendido al frente con garras y goteo oscuro
     const reachF = isAtk ? (phase % 2 === 0 ? 40 : 24) : (isRun ? 32 + (phase % 2 === 0 ? -8 : 8) : 31);
     const fyArm = isAtk ? 10 : (isRun ? (phase % 2 === 0 ? 12 : -2) : 5);
     limb(g, cx + 3, shoulderY + 6, cx + reachF, shoulderY + fyArm, 8, PAL.zCloth, PAL.zClothH, PAL.zClothD);
     R(g, cx + reachF - 2, shoulderY + fyArm - 4, 8, 7, PAL.outline);
     R(g, cx + reachF - 1, shoulderY + fyArm - 3, 6, 5, PAL.zSkinM);
     R(g, cx + reachF + 4, shoulderY + fyArm - 2, 3, 2, PAL.zStain);
+    R(g, cx + reachF + 5, shoulderY + fyArm + 1, 2, 3, PAL.zSkinD);
   } else {
     if (isUp || isUpDiag) {
       const armLift = isRun ? (phase % 2 === 0 ? -18 : -10) : -16;
@@ -598,12 +644,19 @@ function drawZombieHuman124(g, dir, phase, mode = "walk") {
 
     R(g, cx - 14, shoulderY - 2, 28, 32, PAL.outline);
     R(g, cx - 12, shoulderY, 24, 28, PAL.zCloth);
-    R(g, cx - 6, shoulderY + 8, 12, 8, PAL.zStain);
-    R(g, cx - 4, shoulderY + 10, 8, 1, "#d8cfc2");
-    R(g, cx - 3, shoulderY + 13, 6, 1, "#d8cfc2");
+    R(g, cx - 12, shoulderY + 26, 5, 5, PAL.zClothD);
+    R(g, cx + 5, shoulderY + 26, 6, 6, PAL.zClothD);
+    R(g, cx - 6, shoulderY + 8, 12, 9, PAL.zStain);
+    R(g, cx - 4, shoulderY + 9, 8, 1, "#d8d4c8");
+    R(g, cx - 3, shoulderY + 12, 6, 1, "#c8c4b8");
+    R(g, cx - 2, shoulderY + 15, 4, 1, "#b8b4a8");
     R(g, cx + 3, shoulderY + 18, 6, 7, PAL.zClothD);
 
     drawHumanHead(g, cx, headY, false, isUp, isDownDiag, isUpDiag, true);
+    if (!isUp && !isUpDiag) {
+      R(g, cx - 5, headY - 2, 2, 2, PAL.zEye);
+      R(g, cx + 3, headY - 2, 2, 2, PAL.zEye);
+    }
     if ((isAtk || isRun) && !isUp) {
       R(g, cx - 4, headY + 2, 8, 6, PAL.outline);
       R(g, cx - 3, headY + 3, 6, 4, PAL.zStain);
@@ -621,27 +674,46 @@ function drawZombieHuman124(g, dir, phase, mode = "walk") {
   g.restore();
 }
 
-// ---- ESPECIAL 1: TANK / BRUTO MUSGOSO (MASA ENORME, EMPUJA LEJOS, TEMBLOR AL CAMINAR!) ----
+// ---- ESPECIAL 1: TANK / BRUTO MUSGOSO (INSPIRADO EN REF_7: CABLES/TENDONES + OJOS CARMESÍ!) ----
 function drawTank124(g, left, phase, isAtk) {
   g.save();
+  g.scale(BASE_SCALE, BASE_SCALE);
   if (left) { g.translate(124, 0); g.scale(-1, 1); }
   const tilt = isAtk ? (phase % 2 === 0 ? 0.16 : -0.1) : (phase === 0 ? -0.06 : (phase === 2 ? 0.06 : 0));
   const bob = phase % 2 === 0 ? 0 : 4;
   const st = phase === 0 ? -7 : (phase === 2 ? 7 : 0);
   g.translate(62, 118); g.rotate(tilt); g.translate(-62, -118);
 
+  // Tendones/cables colgando de la espalda masiva (estilo ref_7!)
+  g.strokeStyle = "#161d1c"; g.lineWidth = 2;
+  const sway = phase % 2 === 0 ? -3 : 3;
+  for (let i = 0; i < 5; i++) {
+    const sx = 24 + i * 11;
+    g.beginPath(); g.moveTo(sx, 22 + bob); g.quadraticCurveTo(sx - 8 + sway, 68 + bob, sx - 12 - i * 2 + sway, 108); g.stroke();
+  }
+
   // Piernas gruesas cortas humanas (centro de gravedad bajo de coloso)
   limb(g, 42, 78 + bob, 36 - st, 112, 16, PAL.zClothD);
   limb(g, 66, 78 + bob, 72 + st, 112, 16, PAL.zJeans, PAL.zClothH, PAL.zClothD);
 
-  // Espalda masiva y hombros descomunales (proporción Tank!)
+  // Espalda masiva, joroba ósea y hombros descomunales
   R(g, 16, 18 + bob, 78, 66, PAL.outline);
   R(g, 28, 10 + bob, 56, 20, PAL.outline);
   R(g, 20, 22 + bob, 70, 58, PAL.hulkM);
   R(g, 30, 14 + bob, 52, 22, PAL.hulkL);
   R(g, 20, 48 + bob, 24, 32, PAL.hulkD);
-  for (let i = 0; i < 24; i++) {
-    R(g, 24 + Math.floor(hash(i, 9) * 56), 24 + Math.floor(hash(i, 21) * 44) + bob, 6, 4, i % 2 === 0 ? PAL.hulkMoss : PAL.hulkD);
+  // Cresta espinal / protuberancias óseas en la joroba
+  for (let s = 0; s < 5; s++) {
+    R(g, 32 + s * 10, 9 + bob + (s % 2), 5, 5, PAL.flayBoneD);
+    R(g, 33 + s * 10, 9 + bob + (s % 2), 3, 2, PAL.flayBone);
+  }
+  for (let i = 0; i < 28; i++) {
+    R(g, 24 + Math.floor(hash(i, 9) * 56), 24 + Math.floor(hash(i, 21) * 44) + bob, 5, 4, i % 3 === 0 ? PAL.hulkMoss : (i % 3 === 1 ? PAL.hulkD : "#262e29"));
+  }
+  // Costillas oscuras expuestas en el pecho lateral
+  for (let r = 0; r < 3; r++) {
+    R(g, 58, 48 + r * 6 + bob, 14, 2, PAL.outline);
+    R(g, 60, 49 + r * 6 + bob, 10, 1, PAL.flayBoneD);
   }
 
   // Brazo trasero enorme
@@ -653,14 +725,18 @@ function drawTank124(g, left, phase, isAtk) {
     R(g, 11 + st, 92 + bob, 18, 18, PAL.hulkBlood);
   }
 
-  // Cabeza PEQUEÑA hundida entre trapecios gigantes
-  R(g, 74, 24 + bob, 24, 24, PAL.outline);
-  R(g, 77, 27 + bob, 18, 18, PAL.hulkL);
-  R(g, 83, 32 + bob, 5, 4, PAL.outline);
-  R(g, 85, 33 + bob, 2, 2, PAL.hulkEye);
-  R(g, 81, 39 + bob, 12, 5, PAL.hulkBloodD);
+  // Cráneo pálido hundido entre trapecios con cuencas negras y puntos carmesí!
+  R(g, 74, 22 + bob, 24, 26, PAL.outline);
+  R(g, 77, 25 + bob, 18, 20, "#adb5a8");
+  R(g, 78, 25 + bob, 15, 7, "#cbd2c7");
+  R(g, 80, 32 + bob, 5, 5, PAL.outline);
+  R(g, 88, 32 + bob, 5, 5, PAL.outline);
+  R(g, 82, 34 + bob, 2, 2, PAL.hulkEye);
+  R(g, 90, 34 + bob, 2, 2, PAL.hulkEye);
+  R(g, 80, 40 + bob, 13, 4, PAL.hulkBloodD);
+  for (let t = 0; t < 4; t++) R(g, 81 + t * 3, 41 + bob, 2, 2, "#e3dcc8");
 
-  // Brazo delantero gigantesco que barre/lanza lejos
+  // Brazo delantero gigantesco con zarcillos y puño ensangrentado
   if (isAtk) {
     const ax = phase % 2 === 0 ? 108 : 88;
     const ay = phase % 2 === 0 ? 60 : 28;
@@ -676,9 +752,10 @@ function drawTank124(g, left, phase, isAtk) {
   g.restore();
 }
 
-// ---- ESPECIAL 2: COLOSO DESOLLADO (ANATOMÍA ÓSEA + MUSCULAR + ATAQUE) ----
+// ---- ESPECIAL 2: COLOSO DESOLLADO (ANATOMÍA ÓSEA + FIBRAS MUSCULARES + CRÁNEO) ----
 function drawFlayed124(g, left, phase, isAtk) {
   g.save();
+  g.scale(BASE_SCALE, BASE_SCALE);
   if (left) { g.translate(124, 0); g.scale(-1, 1); }
   const tilt = isAtk ? 0.14 : (phase === 0 ? -0.05 : (phase === 2 ? 0.05 : 0));
   const bob = phase % 2 === 0 ? 0 : 2;
@@ -688,22 +765,31 @@ function drawFlayed124(g, left, phase, isAtk) {
   limb(g, 48, 72 + bob, 44 - st, 112, 13, PAL.flayD, PAL.flayBoneD);
   limb(g, 72, 72 + bob, 78 + st, 112, 13, PAL.flayM, PAL.flayBone);
 
-  // Torso anatómico muscular con costillas
+  // Torso anatómico muscular con estrías y costillas detalladas
   R(g, 34, 28 + bob, 54, 46, PAL.outline);
   R(g, 37, 31 + bob, 48, 40, PAL.flayM);
   R(g, 39, 31 + bob, 22, 18, PAL.flayL);
   R(g, 46, 41 + bob, 30, 22, PAL.flayInner);
-  for (let r = 0; r < 4; r++) {
-    R(g, 43, 42 + r * 6 + bob, 13, 2, PAL.flayBone);
-    R(g, 66, 42 + r * 6 + bob, 13, 2, PAL.flayBone);
+  for (let m = 0; m < 6; m++) R(g, 38 + m * 8, 32 + bob, 2, 10, PAL.flayD);
+  for (let r = 0; r < 5; r++) {
+    R(g, 43, 41 + r * 5 + bob, 14, 2, PAL.flayBone);
+    R(g, 65, 41 + r * 5 + bob, 14, 2, PAL.flayBone);
   }
-  // Clavículas y cráneo humano
+  // Columna central + taparrabos rasgado
+  R(g, 59, 40 + bob, 4, 25, PAL.flayBoneD);
+  R(g, 38, 66 + bob, 46, 10, "#2f2c30");
+  R(g, 42, 74 + bob, 10, 6, "#1f1c21");
+  R(g, 62, 74 + bob, 12, 7, "#242126");
+  // Clavículas y cráneo humano con puntos rojos profundos
   R(g, 38, 30 + bob, 16, 4, PAL.flayBone);
   R(g, 68, 30 + bob, 16, 4, PAL.flayBone);
-  R(g, 52, 10 + bob, 18, 19, PAL.outline);
-  R(g, 54, 12 + bob, 14, 15, PAL.flayBone);
+  R(g, 52, 9 + bob, 19, 20, PAL.outline);
+  R(g, 54, 11 + bob, 15, 16, PAL.flayBone);
   R(g, 56, 17 + bob, 4, 4, PAL.outline);
   R(g, 63, 17 + bob, 4, 4, PAL.outline);
+  R(g, 58, 18 + bob, 1, 1, "#ff4d4d");
+  R(g, 65, 18 + bob, 1, 1, "#ff4d4d");
+  R(g, 57, 23 + bob, 9, 2, PAL.outline);
 
   if (isAtk) {
     limb(g, 40, 34 + bob, 98, 46 + bob, 13, PAL.flayL, PAL.flayBone, PAL.flayD);
@@ -718,42 +804,54 @@ function drawFlayed124(g, left, phase, isAtk) {
   g.restore();
 }
 
-// ---- ESPECIAL 3: ACECHADOR CARMESÍ (CUADRÚPEDO ÁGIL + SALTO/MORDIDA) ----
+// ---- ESPECIAL 3: ACECHADOR CARMESÍ (CUADRÚPEDO ÁGIL + ESPINA DORSAL + MANDÍBULA) ----
 function drawCrawler124(g, left, phase, isAtk) {
   g.save();
+  g.scale(BASE_SCALE, BASE_SCALE);
   if (left) { g.translate(124, 0); g.scale(-1, 1); }
   const leap = isAtk ? -14 : (phase % 2 === 0 ? 0 : -5);
   const s = phase % 2 === 0 ? 9 : -9;
 
   limb(g, 30, 62 + leap, 22 - s, 104 + leap, 9, PAL.crawlD);
   limb(g, 40, 56 + leap, 68, 52 + leap, 22, PAL.crawlM, PAL.crawlL, PAL.crawlD);
-  // Espina dorsal marcada
-  for (let i = 0; i < 4; i++) R(g, 40 + i * 8, 42 + leap, 5, 6, PAL.crawlL);
+  // Espina dorsal ósea afilada
+  for (let i = 0; i < 6; i++) {
+    R(g, 34 + i * 6, 40 + leap - (i % 2), 4, 8, PAL.flayBoneD);
+    R(g, 35 + i * 6, 39 + leap - (i % 2), 2, 4, PAL.flayBone);
+  }
 
-  // Cabeza y mandíbula de mordida
+  // Cabeza y mandíbula de mordida con ojos pálidos
   R(g, 68, 44 + leap, 30, 26, PAL.outline);
   R(g, 71, 47 + leap, 24, 20, PAL.crawlL);
+  R(g, 73, 47 + leap, 14, 5, "#d8a8a8");
   R(g, 80, 52 + leap, 6, 5, PAL.outline);
-  R(g, 78, 59 + leap, 19, isAtk ? 13 : 8, "#260818");
-  for (let t = 0; t < 4; t++) R(g, 80 + t * 4, 59 + leap, 2, 3, PAL.crawlTeeth);
+  R(g, 82, 54 + leap, 2, 2, "#fef08a");
+  R(g, 78, 59 + leap, 19, isAtk ? 13 : 8, "#1e0712");
+  for (let t = 0; t < 5; t++) R(g, 79 + t * 3.5, 59 + leap, 2, 4, PAL.crawlTeeth);
 
   limb(g, 62, 62 + leap, isAtk ? 104 : 74 + s, isAtk ? 76 + leap : 106 + leap, 8, PAL.crawlL, PAL.crawlTeeth, PAL.crawlD);
   limb(g, 74, 62 + leap, isAtk ? 108 : 88 - s, isAtk ? 86 + leap : 106 + leap, 7, PAL.crawlM);
+  // Saliva/sangre goteando
+  R(g, 86, 68 + leap, 2, 6, "rgba(227,220,200,0.75)");
+  R(g, 92, 70 + leap, 2, 5, PAL.crawlL);
   g.restore();
 }
 
-// ---- ESPECIAL 4: INFECTADO ASTADO (ALTO, ENRAIZADO, DOS CLAVOS + ZARPAZO) ----
+// ---- ESPECIAL 4: INFECTADO ASTADO (RAMAS, CLAVOS OXIDADOS Y OJOS CIAN) ----
 function drawHorned124(g, left, phase, isAtk) {
   g.save();
+  g.scale(BASE_SCALE, BASE_SCALE);
   if (left) { g.translate(124, 0); g.scale(-1, 1); }
   const tilt = isAtk ? 0.14 : (phase === 0 ? -0.06 : (phase === 2 ? 0.06 : 0));
   const bob = phase % 2 === 0 ? 0 : 2;
   const st = phase === 0 ? -6 : (phase === 2 ? 6 : 0);
   g.translate(62, 118); g.rotate(tilt); g.translate(-62, -118);
 
-  // Cuernos largos oscuros
-  limb(g, 56, 22 + bob, 42, 4 + bob, 5, PAL.hornD, PAL.hornBlood);
-  limb(g, 64, 22 + bob, 74, 5 + bob, 5, PAL.hornBlood, PAL.hornD);
+  // Cuernos largos ramificados oscuros
+  limb(g, 56, 22 + bob, 40, 4 + bob, 5, PAL.hornD, PAL.hornBlood);
+  limb(g, 48, 12 + bob, 36, 10 + bob, 3, PAL.hornD);
+  limb(g, 64, 22 + bob, 78, 4 + bob, 5, PAL.hornBlood, PAL.hornD);
+  limb(g, 72, 13 + bob, 85, 11 + bob, 3, PAL.hornBlood);
 
   // Piernas largas enraizadas
   limb(g, 52, 68 + bob, 46 - st, 112, 9, PAL.hornD, PAL.hornM);
@@ -761,18 +859,26 @@ function drawHorned124(g, left, phase, isAtk) {
   limb(g, 68, 68 + bob, 74 + st, 112, 9, PAL.hornM, PAL.hornL, PAL.hornD);
   R(g, 62 + st, 110 + bob, 26, 6, PAL.hornD);
 
-  // Torso enjuto + taparrabos
+  // Torso enjuto con harapos grises colgantes
   R(g, 46, 38 + bob, 28, 34, PAL.outline);
   R(g, 48, 40 + bob, 24, 28, PAL.hornM);
   R(g, 50, 40 + bob, 10, 24, PAL.hornL);
-  R(g, 46, 60 + bob, 28, 13, PAL.hornCloth);
+  R(g, 46, 60 + bob, 28, 15, PAL.hornCloth);
+  R(g, 48, 72 + bob, 5, 9, "#3a403c");
+  R(g, 63, 72 + bob, 6, 8, "#3a403c");
 
-  // Cabeza con dos clavos de hierro
+  // Cabeza con ojos cian y clavos de hierro oxidados
   R(g, 52, 20 + bob, 20, 21, PAL.outline);
   R(g, 54, 22 + bob, 16, 17, PAL.hornL);
-  R(g, 60, 29 + bob, 8, 7, PAL.hornBlood);
-  R(g, 68, 24 + bob, 14, 2, PAL.hornNail);
-  R(g, 68, 30 + bob, 12, 2, PAL.hornNail);
+  R(g, 58, 28 + bob, 3, 3, PAL.outline);
+  R(g, 64, 28 + bob, 3, 3, PAL.outline);
+  R(g, 59, 29 + bob, 1, 1, "#7dd3fc");
+  R(g, 65, 29 + bob, 1, 1, "#7dd3fc");
+  R(g, 60, 34 + bob, 8, 5, PAL.hornBlood);
+  R(g, 68, 23 + bob, 16, 2, PAL.hornNail);
+  R(g, 41, 25 + bob, 14, 2, PAL.hornNail);
+  R(g, 68, 30 + bob, 13, 2, PAL.hornNail);
+  R(g, 46, 36 + bob, 10, 2, PAL.hornNail);
 
   // Brazos largos tipo rama/garra
   if (isAtk) {
@@ -785,22 +891,31 @@ function drawHorned124(g, left, phase, isAtk) {
   g.restore();
 }
 
-// ---- ESPECIAL 5: DEMONIO ERRÁTICO (MUTANTE PÁLIDO ARQUEADO · 2x MÁS RÁPIDO · MITAD DE VIDA) ----
+// ---- ESPECIAL 5: DEMONIO ERRÁTICO (INSPIRADO EN REF_8: ESPECTRO PÁLIDO + ZARCILOS) ----
 function drawDemon124(g, left, phase, isAtk) {
   g.save();
+  g.scale(BASE_SCALE, BASE_SCALE);
   if (left) { g.translate(124, 0); g.scale(-1, 1); }
   const bob = phase % 2 === 0 ? 0 : -3;
   const st = phase === 0 ? -9 : (phase === 2 ? 9 : 0);
   const lunge = isAtk ? 8 : 0;
 
-  // Piernas traseras largas, finas y digitígradas (en cuclillas, andando en puntas)
-  // Pierna trasera (sombra)
+  // Zarcillos finos y brumosos brotando de los hombros (estilo ref_8!)
+  g.strokeStyle = "rgba(70, 86, 102, 0.72)"; g.lineWidth = 1.6;
+  const ws = phase % 2 === 0 ? -4 : 4;
+  for (let i = 0; i < 4; i++) {
+    g.beginPath();
+    g.moveTo(52 + i * 5 + lunge * 0.4, 28 + bob);
+    g.quadraticCurveTo(28 + i * 6, 10 + bob + ws, 8 + i * 8, 20 + i * 6 + bob - ws);
+    g.stroke();
+  }
+
+  // Piernas traseras largas, finas y digitígradas
   limb(g, 32 + lunge * 0.2, 46 + bob, 20 - st * 0.6, 68 + bob, 8, PAL.demonDeep, null, PAL.demonD);
   limb(g, 20 - st * 0.6, 68 + bob, 36 - st * 0.8, 78 + bob, 7, PAL.demonDeep, null, PAL.demonD);
   limb(g, 36 - st * 0.8, 78 + bob, 14 - st, 108, 4, PAL.demonD);
   R(g, 11 - st, 106, 6, 4, PAL.demonDeep);
 
-  // Pierna delantera (más clara)
   limb(g, 38 + lunge * 0.2, 48 + bob, 28 + st * 0.6, 70 + bob, 9, PAL.demonM, PAL.demonL, PAL.demonD);
   limb(g, 28 + st * 0.6, 70 + bob, 46 + st * 0.7, 79 + bob, 8, PAL.demonM, PAL.demonL, PAL.demonD);
   limb(g, 46 + st * 0.7, 79 + bob, 22 + st, 110, 5, PAL.demonL, PAL.demonBone, PAL.demonD);
@@ -809,7 +924,6 @@ function drawDemon124(g, left, phase, isAtk) {
   // Espalda arqueada con costillar pálido prominente
   limb(g, 32 + lunge * 0.2, 42 + bob, 50 + lunge * 0.4, 24 + bob, 18, PAL.demonD, PAL.demonM, PAL.demonDeep);
   limb(g, 50 + lunge * 0.4, 24 + bob, 76 + lunge * 0.6, 32 + bob, 20, PAL.demonM, PAL.demonL, PAL.demonD);
-  // Relieve dorsal / costillas
   for (let r = 0; r < 5; r++) {
     const rx = 46 + r * 6 + lunge * 0.4;
     const ry = 24 + (r === 2 ? -2 : Math.abs(r - 2)) + bob;
@@ -817,10 +931,8 @@ function drawDemon124(g, left, phase, isAtk) {
     R(g, rx - 1, ry + 4, 2, 10, PAL.demonDeep);
     R(g, rx + 1, ry + 4, 2, 9, PAL.demonL);
   }
-  // Bulto de escápula / cuello flaco
   limb(g, 72 + lunge * 0.6, 31 + bob, 86 + lunge * 0.8, 28 + bob, 9, PAL.demonM, PAL.demonL, PAL.demonD);
 
-  // Brazo trasero largo y delgado con codo angulado hacia atrás
   if (isAtk) {
     limb(g, 68 + lunge * 0.6, 36 + bob, 88 + lunge, 48 + bob, 7, PAL.demonD, null, PAL.demonDeep);
     limb(g, 88 + lunge, 48 + bob, 112 + lunge, 58 + bob, 5, PAL.demonM, PAL.demonL);
@@ -833,23 +945,20 @@ function drawDemon124(g, left, phase, isAtk) {
     R(g, 90 - st * 0.8, 106, 3, 6, PAL.demonDeep);
   }
 
-  // Cabeza bulbosa calva, ojos lechosos hundidos y boca gruñendo
+  // Cabeza pálida espectral con ojos lechosos hundidos
   const hx = 82 + lunge;
   const hy = 12 + bob;
   R(g, hx, hy, 22, 22, PAL.outline);
   R(g, hx + 2, hy + 2, 18, 18, PAL.demonM);
   R(g, hx + 4, hy + 2, 15, 11, PAL.demonL);
   R(g, hx + 7, hy + 3, 10, 5, PAL.demonBone);
-  // Cuenca ocular profunda y ojo blanco vacío
   R(g, hx + 11, hy + 10, 9, 5, PAL.demonDeep);
   R(g, hx + 13, hy + 11, 5, 3, PAL.demonEye);
-  // Nariz aplastada y boca torcida con dientes pálidos
   R(g, hx + 16, hy + 15, 4, 2, PAL.demonD);
   R(g, hx + 11, hy + 18, 9, isAtk ? 5 : 3, PAL.demonMouth);
   R(g, hx + 12, hy + 18, 2, 1, PAL.demonBone);
   R(g, hx + 16, hy + 18, 2, 1, PAL.demonBone);
 
-  // Brazo delantero larguísimo con codo puntiagudo atrás y garra afilada al suelo
   if (isAtk) {
     const reach = phase % 2 === 0 ? 114 : 104;
     limb(g, 56 + lunge * 0.4, 34 + bob, 78 + lunge, 42 + bob, 8, PAL.demonM, PAL.demonL, PAL.demonD);
@@ -862,7 +971,6 @@ function drawDemon124(g, left, phase, isAtk) {
     limb(g, 58 + lunge * 0.4, 35 + bob, elbowX, 62 + bob, 9, PAL.demonM, PAL.demonL, PAL.demonD);
     R(g, elbowX - 4, 60 + bob, 5, 5, PAL.demonBone);
     limb(g, elbowX, 62 + bob, handX, 102, 5, PAL.demonL, PAL.demonBone, PAL.demonD);
-    // Muñeca fina y mano-garra tocando el suelo
     R(g, handX - 2, 99, 5, 11, PAL.demonM);
     R(g, handX - 1, 107, 3, 6, PAL.demonBone);
     R(g, handX + 2, 104, 2, 6, PAL.demonD);
@@ -875,33 +983,33 @@ export function buildAllSprites() {
   for (const dir of DIRS_8) {
     player[dir] = { idle: [], walk: [], run: [], tired: [] };
     for (let p = 0; p < 2; p++) {
-      const [ci, gi] = makeCanvas(); drawPlayerHuman124(gi, dir, "idle", p); player[dir].idle.push(ci);
-      const [ct, gt] = makeCanvas(); drawPlayerHuman124(gt, dir, "tired", p); player[dir].tired.push(ct);
+      const [ci, gi] = makeCanvas(); drawPlayerHuman124(gi, dir, "idle", p); player[dir].idle.push(applySpriteAtmosphere(ci, [160, 206, 232], 0.45, 7));
+      const [ct, gt] = makeCanvas(); drawPlayerHuman124(gt, dir, "tired", p); player[dir].tired.push(applySpriteAtmosphere(ct, [160, 206, 232], 0.45, 7));
     }
     for (let p = 0; p < 4; p++) {
-      const [cw, gw] = makeCanvas(); drawPlayerHuman124(gw, dir, "walk", p); player[dir].walk.push(cw);
-      const [cr, gr] = makeCanvas(); drawPlayerHuman124(gr, dir, "run", p); player[dir].run.push(cr);
+      const [cw, gw] = makeCanvas(); drawPlayerHuman124(gw, dir, "walk", p); player[dir].walk.push(applySpriteAtmosphere(cw, [160, 206, 232], 0.45, 7));
+      const [cr, gr] = makeCanvas(); drawPlayerHuman124(gr, dir, "run", p); player[dir].run.push(applySpriteAtmosphere(cr, [160, 206, 232], 0.45, 7));
     }
   }
 
   const classic = { sleep: null };
-  const [cs, gs] = makeCanvas(); drawZombieHuman124(gs, "right", 0, "sleep"); classic.sleep = cs;
+  const [cs, gs] = makeCanvas(); drawZombieHuman124(gs, "right", 0, "sleep"); classic.sleep = applySpriteAtmosphere(cs, [130, 168, 178], 0.42, 14);
   for (const dir of DIRS_8) {
     classic[dir] = { walk: [], run: [], attack: [] };
     for (let p = 0; p < 4; p++) {
-      const [cw, gw] = makeCanvas(); drawZombieHuman124(gw, dir, p, "walk"); classic[dir].walk.push(cw);
-      const [cr, gr] = makeCanvas(); drawZombieHuman124(gr, dir, p, "run"); classic[dir].run.push(cr);
-      const [ca, ga] = makeCanvas(); drawZombieHuman124(ga, dir, p, "attack"); classic[dir].attack.push(ca);
+      const [cw, gw] = makeCanvas(); drawZombieHuman124(gw, dir, p, "walk"); classic[dir].walk.push(applySpriteAtmosphere(cw, [130, 168, 178], 0.44, 13));
+      const [cr, gr] = makeCanvas(); drawZombieHuman124(gr, dir, p, "run"); classic[dir].run.push(applySpriteAtmosphere(cr, [130, 168, 178], 0.46, 13));
+      const [ca, ga] = makeCanvas(); drawZombieHuman124(ga, dir, p, "attack"); classic[dir].attack.push(applySpriteAtmosphere(ca, [156, 178, 184], 0.50, 14));
     }
   }
 
-  const buildSpec = (fn) => {
+  const buildSpec = (fn, rimRGB, grime) => {
     const b = { left: { walk: [], attack: [] }, right: { walk: [], attack: [] } };
     for (let p = 0; p < 4; p++) {
-      const [clw, glw] = makeCanvas(); fn(glw, true, p, false); b.left.walk.push(clw);
-      const [crw, grw] = makeCanvas(); fn(grw, false, p, false); b.right.walk.push(crw);
-      const [cla, gla] = makeCanvas(); fn(gla, true, p, true); b.left.attack.push(cla);
-      const [cra, gra] = makeCanvas(); fn(gra, false, p, true); b.right.attack.push(cra);
+      const [clw, glw] = makeCanvas(); fn(glw, true, p, false); b.left.walk.push(applySpriteAtmosphere(clw, rimRGB, 0.48, grime));
+      const [crw, grw] = makeCanvas(); fn(grw, false, p, false); b.right.walk.push(applySpriteAtmosphere(crw, rimRGB, 0.48, grime));
+      const [cla, gla] = makeCanvas(); fn(gla, true, p, true); b.left.attack.push(applySpriteAtmosphere(cla, rimRGB, 0.54, grime));
+      const [cra, gra] = makeCanvas(); fn(gra, false, p, true); b.right.attack.push(applySpriteAtmosphere(cra, rimRGB, 0.54, grime));
     }
     return b;
   };
@@ -909,10 +1017,10 @@ export function buildAllSprites() {
   return {
     player,
     classic,
-    hulk: buildSpec(drawTank124),
-    flayed: buildSpec(drawFlayed124),
-    crawler: buildSpec(drawCrawler124),
-    horned: buildSpec(drawHorned124),
-    demon: buildSpec(drawDemon124)
+    hulk: buildSpec(drawTank124, [154, 186, 174], 15),
+    flayed: buildSpec(drawFlayed124, [202, 164, 158], 13),
+    crawler: buildSpec(drawCrawler124, [212, 148, 162], 12),
+    horned: buildSpec(drawHorned124, [156, 198, 214], 15),
+    demon: buildSpec(drawDemon124, [210, 232, 246], 9)
   };
 }

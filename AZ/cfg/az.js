@@ -5,23 +5,23 @@
 // campana+zumbido + número romano en fuego que viaja a la esquina inferior izquierda,
 // sin botiquín en multijugador (reanimación por compañero sin que ninguno dispare) y marcador final "Aceptar el fin".
 
-import { buildAllSprites, DIRS_8, PAL } from "./az_sprites.js?v=20261227m";
+import { buildAllSprites, DIRS_8, PAL } from "./az_sprites.js?v=20261228a";
 import {
   WORLD_W, WORLD_H, AV_AREQUIPA, PARQUE_KENNEDY, CALLE_PIZZAS, MALECON_CISNEROS, MALECON_SPAWN, BESO_FRANCES,
   LAMP_POSTS, PARK_TREES,
   createMirafloresBuildings, createPoliceBodies, createWorldWeapons, MirafloresChunkRenderer,
   drawBuildingRoof, drawBuildingSouthFacade, drawBesoFrancesKiosk
-} from "./az_map.js?v=20261227z";
+} from "./az_map.js?v=20261228a";
 import {
   ROUNDS_W, ROUNDS_H, PATIO_RECT, WEAPON_CATALOG,
   createRoundsHouse, buildRoundsHouseCanvas, createMallMap, buildMallFloorCanvas,
   drawHologramWeapon, drawAmmoCrate, drawRoundsFurnitureItem, drawRubblePile
-} from "./az_rounds.js?v=20261227m";
+} from "./az_rounds.js?v=20261228a";
 import { GreenLabLobby } from "./az_lobby.js?v=20261227n";
 import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227m";
 import {
   buildCulledOccluders, computeVisibilityPolygon, hasLightLineOfSight, renderDarkwoodLighting
-} from "./az_lighting.js?v=20261227m";
+} from "./az_lighting.js?v=20261228a";
 import { AzAudioEngine } from "./az_audio.js?v=20261227x";
 
 const VIEW_W = 1280;
@@ -283,6 +283,23 @@ const elLoadTipText = document.getElementById("az-load-tip-text");
 const elLoadStatus = document.getElementById("az-load-status");
 const elLoadPct = document.getElementById("az-load-pct");
 const elLoadFill = document.getElementById("az-load-fill");
+const elLoadMonster = document.getElementById("az-load-monster");
+const elLoadContinue = document.getElementById("az-load-continue");
+function isTouchUI() {
+  return controlMode === "joystick" || !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+}
+function tutorialContinueHint() {
+  return isTouchUI() ? "Toca la pantalla para continuar" : "Pulsa [Enter] para continuar";
+}
+const LOADING_MONSTERS = ["classic", "hulk", "demon", "crawler", "flayed", "horned"];
+function showLoadingMonster() {
+  if (!elLoadMonster) return;
+  const pick = LOADING_MONSTERS[Math.floor(Math.random() * LOADING_MONSTERS.length)];
+  elLoadMonster.classList.remove("show");
+  elLoadMonster.onload = () => elLoadMonster.classList.add("show");
+  elLoadMonster.src = `img/loading_${pick}.png`;
+  if (elLoadMonster.complete && elLoadMonster.naturalWidth) elLoadMonster.classList.add("show");
+}
 
 const LOADING_TIPS = [
   "si matas a un zombie no eres malo, solo un sobreviviente...",
@@ -2862,7 +2879,7 @@ function enterStaminaTutorialPhase() {
     "stamina_tut",
     "Tu estamina",
     "Esta barra muestra tu energía. Caminar agotado, correr o golpear la consume; si llega a 0 te quedas exhausto.",
-    "Haz clic o pulsa cualquier tecla para continuar"
+    tutorialContinueHint()
   );
 }
 function enterInjuryTutorialPhase() {
@@ -2875,7 +2892,7 @@ function enterInjuryTutorialPhase() {
     "injury_tut",
     "Indicador de heridas",
     "Aquí ves el estado de Diego en rayos X: si te agotas (pulmones) o sufres fracturas y lesiones durante el camino.",
-    "Haz clic o pulsa cualquier tecla para continuar"
+    tutorialContinueHint()
   );
 }
 function enterTiredQuotePhase() {
@@ -2965,6 +2982,7 @@ function advanceSoloIntro() {
   } else if (soloIntro.phase === "lying_2") {
     soloIntro.phase = "standup";
     soloIntro.t = 0;
+    setStoryBanner("");
     setPlayerSelfBubble("", 0);
   } else if (soloIntro.phase === "stamina_tut" && soloIntro.t >= 0.25) {
     enterInjuryTutorialPhase();
@@ -3037,11 +3055,13 @@ function updateSoloIntro(dt) {
 if (elInjuryTutOverlay) {
   elInjuryTutOverlay.addEventListener("click", (e) => {
     e.stopPropagation();
-    advanceSoloIntro();
+    // En PC solo se avanza con Enter; en móvil tocando la pantalla
+    if (isTouchUI()) advanceSoloIntro();
   });
 }
 
 function goToStartScreen() {
+  cancelStoryLoading();
   stopRoundsMusic();
   clearSoloIntroUI();
   azAudio.updateFootsteps({ moving: false, disabled: true });
@@ -3400,6 +3420,67 @@ function releaseLoadingBarrier() {
   }, 320);
 }
 
+// ---- PANTALLA DE CARGA DEL MODO HISTORIA ----
+let storyLoadTimer = null;
+let storyLoadActive = false;
+let storyLoadWaiting = false;
+function cancelStoryLoading() {
+  if (storyLoadTimer) clearTimeout(storyLoadTimer);
+  storyLoadTimer = null;
+  storyLoadActive = false;
+  storyLoadWaiting = false;
+  if (elLoadContinue) elLoadContinue.classList.add("hidden");
+}
+function finishStoryLoading() {
+  if (!storyLoadWaiting) return;
+  cancelStoryLoading();
+  if (elLoadingScreen) elLoadingScreen.classList.add("hidden");
+  startSoloGame();
+}
+function showStoryLoadingScreen() {
+  cancelStoryLoading();
+  hideAllScreens();
+  gameMode = "loading";
+  storyLoadActive = true;
+  currentTipIdx = Math.floor(Math.random() * LOADING_TIPS.length);
+  if (elLoadTipText) elLoadTipText.textContent = LOADING_TIPS[currentTipIdx];
+  if (elLoadFill) elLoadFill.style.width = "0%";
+  if (elLoadPct) elLoadPct.textContent = "0%";
+  if (elLoadStatus) elLoadStatus.textContent = "Despertando en el Malecón Cisneros...";
+  if (elLoadingScreen) elLoadingScreen.classList.remove("hidden");
+  showLoadingMonster();
+  startDimStreetLoadingVisual();
+  const stages = [
+    { at: 22, txt: "Generando las calles de Miraflores..." },
+    { at: 48, txt: "Plantando árboles del malecón..." },
+    { at: 72, txt: "Despertando a los infectados..." },
+    { at: 90, txt: "Atenuando iluminación exterior..." }
+  ];
+  let pct = 0, stageIdx = 0;
+  const step = () => {
+    if (!storyLoadActive) return;
+    pct = Math.min(100, pct + 5 + Math.floor(Math.random() * 12));
+    if (elLoadFill) elLoadFill.style.width = `${pct}%`;
+    if (elLoadPct) elLoadPct.textContent = `${pct}%`;
+    while (stageIdx < stages.length && pct >= stages[stageIdx].at) {
+      if (elLoadStatus) elLoadStatus.textContent = stages[stageIdx].txt;
+      stageIdx++;
+    }
+    if (pct >= 100) {
+      storyLoadTimer = null;
+      storyLoadWaiting = true;
+      if (elLoadStatus) elLoadStatus.textContent = "Carga completa";
+      if (elLoadContinue) {
+        elLoadContinue.textContent = isTouchUI() ? "Toca la pantalla para continuar" : "Pulsa cualquier tecla para continuar";
+        elLoadContinue.classList.remove("hidden");
+      }
+      return;
+    }
+    storyLoadTimer = setTimeout(step, 260 + Math.random() * 320);
+  };
+  storyLoadTimer = setTimeout(step, 380);
+}
+
 function showRandomLoadingScreen(onComplete) {
   gameMode = "loading";
   localMapReady = false;
@@ -3413,7 +3494,9 @@ function showRandomLoadingScreen(onComplete) {
   if (elLoadFill) elLoadFill.style.width = "0%";
   if (elLoadPct) elLoadPct.textContent = "0%";
   if (elLoadStatus) elLoadStatus.textContent = "Preparando mapa...";
+  if (elLoadContinue) elLoadContinue.classList.add("hidden");
   if (elLoadingScreen) elLoadingScreen.classList.remove("hidden");
+  showLoadingMonster();
   startDimStreetLoadingVisual();
 
   const mapTitle = selectedMpMap === "mall" ? "Centro comercial" : "La mansión";
@@ -4159,6 +4242,12 @@ window.addEventListener("keydown", (e) => {
     renderKeybindsUI();
     return;
   }
+  if (storyLoadWaiting) {
+    if (["shift", "control", "alt", "meta", "capslock"].includes(k) || e.repeat) return;
+    e.preventDefault();
+    finishStoryLoading();
+    return;
+  }
   if (gameMode === "lobby" && !lobbyMusicMuted) startLobbyMusic();
   if (k === keybinds.fullscreen && !e.ctrlKey && !e.metaKey && !e.altKey && tag !== "INPUT" && tag !== "TEXTAREA") {
     e.preventDefault();
@@ -4176,7 +4265,8 @@ window.addEventListener("keydown", (e) => {
       finishSoloIntro(false, true);
       return;
     }
-    advanceSoloIntro();
+    // Las guías del tutorial solo avanzan con Enter (en móvil: tocar la pantalla)
+    if (k === "enter" && !e.repeat) advanceSoloIntro();
     return;
   }
   const boundKeys = Object.values(keybinds);
@@ -4226,7 +4316,7 @@ canvas.addEventListener("mousemove", (e) => { if (controlMode === "keyboard") up
 canvas.addEventListener("mousedown", (e) => {
   if (soloIntro || selfDialogue) {
     ensureAudio();
-    advanceSoloIntro();
+    if (isTouchUI()) advanceSoloIntro();
     return;
   }
   if ((gameMode !== "solo" && gameMode !== "rounds") || paused || joyModalOpen || shelfModalOpen || isSearchingShelf() || gameOver || controlMode !== "keyboard") return;
@@ -4389,7 +4479,7 @@ document.querySelectorAll("[data-mp-map]").forEach((btn) => {
 });
 
 // Menú Start / Sala / P2P
-if (elBtnStartSolo) elBtnStartSolo.addEventListener("click", () => { ensureAudio(); stopLobbyMusic(); startSoloGame(); });
+if (elBtnStartSolo) elBtnStartSolo.addEventListener("click", () => { ensureAudio(); stopLobbyMusic(); showStoryLoadingScreen(); });
 if (elBtnStartCtrl) elBtnStartCtrl.addEventListener("click", () => applyControlMode(controlMode === "joystick" ? "keyboard" : "joystick"));
 if (elBtnStartMp) elBtnStartMp.addEventListener("click", () => {
   ensureAudio();
@@ -4448,6 +4538,7 @@ if (elLobbyChatForm) elLobbyChatForm.addEventListener("submit", (e) => {
   if (lobby && elLobbyChatInput) { lobby.sendChat(elLobbyChatInput.value); elLobbyChatInput.value = ""; }
 });
 if (elLoadingScreen) elLoadingScreen.addEventListener("click", () => {
+  if (storyLoadWaiting) { finishStoryLoading(); return; }
   currentTipIdx = (currentTipIdx + 1) % LOADING_TIPS.length;
   if (elLoadTipText) elLoadTipText.textContent = LOADING_TIPS[currentTipIdx];
 });
@@ -4521,9 +4612,9 @@ if (elShelfClose) elShelfClose.addEventListener("click", () => closeShelfModal()
 if (elShelfCloseBtn) elShelfCloseBtn.addEventListener("click", () => closeShelfModal());
 if (elPauseBtn) elPauseBtn.addEventListener("click", () => togglePause());
 if (elResumeBtn) elResumeBtn.addEventListener("click", () => togglePause(false));
-if (elPauseRestartBtn) elPauseRestartBtn.addEventListener("click", () => gameMode === "rounds" ? startRoundsGame(false) : startSoloGame());
+if (elPauseRestartBtn) elPauseRestartBtn.addEventListener("click", () => gameMode === "rounds" ? startRoundsGame(false) : showStoryLoadingScreen());
 if (elPauseMenuBtn) elPauseMenuBtn.addEventListener("click", () => goToStartScreen());
-if (elRetryBtn) elRetryBtn.addEventListener("click", () => { ensureAudio(); gameMode === "rounds" ? startRoundsGame(true) : startSoloGame(); });
+if (elRetryBtn) elRetryBtn.addEventListener("click", () => { ensureAudio(); gameMode === "rounds" ? startRoundsGame(true) : showStoryLoadingScreen(); });
 if (elGoMenuBtn) elGoMenuBtn.addEventListener("click", () => goToStartScreen());
 if (elBtnAcceptEnd) elBtnAcceptEnd.addEventListener("click", () => goToStartScreen());
 backLinks.forEach((a) => a.addEventListener("click", () => {
@@ -5751,9 +5842,9 @@ function getTreeGeom(seed, big) {
   const variant = Math.floor(rng() * 3);
   // Paletas verdes/oliva urbanas de Miraflores (orgánicas, luminosas, no tenebrosas)
   const palettes = [
-    ["#21402a", "#315e35", "#4a8244", "#70a854"],
-    ["#274226", "#3b6232", "#558541", "#7eb056"],
-    ["#1e3e2d", "#2e5c3d", "#457d4b", "#6ba662"]
+    ["#17282a", "#24393a", "#36524b", "#557365"],
+    ["#1c2a24", "#2c3e33", "#435a47", "#64806a"],
+    ["#142526", "#203837", "#33514c", "#4f7068"]
   ];
   const cols = palettes[variant];
   const layers = [
@@ -6504,9 +6595,9 @@ function render(now) {
 
   let baseR, baseG, baseB, baseA;
   if (gameMode === "rounds") {
-    baseR = Math.round(14 - nf * 10);
-    baseG = Math.round(28 - nf * 18);
-    baseB = Math.round(22 - nf * 8);
+    baseR = Math.round(12 - nf * 9);
+    baseG = Math.round(20 - nf * 14);
+    baseB = Math.round(32 - nf * 16);
     baseA = player.downed ? 0.90 : (0.58 + nf * 0.36);
   } else if (player.insideBuilding) {
     baseR = 4; baseG = 6; baseB = 12;

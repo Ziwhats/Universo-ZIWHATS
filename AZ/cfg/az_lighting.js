@@ -276,4 +276,20 @@ export function renderDarkwoodLighting(ctx, fogCanvas, fogCtx, maskCanvas, maskC
   fogCtx.globalCompositeOperation = "source-over";
 
   ctx.drawImage(fogCanvas, 0, 0);
+
+  // 3) Tinte frío de linterna sobre la zona iluminada + viñeta fría (estilo referencias)
+  ctx.save();
+  ctx.globalCompositeOperation = "soft-light";
+  const tint = ctx.createRadialGradient(sx, sy, 10, sx, sy, Math.max(feetR, coneRange || feetR));
+  tint.addColorStop(0, "rgba(190, 226, 245, 0.22)");
+  tint.addColorStop(1, "rgba(120, 170, 210, 0)");
+  ctx.fillStyle = tint;
+  ctx.fillRect(0, 0, viewW, viewH);
+  ctx.globalCompositeOperation = "source-over";
+  const vg = ctx.createRadialGradient(viewW / 2, viewH / 2, Math.min(viewW, viewH) * 0.42, viewW / 2, viewH / 2, Math.max(viewW, viewH) * 0.72);
+  vg.addColorStop(0, "rgba(6, 12, 20, 0)");
+  vg.addColorStop(1, "rgba(6, 12, 20, 0.38)");
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, viewW, viewH);
+  ctx.restore();
 }

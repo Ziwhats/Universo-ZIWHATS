@@ -5,7 +5,7 @@
 //  - CALLE DE LAS PIZZAS (Pasaje San Ramón con adoquines cálidos, mesas con sombrillas y pizzerías)
 //  - Casas y locales grandes e ingresables en ambos extremos del mapa (10 edificios!)
 
-import { PAL } from "./az_sprites.js?v=20261227m";
+import { PAL } from "./az_sprites.js?v=20261228a";
 
 export const WORLD_W = 8640;
 export const WORLD_H = 6120;
@@ -796,70 +796,112 @@ export class MirafloresChunkRenderer {
     g.save();
     g.translate(-x0, -y0);
 
-    // 1. Base losas teal-slate
-    R(g, x0, y0, CHUNK_W, CHUNK_H, PAL.stoneDark);
+    // 1. Base vereda de concreto frío desgastado con juntas oscuras y musgo tenue (ref_3, ref_4, ref_6)
+    R(g, x0, y0, CHUNK_W, CHUNK_H, PAL.stoneSeam);
     const sx = Math.floor(x0 / 38) * 38;
     const sy = Math.floor(y0 / 30) * 30;
     for (let y = sy; y < y0 + CHUNK_H; y += 30) {
       for (let x = sx; x < x0 + CHUNK_W; x += 38) {
         const n = hash(x, y);
-        R(g, x, y, 36, 28, n > 0.66 ? PAL.stoneHi : (n > 0.28 ? PAL.stoneMid : PAL.stoneDark));
+        const col = n > 0.72 ? PAL.stoneHi : (n > 0.30 ? PAL.stoneMid : PAL.stoneDark);
+        R(g, x, y, 36, 28, col);
+        // Micro-grano / desgaste / fisuras de vereda
+        if (n > 0.84) R(g, x + 6, y + 8, 12, 2, "rgba(255,255,255,0.06)");
+        if (n < 0.14) R(g, x + 10, y + 12, 16, 2, "rgba(10,14,18,0.45)");
+        if (n > 0.90) R(g, x + 22, y + 20, 8, 6, "rgba(48,66,44,0.42)"); // Musgo húmedo
         R(g, x, y + 28, 38, 2, PAL.stoneSeam);
         R(g, x + 36, y, 2, 30, PAL.stoneSeam);
       }
     }
 
-    // 2. AV. AREQUIPA (gran bulevar con berma central + contraste pista/sardinel/vereda)
+    // 2. AV. AREQUIPA (asfalto gris-pizarra desgastado, grietas, cruces peatonales y charcos reflectantes!)
     const aq = AV_AREQUIPA;
     if (x0 < aq.x + aq.w && x0 + CHUNK_W > aq.x) {
-      // Vereda/sardinel exterior con bisel claro
-      R(g, aq.x - 10, y0, 10, CHUNK_H, "#64748b");
-      R(g, aq.x + aq.w, y0, 10, CHUNK_H, "#64748b");
-      R(g, aq.x, y0, aq.w, CHUNK_H, "#131924");
-      R(g, aq.x, y0, 6, CHUNK_H, "#3b4758");
-      R(g, aq.x + 6, y0, 8, CHUNK_H, "rgba(0,0,0,0.28)");
-      R(g, aq.x + aq.w - 6, y0, 6, CHUNK_H, "#3b4758");
-      R(g, aq.x + aq.w - 14, y0, 8, CHUNK_H, "rgba(0,0,0,0.28)");
-      // Carriles a ambos lados
+      R(g, aq.x - 10, y0, 10, CHUNK_H, "#5c6873");
+      R(g, aq.x + aq.w, y0, 10, CHUNK_H, "#4b5660");
+      R(g, aq.x, y0, aq.w, CHUNK_H, PAL.roadBase);
+      R(g, aq.x, y0, 6, CHUNK_H, "#353f48");
+      R(g, aq.x + 6, y0, 10, CHUNK_H, "rgba(0,0,0,0.34)");
+      R(g, aq.x + aq.w - 6, y0, 6, CHUNK_H, "#353f48");
+      R(g, aq.x + aq.w - 16, y0, 10, CHUNK_H, "rgba(0,0,0,0.30)");
+      // Grietas y textura asfáltica
       const startY = Math.floor(y0 / 88) * 88;
       for (let y = startY; y < y0 + CHUNK_H; y += 88) {
         R(g, aq.x + 82, y, 4, 48, PAL.lane);
         R(g, aq.x + aq.w - 86, y, 4, 48, PAL.lane);
+        const hA = hash(aq.x, y);
+        if (hA > 0.55) {
+          R(g, aq.x + 34 + Math.round(hA * 80), y + 18, 28, 2, PAL.roadCrack);
+          R(g, aq.x + 48 + Math.round(hA * 80), y + 20, 12, 2, PAL.roadCrack);
+        }
+        // Charcos húmedos reflejando cielo frío (ref_3, ref_5)
+        if (hA < 0.24) {
+          const px = aq.x + 42 + Math.round(hA * 180);
+          const py = y + 36;
+          g.fillStyle = PAL.puddleDark; g.beginPath(); g.ellipse(px, py, 26, 11, 0.1, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "rgba(110,164,191,0.28)"; g.beginPath(); g.ellipse(px - 3, py - 2, 16, 5, 0.1, 0, Math.PI * 2); g.fill();
+        }
       }
-      // Berma central verde con sombra de sardinel
-      R(g, aq.medianX - 6, y0, aq.medianW + 12, CHUNK_H, "rgba(0,0,0,0.32)");
-      R(g, aq.medianX - 4, y0, aq.medianW + 8, CHUNK_H, "#76899d");
+      // Berma central verde apagada con sombra de sardinel
+      R(g, aq.medianX - 6, y0, aq.medianW + 12, CHUNK_H, "rgba(0,0,0,0.36)");
+      R(g, aq.medianX - 4, y0, aq.medianW + 8, CHUNK_H, "#6b7885");
       R(g, aq.medianX, y0, aq.medianW, CHUNK_H, PAL.medianGreen);
       for (let y = startY; y < y0 + CHUNK_H; y += 26) {
         R(g, aq.medianX + 6, y, aq.medianW - 12, 8, PAL.medianHi);
       }
     }
 
-    // 3. Otras avenidas y calles con mejor contraste de sardinel y vereda
+    // 3. Otras avenidas y calles con textura desgastada, pasos de cebra y charcos reflectantes
     H_ROADS.forEach((hr) => {
       if (y0 < hr.y + hr.h && y0 + CHUNK_H > hr.y) {
-        R(g, x0, hr.y - 8, CHUNK_W, 8, "#64748b");
-        R(g, x0, hr.y + hr.h, CHUNK_W, 8, "#526275");
-        R(g, x0, hr.y, CHUNK_W, hr.h, "#131924");
-        R(g, x0, hr.y, CHUNK_W, 5, "#3b4758");
-        R(g, x0, hr.y + 5, CHUNK_W, 8, "rgba(0,0,0,0.28)");
-        R(g, x0, hr.y + hr.h - 5, CHUNK_W, 5, "#3b4758");
-        R(g, x0, hr.y + hr.h - 13, CHUNK_W, 8, "rgba(0,0,0,0.22)");
+        R(g, x0, hr.y - 8, CHUNK_W, 8, "#5c6873");
+        R(g, x0, hr.y + hr.h, CHUNK_W, 8, "#4b5660");
+        R(g, x0, hr.y, CHUNK_W, hr.h, PAL.roadBase);
+        R(g, x0, hr.y, CHUNK_W, 5, "#353f48");
+        R(g, x0, hr.y + 5, CHUNK_W, 9, "rgba(0,0,0,0.34)");
+        R(g, x0, hr.y + hr.h - 5, CHUNK_W, 5, "#353f48");
+        R(g, x0, hr.y + hr.h - 14, CHUNK_W, 9, "rgba(0,0,0,0.28)");
         const startX = Math.floor(x0 / 88) * 88;
-        for (let x = startX; x < x0 + CHUNK_W; x += 88) R(g, x, hr.y + hr.h / 2 - 2, 48, 4, PAL.lane);
+        for (let x = startX; x < x0 + CHUNK_W; x += 88) {
+          R(g, x, hr.y + hr.h / 2 - 2, 48, 4, PAL.lane);
+          const hn = hash(x, hr.y);
+          if (hn < 0.22) {
+            const px = x + 36, py = hr.y + 38 + Math.round(hn * 480);
+            if (py < hr.y + hr.h - 20) {
+              g.fillStyle = PAL.puddleDark; g.beginPath(); g.ellipse(px, py, 24, 10, -0.1, 0, Math.PI * 2); g.fill();
+              g.fillStyle = "rgba(110,164,191,0.28)"; g.beginPath(); g.ellipse(px - 2, py - 2, 14, 4, -0.1, 0, Math.PI * 2); g.fill();
+            }
+          }
+          if (hn > 0.78) R(g, x + 16, hr.y + 24 + Math.round((hn - 0.78) * 400), 34, 2, PAL.roadCrack);
+        }
+        // Pasos peatonales desgastados en intersecciones clave (ref_3!)
+        [2780, 1180, 4220].forEach((cxZ) => {
+          if (cxZ < x0 - 80 || cxZ > x0 + CHUNK_W + 80) return;
+          for (let syZ = hr.y + 18; syZ < hr.y + hr.h - 24; syZ += 26) {
+            R(g, cxZ - 32, syZ, 64, 12, "rgba(124,136,148,0.52)");
+            if (hash(cxZ, syZ) > 0.45) R(g, cxZ - 14, syZ + 4, 18, 4, "rgba(21,26,33,0.45)");
+          }
+        });
       }
     });
     V_ROADS.forEach((vr) => {
       if (x0 < vr.x + vr.w && x0 + CHUNK_W > vr.x) {
-        R(g, vr.x - 8, y0, 8, CHUNK_H, "#64748b");
-        R(g, vr.x + vr.w, y0, 8, CHUNK_H, "#526275");
-        R(g, vr.x, y0, vr.w, CHUNK_H, "#131924");
-        R(g, vr.x, y0, 5, CHUNK_H, "#3b4758");
-        R(g, vr.x + 5, y0, 7, CHUNK_H, "rgba(0,0,0,0.26)");
-        R(g, vr.x + vr.w - 5, y0, 5, CHUNK_H, "#3b4758");
-        R(g, vr.x + vr.w - 12, y0, 7, CHUNK_H, "rgba(0,0,0,0.22)");
+        R(g, vr.x - 8, y0, 8, CHUNK_H, "#5c6873");
+        R(g, vr.x + vr.w, y0, 8, CHUNK_H, "#4b5660");
+        R(g, vr.x, y0, vr.w, CHUNK_H, PAL.roadBase);
+        R(g, vr.x, y0, 5, CHUNK_H, "#353f48");
+        R(g, vr.x + 5, y0, 8, CHUNK_H, "rgba(0,0,0,0.32)");
+        R(g, vr.x + vr.w - 5, y0, 5, CHUNK_H, "#353f48");
+        R(g, vr.x + vr.w - 13, y0, 8, CHUNK_H, "rgba(0,0,0,0.26)");
         const startY = Math.floor(y0 / 88) * 88;
-        for (let y = startY; y < y0 + CHUNK_H; y += 88) R(g, vr.x + vr.w / 2 - 2, y, 4, 48, PAL.lane);
+        for (let y = startY; y < y0 + CHUNK_H; y += 88) {
+          R(g, vr.x + vr.w / 2 - 2, y, 4, 48, PAL.lane);
+          const hn = hash(vr.x, y);
+          if (hn < 0.20) {
+            g.fillStyle = PAL.puddleDark; g.beginPath(); g.ellipse(vr.x + 44 + hn * 300, y + 26, 20, 9, 0.2, 0, Math.PI * 2); g.fill();
+            g.fillStyle = "rgba(110,164,191,0.26)"; g.beginPath(); g.ellipse(vr.x + 42 + hn * 300, y + 24, 12, 4, 0.2, 0, Math.PI * 2); g.fill();
+          }
+        }
       }
     });
 
@@ -1022,97 +1064,163 @@ export class MirafloresChunkRenderer {
       g.fillText("CALLE DE LAS PIZZAS", 4615, 1695);
     }
 
-    // 8. Interiores de edificios (vereda perimetral, sombra ambiental, pisos, muebles, paredes)
+    // 8. Interiores de edificios (estilo ref_1 & ref_2: tablones, losetas gastadas, alfombra y haces de luz!)
     this.buildings.forEach((b) => {
       if (b.x + b.w + 26 < x0 || b.x - 20 > x0 + CHUNK_W || b.y + b.h + 30 < y0 || b.y - 20 > y0 + CHUNK_H) return;
-      // Vereda/borde de concreto elevado alrededor de cada edificio
+      // Vereda/borde de concreto frío desgastado alrededor de cada edificio
       const ap = 16;
-      R(g, b.x - ap, b.y - ap, b.w + ap * 2, b.h + ap * 2, "#465568");
-      R(g, b.x - ap, b.y - ap, b.w + ap * 2, 3, "#7b8da3");
-      R(g, b.x - ap, b.y + b.h + ap - 3, b.w + ap * 2, 3, "#2c3645");
-      R(g, b.x - ap, b.y - ap, 3, b.h + ap * 2, "#6c7f95");
-      R(g, b.x + b.w + ap - 3, b.y - ap, 3, b.h + ap * 2, "#2c3645");
+      R(g, b.x - ap, b.y - ap, b.w + ap * 2, b.h + ap * 2, "#3c454d");
+      R(g, b.x - ap, b.y - ap, b.w + ap * 2, 3, "#6d7a86");
+      R(g, b.x - ap, b.y + b.h + ap - 3, b.w + ap * 2, 3, "#21272d");
+      R(g, b.x - ap, b.y - ap, 3, b.h + ap * 2, "#5d6a75");
+      R(g, b.x + b.w + ap - 3, b.y - ap, 3, b.h + ap * 2, "#21272d");
       // Sombra ambiental proyectada hacia el sur-este sobre la vereda
-      const aoGrad = g.createLinearGradient(0, b.y + b.h, 0, b.y + b.h + 24);
-      aoGrad.addColorStop(0, "rgba(4, 8, 16, 0.56)");
-      aoGrad.addColorStop(1, "rgba(4, 8, 16, 0)");
+      const aoGrad = g.createLinearGradient(0, b.y + b.h, 0, b.y + b.h + 26);
+      aoGrad.addColorStop(0, "rgba(4, 7, 11, 0.62)");
+      aoGrad.addColorStop(1, "rgba(4, 7, 11, 0)");
       g.fillStyle = aoGrad;
-      g.fillRect(b.x - 2, b.y + b.h, b.w + 16, 24);
-      g.fillStyle = "rgba(4, 8, 16, 0.34)";
-      g.fillRect(b.x + b.w, b.y + 8, 14, b.h - 8);
-      // Pisos interiores
-      for (let y = b.y; y < b.y + b.h; y += 28) {
-        for (let x = b.x; x < b.x + b.w; x += 28) {
-          const odd = ((Math.floor((x - b.x) / 28) + Math.floor((y - b.y) / 28)) % 2) === 0;
-          let col = odd ? PAL.floorTileA : PAL.floorTileB;
-          if (b.floorStyle === "wood") col = odd ? PAL.floorWoodA : PAL.floorWoodB;
-          if (b.floorStyle === "church") col = odd ? PAL.floorChurch : "#292536";
-          if (b.floorStyle === "pizza") col = odd ? PAL.floorPizzaA : PAL.floorPizzaB;
-          if (b.floorStyle === "police") col = odd ? "#25344b" : "#1d293b";
-          R(g, x, y, Math.min(28, b.x + b.w - x), Math.min(28, b.y + b.h - y), col);
+      g.fillRect(b.x - 2, b.y + b.h, b.w + 16, 26);
+      g.fillStyle = "rgba(4, 7, 11, 0.40)";
+      g.fillRect(b.x + b.w, b.y + 8, 15, b.h - 8);
+      // Pisos interiores con grano real (tablones madera / losetas húmedas con desgaste!)
+      if (b.floorStyle === "wood") {
+        for (let y = b.y; y < b.y + b.h; y += 14) {
+          const ph = Math.min(14, b.y + b.h - y);
+          R(g, b.x, y, b.w, ph, ((y - b.y) / 14) % 2 === 0 ? PAL.floorWoodA : PAL.floorWoodB);
+          R(g, b.x, y + ph - 1, b.w, 1, "rgba(10,8,7,0.52)");
+          for (let x = b.x + Math.round(hash(b.x, y) * 32); x < b.x + b.w; x += 68) {
+            const hn = hash(x, y);
+            R(g, x, y, 1, ph, "rgba(10,8,7,0.48)");
+            if (hn > 0.62) R(g, x + 8, y + 4, 24, 1, "rgba(255,220,190,0.06)");
+            if (hn < 0.18) R(g, x + 16, y + 5, 10, 4, "rgba(16,12,10,0.34)");
+          }
+        }
+      } else {
+        for (let y = b.y; y < b.y + b.h; y += 28) {
+          for (let x = b.x; x < b.x + b.w; x += 28) {
+            const odd = ((Math.floor((x - b.x) / 28) + Math.floor((y - b.y) / 28)) % 2) === 0;
+            const n = hash(x, y);
+            let col = odd ? PAL.floorTileA : PAL.floorTileB;
+            if (b.floorStyle === "church") col = odd ? PAL.floorChurch : "#23212b";
+            if (b.floorStyle === "pizza") col = odd ? PAL.floorPizzaA : PAL.floorPizzaB;
+            if (b.floorStyle === "police") col = odd ? "#25303b" : "#1c252e";
+            const tw = Math.min(28, b.x + b.w - x), th = Math.min(28, b.y + b.h - y);
+            R(g, x, y, tw, th, col);
+            R(g, x, y + th - 1, tw, 1, "rgba(8,10,14,0.42)");
+            R(g, x + tw - 1, y, 1, th, "rgba(8,10,14,0.42)");
+            if (n < 0.16) R(g, x + 5, y + 6, 12, 8, "rgba(12,16,14,0.30)"); // Mugre/humedad (ref_1)
+            if (n > 0.88) R(g, x + 4, y + 4, 8, 2, "rgba(180,210,230,0.08)");
+          }
         }
       }
+      // Alfombra desgastada central en casas/vestíbulos (ref_2)
+      if ((b.floorStyle === "wood" || b.floorStyle === "tile") && b.w >= 460 && b.h >= 360) {
+        const rxC = b.x + Math.round(b.w * 0.5) - 68;
+        const ryC = b.y + Math.round(b.h * 0.34);
+        R(g, rxC, ryC, 136, 86, "#3b2429");
+        R(g, rxC + 5, ryC + 5, 126, 76, "#543238");
+        R(g, rxC + 12, ryC + 12, 112, 62, "#2f2a33");
+        g.strokeStyle = "rgba(176,146,118,0.35)"; g.lineWidth = 2;
+        g.strokeRect(rxC + 16, ryC + 16, 104, 54);
+      }
+      // Haces de luz fría desde ventanas hacia el piso interior (estilo ref_2!)
+      if (b.windows) {
+        g.save();
+        b.windows.forEach((wn) => {
+          if (wn.side === "west" || wn.side === "east") {
+            const dir = wn.side === "west" ? 1 : -1;
+            const wx0 = wn.side === "west" ? wn.x + wn.w : wn.x;
+            const shaft = g.createLinearGradient(wx0, wn.y, wx0 + dir * 130, wn.y + 40);
+            shaft.addColorStop(0, "rgba(136,196,232,0.16)");
+            shaft.addColorStop(1, "rgba(136,196,232,0)");
+            g.fillStyle = shaft;
+            g.beginPath();
+            g.moveTo(wx0, wn.y + 4); g.lineTo(wx0, wn.y + wn.h - 4);
+            g.lineTo(wx0 + dir * 128, wn.y + wn.h + 44); g.lineTo(wx0 + dir * 128, wn.y + 44);
+            g.closePath(); g.fill();
+          } else if (wn.side === "north") {
+            const shaft = g.createLinearGradient(wn.x, wn.y + wn.h, wn.x + 28, wn.y + wn.h + 120);
+            shaft.addColorStop(0, "rgba(136,196,232,0.14)");
+            shaft.addColorStop(1, "rgba(136,196,232,0)");
+            g.fillStyle = shaft;
+            g.beginPath();
+            g.moveTo(wn.x + 4, wn.y + wn.h); g.lineTo(wn.x + wn.w - 4, wn.y + wn.h);
+            g.lineTo(wn.x + wn.w + 34, wn.y + wn.h + 110); g.lineTo(wn.x + 34, wn.y + wn.h + 110);
+            g.closePath(); g.fill();
+          }
+        });
+        g.restore();
+      }
+      // Pozo suave de luz interior (ámbar cálido en pizzerías/iglesia/casas, fluorescente frío en policía!)
+      const lx = b.x + Math.round(b.w * 0.5), ly = b.y + Math.round(b.h * 0.42);
+      const ig = g.createRadialGradient(lx, ly, 10, lx, ly, Math.min(b.w, b.h) * 0.44);
+      if (b.style === "police") {
+        ig.addColorStop(0, "rgba(130, 198, 240, 0.16)"); ig.addColorStop(1, "rgba(0,0,0,0)");
+      } else {
+        ig.addColorStop(0, "rgba(245, 166, 78, 0.14)"); ig.addColorStop(1, "rgba(0,0,0,0)");
+      }
+      g.fillStyle = ig; g.fillRect(b.x, b.y, b.w, b.h);
+
       // Sombra ambiental interior junto a los muros perimetrales
-      R(g, b.x + b.wt, b.y + b.wt, b.w - b.wt * 2, 10, "rgba(0,0,0,0.28)");
-      R(g, b.x + b.wt, b.y + b.wt, 10, b.h - b.wt * 2, "rgba(0,0,0,0.22)");
+      R(g, b.x + b.wt, b.y + b.wt, b.w - b.wt * 2, 12, "rgba(0,0,0,0.34)");
+      R(g, b.x + b.wt, b.y + b.wt, 12, b.h - b.wt * 2, "rgba(0,0,0,0.26)");
       if (b.floorStyle === "church") {
-        R(g, b.x + b.w / 2 - 28, b.y + 44, 56, b.h - 60, "#5c1f2e");
-        R(g, b.x + b.w / 2 - 20, b.y + 44, 40, b.h - 60, "#75283a");
+        R(g, b.x + b.w / 2 - 28, b.y + 44, 56, b.h - 60, "#4a1f28");
+        R(g, b.x + b.w / 2 - 20, b.y + 44, 40, b.h - 60, "#632833");
       }
       b.furniture.forEach((f) => {
-        R(g, f.x, f.y + 4, f.w, f.h, "rgba(0,0,0,0.45)");
+        R(g, f.x + 2, f.y + 5, f.w, f.h, "rgba(0,0,0,0.52)");
         R(g, f.x, f.y, f.w, f.h, PAL.outline);
-        R(g, f.x + 2, f.y + 2, f.w - 4, f.h - 4, f.kind === "counter" ? "#4b3838" : (f.kind === "bench" ? "#573b2e" : "#3a4559"));
-        R(g, f.x + 2, f.y + 2, f.w - 4, 4, "#755a56");
+        R(g, f.x + 2, f.y + 2, f.w - 4, f.h - 4, f.kind === "counter" ? "#453632" : (f.kind === "bench" ? "#4d382c" : "#353e47"));
+        R(g, f.x + 2, f.y + 2, f.w - 4, 4, "#6c5951");
       });
       b.walls.forEach((w) => {
         const isSouthExt = Math.abs(w.y - (b.y + b.h - b.wt)) <= 2 && w.h <= b.wt + 2;
         if (isSouthExt) {
-          // Base/zócalo inferior en suelo; la fachada vertical se dibuja con Y-sorting en az.js!
-          R(g, w.x, w.y, w.w, w.h, "#1a2230");
-          R(g, w.x, w.y + w.h - 3, w.w, 3, "rgba(0,0,0,0.45)");
+          R(g, w.x, w.y, w.w, w.h, "#181f26");
+          R(g, w.x, w.y + w.h - 3, w.w, 3, "rgba(0,0,0,0.5)");
           return;
         }
         R(g, w.x, w.y, w.w, w.h, PAL.wallDeep);
-        R(g, w.x + 2, w.y + 2, w.w - 4, w.h - 4, b.style === "police" ? "#2e4a73" : (b.style === "church" ? PAL.churchStone : (b.style === "pizza" ? PAL.pizzaBrickHi : PAL.wallMid)));
-        R(g, w.x + 2, w.y + 2, w.w - 4, 3, b.style === "police" ? "#60a5fa" : PAL.wallHi);
+        R(g, w.x + 2, w.y + 2, w.w - 4, w.h - 4, b.style === "police" ? "#2e4157" : (b.style === "church" ? PAL.churchStone : (b.style === "pizza" ? PAL.pizzaBrickHi : PAL.wallMid)));
+        R(g, w.x + 2, w.y + 2, w.w - 4, 3, b.style === "police" ? "#6c9ac4" : PAL.wallHi);
       });
       if (b.windows) {
         b.windows.forEach((wn) => {
-          if (wn.side === "south") return; // Ventanas sur se dibujan en la fachada Y-sorted
-          R(g, wn.x, wn.y, wn.w, wn.h, "#0f172a");
-          R(g, wn.x + 3, wn.y + 3, wn.w - 6, wn.h - 6, "#38bdf8");
-          R(g, wn.x + 5, wn.y + 5, wn.w - 10, wn.h - 10, "#bae6fd");
-          if (wn.w > wn.h) R(g, wn.x + Math.floor(wn.w / 2) - 1, wn.y + 2, 2, wn.h - 4, "#0f172a");
-          else R(g, wn.x + 2, wn.y + Math.floor(wn.h / 2) - 1, wn.w - 4, 2, "#0f172a");
+          if (wn.side === "south") return;
+          R(g, wn.x, wn.y, wn.w, wn.h, "#0b0f14");
+          R(g, wn.x + 3, wn.y + 3, wn.w - 6, wn.h - 6, "#365f7a");
+          R(g, wn.x + 5, wn.y + 5, wn.w - 10, wn.h - 10, "#9bc7e0");
+          if (wn.w > wn.h) R(g, wn.x + Math.floor(wn.w / 2) - 1, wn.y + 2, 2, wn.h - 4, "#0b0f14");
+          else R(g, wn.x + 2, wn.y + Math.floor(wn.h / 2) - 1, wn.w - 4, 2, "#0b0f14");
         });
       }
       if (b.breaches) {
         b.breaches.forEach((br) => {
-          // Escombros de concreto en la abertura rota
           for (let i = 0; i < 16; i++) {
             const rx = br.x - 10 + ((i * 29) % (br.w + 20));
             const ry = br.y - 10 + ((i * 19) % (br.h + 20));
-            R(g, rx, ry, 6 + (i % 6), 5 + (i % 4), i % 2 === 0 ? "#475569" : "#334155");
+            R(g, rx, ry, 6 + (i % 6), 5 + (i % 4), i % 2 === 0 ? "#434c54" : "#2b3138");
           }
         });
       }
     });
 
-    // 9. Pozos cálidos/fríos de faroles
+    // 9. Pozos volumétricos cálidos/fríos de faroles + reflejos en piso húmedo (ref_1 & ref_5)
     LAMP_POSTS.forEach((lp) => {
-      if (lp.x < x0 - 110 || lp.x > x0 + CHUNK_W + 110 || lp.y < y0 - 110 || lp.y > y0 + CHUNK_H + 110) return;
-      const grd = g.createRadialGradient(lp.x, lp.y, 4, lp.x, lp.y, 102);
+      if (lp.x < x0 - 130 || lp.x > x0 + CHUNK_W + 130 || lp.y < y0 - 130 || lp.y > y0 + CHUNK_H + 130) return;
+      const grd = g.createRadialGradient(lp.x, lp.y, 4, lp.x, lp.y, 128);
       if (lp.warm) {
-        grd.addColorStop(0, "rgba(255, 160, 68, 0.28)");
-        grd.addColorStop(0.55, "rgba(242, 94, 82, 0.11)");
+        grd.addColorStop(0, "rgba(255, 166, 72, 0.34)");
+        grd.addColorStop(0.42, "rgba(224, 110, 56, 0.14)");
         grd.addColorStop(1, "rgba(0,0,0,0)");
       } else {
-        grd.addColorStop(0, "rgba(103, 232, 249, 0.24)");
+        grd.addColorStop(0, "rgba(116, 198, 232, 0.32)");
+        grd.addColorStop(0.45, "rgba(74, 136, 178, 0.12)");
         grd.addColorStop(1, "rgba(0,0,0,0)");
       }
       g.fillStyle = grd;
-      g.fillRect(lp.x - 104, lp.y - 104, 208, 208);
+      g.fillRect(lp.x - 130, lp.y - 130, 260, 260);
     });
 
     g.restore();

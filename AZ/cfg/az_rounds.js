@@ -3,7 +3,7 @@
 //  2) Centro Comercial (2400x1520, 2 pisos!) — Obstáculos/barricadas comprables en reemplazo de puertas y escaleras mecánicas entre Piso 1 y Piso 2.
 // Todas las armas comprables cuestan mínimo 150 pts.
 
-import { PAL } from "./az_sprites.js?v=20261227m";
+import { PAL } from "./az_sprites.js?v=20261228a";
 
 export const ROUNDS_W = 3020;
 export const ROUNDS_H = 1520;
@@ -124,6 +124,45 @@ function assignAsymmetricRubble(doors, seed, minRubble = 4) {
 function R(g, x, y, w, h, c) {
   g.fillStyle = c;
   g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+}
+
+// Gradación fría + charcos de luz (referencias: ambiente frío, lámparas puntuales, suciedad)
+function applyColdInteriorGrade(g, w, h, seed, pools = []) {
+  const rng = makeRng(seed * 31 + 7);
+  const img = g.getImageData(0, 0, w, h);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], gg = d[i + 1], b = d[i + 2];
+    const l = r * 0.3 + gg * 0.59 + b * 0.11;
+    const n = ((i * 2654435761) >>> 24) / 255 - 0.5;
+    d[i] = Math.max(0, Math.min(255, (r * 0.58 + l * 0.42) * 0.84 + n * 7));
+    d[i + 1] = Math.max(0, Math.min(255, (gg * 0.58 + l * 0.42) * 0.93 + n * 7));
+    d[i + 2] = Math.max(0, Math.min(255, (b * 0.58 + l * 0.42) * 1.06 + 4 + n * 7));
+  }
+  g.putImageData(img, 0, 0);
+  g.save();
+  // Manchas de humedad y suciedad
+  for (let k = 0; k < Math.floor((w * h) / 26000); k++) {
+    const sx = rng() * w, sy = rng() * h, sr = 10 + rng() * 34;
+    const sg = g.createRadialGradient(sx, sy, 1, sx, sy, sr);
+    sg.addColorStop(0, "rgba(8, 12, 16, 0.32)");
+    sg.addColorStop(1, "rgba(8, 12, 16, 0)");
+    g.fillStyle = sg;
+    g.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
+  }
+  // Charcos de luz de techo
+  g.globalCompositeOperation = "lighter";
+  pools.forEach((p) => {
+    const rad = p.r || 150;
+    const lg = g.createRadialGradient(p.x, p.y, 6, p.x, p.y, rad);
+    const col = p.warm ? "255, 190, 120" : "150, 205, 235";
+    lg.addColorStop(0, `rgba(${col}, ${p.warm ? 0.2 : 0.17})`);
+    lg.addColorStop(0.55, `rgba(${col}, 0.06)`);
+    lg.addColorStop(1, `rgba(${col}, 0)`);
+    g.fillStyle = lg;
+    g.fillRect(p.x - rad, p.y - rad, rad * 2, rad * 2);
+  });
+  g.restore();
 }
 
 // ============================================================
@@ -562,6 +601,8 @@ export function drawRoundsFurnitureItem(g, f) {
         R(g, f.x + 2, f.y + 2, f.w - 4, f.h - 4, f.kind === "table" || f.kind === "desk" || f.kind === "bench" ? "#5a3c32" : "#3a4559");
         R(g, f.x + 2, f.y + 2, f.w - 4, 5, "#876558");
     }
+    R(g, f.x + 1, f.y + 1, f.w - 2, f.h - 2, "rgba(22, 34, 48, 0.32)");
+    R(g, f.x + 1, f.y + 1, f.w - 2, 1, "rgba(170, 210, 230, 0.22)");
   }
 }
 
@@ -681,6 +722,11 @@ export function buildRoundsHouseCanvas(house) {
     R(g, wx, 502, 104, 16, "#fef08a");
     R(g, wx + 4, 504, 96, 12, "#86efac");
   }
+  applyColdInteriorGrade(g, c.width, c.height, house.seed || 1, [
+    { x: 390, y: 260, r: 190 }, { x: 1880, y: 260, r: 180, warm: true }, { x: 2630, y: 260, r: 190, warm: true },
+    { x: 390, y: 1010, r: 230, warm: true }, { x: 1140, y: 1010, r: 240 }, { x: 1880, y: 1010, r: 220 },
+    { x: 2630, y: 1010, r: 200, warm: true }, { x: 1140, y: 260, r: 260, warm: true },
+  ]);
   return c;
 }
 
@@ -1054,6 +1100,10 @@ export function buildMallFloorCanvas(mall, floorIdx = 0) {
     R(g, w.x + 2, w.y + 2, w.w - 4, 3, floorIdx === 1 && w.x >= 850 && w.x <= 1540 && w.y >= 580 && w.y <= 920 ? "#7dd3fc" : "#64748b");
   });
   drawExteriorWindowFrames(g, mall.windows, floorIdx);
+  applyColdInteriorGrade(g, c.width, c.height, (mall.seed || 1) + floorIdx * 97, [
+    { x: 380, y: 280, r: 210 }, { x: 1200, y: 280, r: 240, warm: floorIdx === 0 }, { x: 2020, y: 280, r: 210 },
+    { x: 380, y: 1240, r: 210, warm: floorIdx === 1 }, { x: 2020, y: 1240, r: 210 }, { x: 1200, y: 760, r: 300 },
+  ]);
 
   return c;
 }
