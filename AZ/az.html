@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23121427' stroke='%23438594' stroke-width='4'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='28' font-weight='700' text-anchor='middle' fill='%23bfe8eb'%3EAZ%3C/text%3E%3C/svg%3E" />
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
-  <link rel="stylesheet" href="az.css?v=20261227z" />
+  <link rel="stylesheet" href="cfg/az.css?v=20261227z" />
 </head>
 <body>
   <audio id="az-lobby-music" loop preload="auto"></audio>
@@ -304,6 +304,7 @@
     <!-- DIM UNLIT STREET LOADING SCREEN WITH CLICKABLE TIPS -->
     <div class="az-loading-screen hidden" id="az-loading-screen" role="status" aria-live="polite" title="Haz clic para cambiar de consejo">
       <canvas id="az-loading-canvas" width="840" height="472"></canvas>
+      <img class="az-load-monster" id="az-load-monster" alt="" aria-hidden="true" />
       <div class="az-loading-ui">
         <div class="az-load-tip-box" id="az-load-tip-box">
           <span class="az-load-tip-lbl">Consejo · clic para cambiar</span>
@@ -317,6 +318,7 @@
           <div class="az-load-track">
             <div class="az-load-fill" id="az-load-fill"></div>
           </div>
+          <div class="az-load-continue hidden" id="az-load-continue"></div>
         </div>
       </div>
     </div>
@@ -615,6 +617,6 @@
       }, 3500);
     })();
   </script>
-  <script type="module" src="az.js?v=20261227z2"></script>
+  <script type="module" src="cfg/az.js?v=20261227z2"></script>
 </body>
 </html>

@@ -38,7 +38,7 @@ const SFX_CANDIDATES = {
   zombie_especial: ["audio/ZOMBIE ESPECIAL.mp3", "audio/zombie especial.mp3"],
   recarga_escopeta: ["audio/RECARGA ESCOPETA.mp3", "audio/recarga escopeta.mp3"],
   recarga_pistola: ["audio/RECARGA PISTOLA.mp3", "audio/recarga pistola.mp3"],
-  bala_pared: ["audio/BALA PARED.mp3", "audio/bala pared.mp3", "audio/Bala pared.mp3"],
+  bala_pared: ["audio/BALA A PARED.mp3", "audio/BALA PARED.mp3", "audio/bala pared.mp3", "audio/Bala pared.mp3"],
   recoger_balas_caja: ["audio/RECOGER BALAS CAJA.mp3", "audio/recoger balas caja.mp3"],
   headshot: ["audio/HEADSHOT.mp3", "audio/headshot.mp3"],
   aviso: ["audio/AVISO.mp3", "audio/aviso.mp3"],
@@ -47,7 +47,7 @@ const SFX_CANDIDATES = {
   player_death: ["audio/PLAYER DEATH.mp3", "audio/player death.mp3"],
   granade: ["audio/GRANADE.mp3", "audio/granade.mp3", "audio/grenade.mp3"],
   escavar: ["audio/ESCAVAR.mp3", "audio/escavar.mp3", "audio/excavar.mp3"],
-  coloso_1: ["audio/COLOSO.mp3", "audio/coloso.mp3"],
+  coloso_1: ["audio/Coloso.mp3", "audio/COLOSO.mp3", "audio/coloso.mp3"],
   coloso_2: ["audio/COLOSO 2.mp3", "audio/coloso 2.mp3"]
 };
 
