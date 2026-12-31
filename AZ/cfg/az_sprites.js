@@ -474,9 +474,11 @@ function drawPlayerHuman124(g, dir, mode, phase) {
     R(g, cx + 6 + armSwL * 0.7, shoulderY + 26, 6, 6, PAL.outline);
     R(g, cx + 7 + armSwL * 0.7, shoulderY + 27, 4, 4, PAL.skinM);
 
+    if (outfit) drawOutfit(g, cx, shoulderY, hipY, false, true, armSwL, armSwR);
     // Cabeza humana + corte honguito
     drawHumanHead(g, cx + 1, headY, true, false, false, false, false);
     drawHumanBowlCut(g, cx + 1, headY, true, false, false, false);
+    if (outfit) drawMessyHair(g, cx, headY);
   } else {
     // --- FRENTE, ESPALDA O DIAGONAL ---
     const lx = cx - 7, rx = cx + 7;
@@ -538,8 +540,13 @@ function drawPlayerHuman124(g, dir, mode, phase) {
       R(g, cx + 3 + Math.round(scarfTail * 0.4), shoulderY + 2, 2, 9, PAL.scarfL);
     }
 
+    if (outfit) drawOutfit(g, cx, shoulderY, hipY, !isUp && !isUpDiag, false, armSwL, armSwR);
     drawHumanHead(g, cx, headY, false, isUp, isDownDiag, isUpDiag, false);
     drawHumanBowlCut(g, cx, headY, false, isUp, isUpDiag, isDownDiag);
+    if (outfit) {
+      drawMessyHair(g, cx, headY);
+      if (!isUp && !isUpDiag) [[-8, 4], [-5, 2], [-2, 4], [2, 2], [5, 4], [7, 3]].forEach(([x, h]) => R(g, cx + x, headY - 4, 2, h, PAL.hairM));
+    }
   }
   g.restore();
 }
@@ -980,15 +987,56 @@ function drawDemon124(g, left, phase, isAtk) {
 
 // Ropa y pelo de cada personaje jugable (lo que no se indica usa la paleta base)
 export const CHARACTER_PAL = {
-  gabo: {},
+  // Chaqueta y pantalón de camuflaje, cadena al cuello
+  gabo: {
+    jacketH: "#5d6b4c", jacketM: "#3b4632", jacketD: "#1f271b", jacketRim: "#93a47c",
+    scarfL: "#3b4632", scarfM: "#2b3425", scarfD: "#1f271b", shirt: "#14171a",
+    pantsH: "#6a6a52", pantsM: "#45463a", pantsD: "#262820",
+    hairD: "#0b0c0f", hairM: "#181a20", hairH: "#333843", hairRim: "#6d7787",
+    bootD: "#6e6e66", bootM: "#b9b9ae", bootH: "#e2e2d8"
+  },
+  // Polo negro estampado, mangas a rayas
   jose: {
-    jacketH: "#a8624a", jacketM: "#7a3b2e", jacketD: "#431d18", jacketRim: "#d99a7c",
-    scarfL: "#e0c27a", scarfM: "#a8843c", scarfD: "#5a441c",
-    pantsH: "#5b5a48", pantsM: "#3b3a2e", pantsD: "#1f1e17",
-    hairD: "#1d120c", hairM: "#3d2618", hairH: "#6b4529", hairRim: "#b08a66"
+    jacketH: "#41414d", jacketM: "#26262e", jacketD: "#131318", jacketRim: "#7c7c8e",
+    scarfL: "#26262e", scarfM: "#1c1c22", scarfD: "#131318", shirt: "#26262e",
+    pantsH: "#57534d", pantsM: "#36332f", pantsD: "#1d1b19",
+    hairD: "#120d0a", hairM: "#251b15", hairH: "#4a372a", hairRim: "#86705c",
+    bootD: "#6e6e66", bootM: "#b9b9ae", bootH: "#e2e2d8"
   }
 };
-function buildPlayerSet(colors = {}) {
+let outfit = null; // Personaje que se está dibujando: agrega sus detalles propios
+// Mechones despeinados sobre el corte base
+function drawMessyHair(g, cx, cy) {
+  // Copa redondeada con puntas irregulares: [x, alto de la punta]
+  const tips = [[-11, -6], [-9, -10], [-7, -12], [-5, -11], [-3, -14], [-1, -13], [1, -15], [3, -12], [5, -13], [7, -10], [9, -8]];
+  tips.forEach(([x, top]) => R(g, cx + x - 1, cy + top - 1, 4, -top - 3, PAL.outline));
+  tips.forEach(([x, top], i) => {
+    R(g, cx + x, cy + top, 2, -top - 4, i % 3 === 1 ? PAL.hairH : PAL.hairM);
+    R(g, cx + x, cy + top, 1, 1, PAL.hairRim);
+  });
+  R(g, cx - 9, cy - 6, 18, 2, PAL.hairD);
+}
+function drawOutfit(g, cx, shoulderY, hipY, front, side, swL, swR) {
+  if (outfit === "gabo") {
+    const patch = PAL.jacketD, light = PAL.jacketRim;
+    (side ? [[-5, 6, 4], [1, 14, 5], [-3, 21, 4]] : [[-12, 5, 5], [7, 8, 5], [-9, 17, 5], [4, 21, 5]]).forEach(([x, y, w], i) => R(g, cx + x, shoulderY + y, w, 3, i % 2 ? light : patch));
+    if (front) { // Cadena con dije
+      [[-4, 2], [-3, 5], [-2, 8], [3, 2], [2, 5], [1, 8]].forEach(([x, y]) => R(g, cx + x, shoulderY + y, 1, 2, "#d5dbe0"));
+      R(g, cx - 1, shoulderY + 10, 2, 4, "#f1f4f6");
+    }
+  } else if (outfit === "jose") {
+    const band = "#c9c9c2";
+    if (side) [22, 26, 30].forEach((y) => R(g, cx + 4 + swL * (0.5 + y / 90), shoulderY + y - 2, 6, 1.5, band));
+    else [13, 18, 23].forEach((y) => { R(g, cx - 21, shoulderY + y + Math.round(swL * 0.4), 7, 2, band); R(g, cx + 14, shoulderY + y + Math.round(swR * 0.4), 7, 2, band); });
+    if (front) { // Estampado del polo (trazos abstractos)
+      R(g, cx - 7, shoulderY + 7, 2, 5, band); R(g, cx - 4, shoulderY + 9, 2, 3, band); R(g, cx - 1, shoulderY + 7, 2, 9, band);
+      R(g, cx + 2, shoulderY + 9, 2, 3, band); R(g, cx + 5, shoulderY + 7, 2, 5, band); R(g, cx - 6, shoulderY + 10, 12, 1, band);
+    }
+  }
+  if (front) { R(g, cx + 5, hipY + 1, 1, 5, "#aab3ba"); R(g, cx + 6, hipY + 6, 4, 1, "#aab3ba"); } // Cadena del pantalón
+}
+function buildPlayerSet(colors = {}, who = null) {
+  outfit = who;
   const base = { ...PAL };
   Object.assign(PAL, colors);
   const player = {};
@@ -1004,11 +1052,12 @@ function buildPlayerSet(colors = {}) {
     }
   }
   Object.assign(PAL, base);
+  outfit = null;
   return player;
 }
 
 export function buildAllSprites() {
-  const players = { gabo: buildPlayerSet(CHARACTER_PAL.gabo), jose: buildPlayerSet(CHARACTER_PAL.jose) };
+  const players = { gabo: buildPlayerSet(CHARACTER_PAL.gabo, "gabo"), jose: buildPlayerSet(CHARACTER_PAL.jose, "jose") };
 
   const classic = { sleep: null };
   const [cs, gs] = makeCanvas(); drawZombieHuman124(gs, "right", 0, "sleep"); classic.sleep = applySpriteAtmosphere(cs, [130, 168, 178], 0.42, 14);
@@ -1033,7 +1082,7 @@ export function buildAllSprites() {
   };
 
   return {
-    player: players.gabo,
+    player: buildPlayerSet(), // Aspecto de las rondas multijugador
     players,
     classic,
     hulk: buildSpec(drawTank124, [154, 186, 174], 15),

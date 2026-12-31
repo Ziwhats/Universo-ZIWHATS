@@ -5,7 +5,7 @@
 // campana+zumbido + número romano en fuego que viaja a la esquina inferior izquierda,
 // sin botiquín en multijugador (reanimación por compañero sin que ninguno dispare) y marcador final "Aceptar el fin".
 
-import { buildAllSprites, CHARACTER_PAL, DIRS_8, PAL } from "./az_sprites.js?v=20261231c";
+import { buildAllSprites, CHARACTER_PAL, DIRS_8, PAL } from "./az_sprites.js?v=20261231d";
 import {
   WORLD_W, WORLD_H, AV_AREQUIPA, PARQUE_KENNEDY, CALLE_PIZZAS, MALECON_CISNEROS, MALECON_SPAWN, BESO_FRANCES,
   LAMP_POSTS, PARK_TREES,
@@ -17,14 +17,14 @@ import {
   createRoundsHouse, buildRoundsHouseCanvas, createMallMap, buildMallFloorCanvas,
   drawHologramWeapon, drawAmmoCrate, drawRoundsFurnitureItem, drawRubblePile
 } from "./az_rounds.js?v=20261228a";
-import { GreenLabLobby } from "./az_lobby.js?v=20261231c";
+import { GreenLabLobby } from "./az_lobby.js?v=20261231d";
 import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227m";
 import {
   buildCulledOccluders, computeVisibilityPolygon, hasLightLineOfSight, renderDarkwoodLighting
 } from "./az_lighting.js?v=20261228a";
 import { AzAudioEngine } from "./az_audio.js?v=20261227x";
-import { StorySetup, CHARACTER_IDS, charName, getSavedCharacter } from "./az_story.js?v=20261231c";
-import "./az_tv.js?v=20261231c"; // Estática del menú de inicio y la pantalla de carga
+import { StorySetup, CHARACTER_IDS, charName, getCharacterStats, getSavedCharacter } from "./az_story.js?v=20261231e";
+import "./az_tv.js?v=20261231d"; // Estática del menú de inicio y la pantalla de carga
 
 const VIEW_W = 1280;
 const VIEW_H = 720;
@@ -858,6 +858,7 @@ const player = {
   downed: false, dead: false, downCount: 0, reviveTimer: 0, bleedOutTimer: 0,
   dir: "down", aimAngle: -Math.PI / 2, moving: false, running: false,
   walkTime: 0, idleTime: 0, baseWalk: 122, baseRun: 192,
+  damageTaken: 1, staminaRegen: 1, meleeSpeed: 1, meleeDamage: 1,
   ammo: SOLO_START_LOADED, reserveAmmo: SOLO_START_RESERVE, soloWeapon: "pistol",
   soloOwned: { pistol: SOLO_START_LOADED, knife: 0 },
   reloading: false, reloadTimer: 0, reloadTotal: BASE_RELOAD_TIME,
@@ -3306,7 +3307,20 @@ function togglePause(force) {
   // ¡El juego NO se detiene al abrir el menú de pausa ni la mochila!
 }
 
+// Estadísticas del personaje y su nivel en Supervivencia; las rondas usan los valores base iguales para todos
+function applyCharacterStats(charId) {
+  const st = charId ? getCharacterStats(charId) : null;
+  player.maxHp = st ? st.salud : 100;
+  player.maxStamina = st ? st.energia : 100;
+  player.baseWalk = 122 * (st ? st.speedMult : 1);
+  player.baseRun = 192 * (st ? st.speedMult : 1);
+  player.damageTaken = st ? st.damageTaken : 1;
+  player.staminaRegen = st ? st.staminaRegen : 1;
+  player.meleeSpeed = st ? st.meleeSpeed : 1;
+  player.meleeDamage = st ? st.meleeDamage : 1;
+}
 function resetPlayerCommon(x, y, isMp) {
+  applyCharacterStats(isMp ? null : playerChar);
   stopLobbyMusic();
   clearSoloIntroUI();
   setStoryBanner("");
@@ -3439,7 +3453,7 @@ function launchCoop(seed) {
     stages: [
       { at: 18, txt: "Generando las calles de Miraflores..." },
       { at: 44, txt: "Plantando árboles del malecón..." },
-      { at: 68, txt: "Sincronizando a Gabo y José..." },
+      { at: 68, txt: "Sincronizando a Gabo y Jose..." },
       { at: 90, txt: "Despertando a los infectados..." }
     ]
   });
@@ -4147,14 +4161,14 @@ function meleeAttack() {
   if (player.fireCd > 0) return;
   const wDef = getActiveWeaponDef();
   const range = wDef.range || MELEE_RANGE;
-  const dmg = wDef.dmg || 1.5;
+  const dmg = (wDef.dmg || 1.5) * player.meleeDamage;
   const kb = wDef.kb || 24;
-  player.stamina = Math.max(0, player.stamina - player.maxStamina * 0.10);
+  player.stamina = Math.max(0, player.stamina - player.maxStamina * 0.10 / player.meleeSpeed); // Golpear más rápido no cansa más por segundo
   if (player.stamina <= 0 && !player.exhausted) {
     player.exhausted = true;
     exhaustStartTime = performance.now();
   }
-  player.fireCd = wDef.fireCd || 0.36;
+  player.fireCd = (wDef.fireCd || 0.36) / player.meleeSpeed;
   player.recoil = wDef.id === "bat" ? 5 : 3;
   meleeSwingTimer = wDef.id === "bat" ? 0.24 : 0.2;
   meleeSwingAngle = player.aimAngle;
@@ -4200,7 +4214,7 @@ function tryAutoShoveBeforeShot() {
   for (let i = 0; i < targets.length; i++) {
     const { z, dx, dy, dist } = targets[i];
     const ux = dx / Math.max(1, dist), uy = dy / Math.max(1, dist);
-    handleZombieDamage(z, 1.0, z.x, z.y - 30, ux, uy, true, false, 60);
+    handleZombieDamage(z, player.meleeDamage, z.x, z.y - 30, ux, uy, true, false, 60);
   }
   return true;
 }
@@ -4606,7 +4620,7 @@ document.querySelectorAll("[data-mp-map]").forEach((btn) => {
 });
 
 // Menú Start / Sala / P2P
-storySetup = new StorySetup(elStorySetup, sprites, storyLobby, {
+storySetup = new StorySetup(elStorySetup, storyLobby, {
   getName: () => (getSavedPlayerName() || "Superviviente").slice(0, 16),
   onSolo: (charId) => {
     useRoundsLobby();
@@ -4615,7 +4629,9 @@ storySetup = new StorySetup(elStorySetup, sprites, storyLobby, {
     showStoryLoadingScreen();
   },
   onStart: () => { ensureAudio(); startCoopAsHost(); },
-  onClose: () => goToStartScreen()
+  onClose: () => goToStartScreen(),
+  onSettings: () => openJoyModal(true),
+  onFullscreen: () => { ensureAudio(); toggleFullscreen(); }
 });
 if (elBtnStartSolo) elBtnStartSolo.addEventListener("click", () => {
   ensureAudio();
@@ -4899,7 +4915,7 @@ function applyZombieHit(z, cfg) {
   player.hurtTimer = 0.58;
   player.timeSinceDamage = 0;
   player.regenHudTimer = 0;
-  player.hp = Math.max(0, player.hp - Math.round(cfg.dmg * cycle.dmgMult));
+  player.hp = Math.max(0, player.hp - Math.round(cfg.dmg * cycle.dmgMult * player.damageTaken));
   playHurtSfx();
   // ¡Frase cuando te golpean!
   addQuote(player.x, player.y - 78, "Ahg!!", "#fca5a5", "local", 1.2);
@@ -5298,7 +5314,7 @@ function update(dt) {
       if (stepNoiseTimer <= 0) { stepNoiseTimer = 0.45; emitNoise(player.x, player.y, 165); }
     } else if (!(soloIntro && soloIntro.phase === "drink_tut")) {
       // Recuperación de estamina +30% más rápida (no recuperar antes de beber energizante en el tutorial)
-      player.stamina = Math.min(player.maxStamina, player.stamina + dt * (player.moving ? 18.2 : 31.2));
+      player.stamina = Math.min(player.maxStamina, player.stamina + dt * (player.moving ? 18.2 : 31.2) * player.staminaRegen);
       if (player.exhausted && player.stamina >= 28) {
         player.exhausted = false;
         exhaustStartTime = 0;
