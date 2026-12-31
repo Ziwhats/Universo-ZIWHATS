@@ -978,7 +978,19 @@ function drawDemon124(g, left, phase, isAtk) {
   g.restore();
 }
 
-export function buildAllSprites() {
+// Ropa y pelo de cada personaje jugable (lo que no se indica usa la paleta base)
+export const CHARACTER_PAL = {
+  gabo: {},
+  jose: {
+    jacketH: "#a8624a", jacketM: "#7a3b2e", jacketD: "#431d18", jacketRim: "#d99a7c",
+    scarfL: "#e0c27a", scarfM: "#a8843c", scarfD: "#5a441c",
+    pantsH: "#5b5a48", pantsM: "#3b3a2e", pantsD: "#1f1e17",
+    hairD: "#1d120c", hairM: "#3d2618", hairH: "#6b4529", hairRim: "#b08a66"
+  }
+};
+function buildPlayerSet(colors = {}) {
+  const base = { ...PAL };
+  Object.assign(PAL, colors);
   const player = {};
   for (const dir of DIRS_8) {
     player[dir] = { idle: [], walk: [], run: [], tired: [] };
@@ -991,6 +1003,12 @@ export function buildAllSprites() {
       const [cr, gr] = makeCanvas(); drawPlayerHuman124(gr, dir, "run", p); player[dir].run.push(applySpriteAtmosphere(cr, [160, 206, 232], 0.45, 7));
     }
   }
+  Object.assign(PAL, base);
+  return player;
+}
+
+export function buildAllSprites() {
+  const players = { gabo: buildPlayerSet(CHARACTER_PAL.gabo), jose: buildPlayerSet(CHARACTER_PAL.jose) };
 
   const classic = { sleep: null };
   const [cs, gs] = makeCanvas(); drawZombieHuman124(gs, "right", 0, "sleep"); classic.sleep = applySpriteAtmosphere(cs, [130, 168, 178], 0.42, 14);
@@ -1015,7 +1033,8 @@ export function buildAllSprites() {
   };
 
   return {
-    player,
+    player: players.gabo,
+    players,
     classic,
     hulk: buildSpec(drawTank124, [154, 186, 174], 15),
     flayed: buildSpec(drawFlayed124, [202, 164, 158], 13),

@@ -2302,6 +2302,81 @@ body.mode-joystick.mode-rounds .az-holo-panel {
   -webkit-tap-highlight-color: transparent;
 }
 .az-tv:not(.gl) .az-tv-item.on { text-decoration: underline; }
+/* Preparar Supervivencia: personaje, skin y sala */
+.az-tv-setup { width: min(88vw, calc(var(--o) * 17)); }
+.az-tv-title {
+  margin: calc(var(--o) * 0.2) 0 calc(var(--o) * 0.5);
+  font-size: clamp(18px, calc(var(--o) * 1.7), 7.4vw);
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+.az-tv-setup .az-tv-item { font-size: clamp(13px, var(--o), 5vw); }
+.az-tv-setup .az-tv-sub { margin-bottom: calc(var(--o) * 0.5); }
+.az-tv-setup .az-tv-room-lbl { margin-bottom: 0; }
+.az-tv-setup .az-tv-code {
+  margin-top: 0;
+  font-size: clamp(30px, calc(var(--o) * 3), 15vw);
+  line-height: 1;
+}
+.az-tv-cards {
+  display: flex;
+  gap: calc(var(--o) * 0.8);
+  margin-bottom: calc(var(--o) * 0.6);
+}
+.az-tv-card {
+  flex: 1;
+  min-width: 0;
+  padding: 0 0 0 1.2em;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: calc(var(--o) * 1.15);
+  line-height: 1.5;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Retrato: apagado hasta que se elige */
+.az-tv-card canvas {
+  display: block;
+  width: min(calc(var(--o) * 7), 36vw);
+  aspect-ratio: 1;
+  margin-left: -1.2em;
+  image-rendering: pixelated;
+  opacity: 0.55;
+  filter: grayscale(0.7) brightness(0.8);
+  transition: opacity 160ms ease, filter 160ms ease;
+}
+.az-tv-card.on canvas { opacity: 1; filter: saturate(0.9) brightness(1.15); }
+.az-tv-slot {
+  font-size: max(13px, calc(var(--o) * 0.85));
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+.az-tv-slot + .az-tv-sub { margin-top: calc(var(--o) * 0.3); }
+.az-tv-item[aria-disabled="true"] { cursor: not-allowed; }
+.az-tv:not(.gl) .az-tv-item[aria-disabled="true"] { opacity: 0.5; }
+.az-tv:not(.gl) .az-tv-card.on { text-decoration: underline; }
+.az-tv-input {
+  width: 100%;
+  margin-bottom: calc(var(--o) * 0.4);
+  padding: 0.1em 0.2em;
+  border: 0;
+  border-bottom: 4px solid #060a06;
+  border-radius: 0;
+  outline: 0;
+  background: rgba(190, 210, 165, 0.28);
+  color: #060a06;
+  font: inherit;
+  font-size: clamp(28px, calc(var(--o) * 2.2), 12vw);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.az-tv-input::placeholder { color: rgba(6, 10, 6, 0.4); }
+.az-tv-input:focus { background: rgba(200, 220, 175, 0.5); }
 .az-tv-fs {
   position: absolute;
   top: 10px;

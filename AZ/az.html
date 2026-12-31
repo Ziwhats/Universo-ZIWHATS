@@ -8,7 +8,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@700&display=swap" />
-  <link rel="stylesheet" href="cfg/az.css?v=20261231b" />
+  <link rel="stylesheet" href="cfg/az.css?v=20261231c" />
 </head>
 <body>
   <audio id="az-lobby-music" loop preload="auto"></audio>
@@ -224,6 +224,68 @@
       </div>
     </div>
 
+    <!-- SUPERVIVENCIA: PERSONAJE, SKIN Y SALA (1 O 2 JUGADORES · ver az_story.js) -->
+    <div class="az-overlay az-story-setup az-tv hidden" id="az-story-setup" role="dialog" aria-modal="true" aria-label="Preparar Supervivencia" data-tv>
+      <canvas class="az-tv-canvas" aria-hidden="true"></canvas>
+      <div class="az-tv-box az-tv-setup" data-tv-box>
+        <p class="az-tv-top" data-s>Supervivencia · 1 o 2 jugadores</p>
+
+        <section data-step="char">
+          <h2 class="az-tv-title" data-s>Elige personaje</h2>
+          <div class="az-tv-cards">
+            <button type="button" class="az-tv-card" data-act="char" data-val="gabo" data-s data-item><canvas width="160" height="160" data-portrait="gabo" aria-hidden="true"></canvas>Gabo</button>
+            <button type="button" class="az-tv-card" data-act="char" data-val="jose" data-s data-item><canvas width="160" height="160" data-portrait="jose" aria-hidden="true"></canvas>José</button>
+          </div>
+          <button type="button" class="az-tv-item" data-act="back" data-back data-s data-item>Volver</button>
+        </section>
+
+        <section class="hidden" data-step="skin">
+          <h2 class="az-tv-title" id="az-story-skin-title" data-s>Skin de Gabo</h2>
+          <p class="az-tv-sub" id="az-story-skin-note" aria-live="polite" data-s>Por ahora solo la clásica está lista</p>
+          <div class="az-tv-menu">
+            <button type="button" class="az-tv-item" data-act="skin" data-val="classic" data-s data-item>Clásica</button>
+            <button type="button" class="az-tv-item" data-act="skin" data-val="skin2" aria-disabled="true" data-s data-item>Skin 2 · En mantenimiento</button>
+            <button type="button" class="az-tv-item" data-act="skin" data-val="skin3" aria-disabled="true" data-s data-item>Skin 3 · En mantenimiento</button>
+            <button type="button" class="az-tv-item" data-act="skin" data-val="skin4" aria-disabled="true" data-s data-item>Skin 4 · En mantenimiento</button>
+            <button type="button" class="az-tv-item" data-act="back" data-back data-s data-item>Volver</button>
+          </div>
+        </section>
+
+        <section class="hidden" data-step="mode">
+          <h2 class="az-tv-title" id="az-story-mode-title" data-s>Juegas como Gabo</h2>
+          <div class="az-tv-menu">
+            <button type="button" class="az-tv-item" data-act="solo" data-s data-item>Iniciar solo</button>
+            <button type="button" class="az-tv-item" data-act="create" data-s data-item>Crear sala</button>
+            <button type="button" class="az-tv-item" data-act="join" data-s data-item>Unirse a sala</button>
+            <button type="button" class="az-tv-item" data-act="back" data-back data-s data-item>Volver</button>
+          </div>
+        </section>
+
+        <section class="hidden" data-step="join">
+          <h2 class="az-tv-title" data-s>Unirse a sala</h2>
+          <p class="az-tv-sub" id="az-story-join-note" aria-live="polite" data-s>Pide el código de 7 letras a tu compañero</p>
+          <form id="az-story-join-form" autocomplete="off">
+            <input type="text" class="az-tv-input" id="az-story-code" maxlength="7" placeholder="_______" aria-label="Código de sala de 7 letras" autocapitalize="characters" spellcheck="false" />
+            <button type="submit" class="az-tv-item" data-s data-item>Entrar</button>
+            <button type="button" class="az-tv-item" data-act="back" data-back data-s data-item>Volver</button>
+          </form>
+        </section>
+
+        <section class="hidden" data-step="room">
+          <p class="az-tv-sub az-tv-room-lbl" data-s>Código de sala</p>
+          <h2 class="az-tv-title az-tv-code" id="az-story-room-code" data-s></h2>
+          <p class="az-tv-slot" id="az-story-slot-1" data-s>1. Esperando jugador...</p>
+          <p class="az-tv-slot" id="az-story-slot-2" data-s>2. Esperando jugador...</p>
+          <p class="az-tv-sub" id="az-story-room-status" aria-live="polite" data-s>Conectando...</p>
+          <div class="az-tv-menu">
+            <button type="button" class="az-tv-item" id="az-story-start" data-act="start" aria-disabled="true" data-s data-item>Iniciar partida</button>
+            <button type="button" class="az-tv-item" id="az-story-copy" data-act="copy" data-s data-item>Copiar código</button>
+            <button type="button" class="az-tv-item" data-act="back" data-back data-s data-item>Salir de la sala</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
     <!-- MULTIPLAYER GREEN LAB LOBBY (ABRE DIRECTO A LAS CÁPSULAS) -->
     <div class="az-overlay az-lobby-screen hidden" id="az-lobby-screen" role="dialog" aria-modal="true" aria-labelledby="az-lobby-title">
       <div class="az-lobby-shell">
@@ -345,7 +407,7 @@
       <div class="az-card az-mission-card">
         <div class="az-card-head">
           <div>
-            <span class="az-kicker cyan">Historia · Diego</span>
+            <span class="az-kicker cyan" id="az-mission-kicker">Historia · Gabo</span>
             <h2 id="az-mission-title">Misiones</h2>
           </div>
           <button type="button" class="az-mini-close" id="az-mission-close" aria-label="Cerrar">✕</button>
@@ -608,6 +670,6 @@
       }, 3500);
     })();
   </script>
-  <script type="module" src="cfg/az.js?v=20261231b"></script>
+  <script type="module" src="cfg/az.js?v=20261231c"></script>
 </body>
 </html>

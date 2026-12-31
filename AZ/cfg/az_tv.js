@@ -7,7 +7,8 @@
 // Se activa solo: cada pantalla con [data-tv] se anima mientras no tenga .hidden.
 //   data-s       -> el texto del elemento se dibuja como sombra
 //   data-label   -> dibuja este texto en lugar del contenido (p. ej. iconos)
-//   data-item    -> opción navegable (mouse, táctil, flechas o W/S)
+//   data-item    -> opción navegable (mouse, táctil, flechas o W/S); aria-disabled la atenúa
+//   data-back    -> opción que se activa con Escape
 //   data-cursor  -> línea con ">" y cursor parpadeante fijo
 //   data-bar     -> barra de progreso (usa el ancho en % de su primer hijo)
 // Sin WebGL, queda el mismo diseño en HTML sobre fondo plano.
@@ -100,7 +101,7 @@ function buildHand(fingers) {
       x.beginPath(); x.arc(px, py, ww * .57, 0, 7); x.fill(); // nudillo marcado
       const last = i === parts.length - 1;
       pad((px + nx) / 2 + (last ? Math.sin(a) * l * .18 : 0), (py + ny) / 2 - (last ? Math.cos(a) * l * .18 : 0),
-        a, l * (last ? .5 : .36), ww * (last ? .5 : .4), last ? 1 : .85);
+        a, l * (last ? .64 : .36), ww * (last ? .64 : .4), last ? 1 : .85);
       px = nx; py = ny; a += bend;
     });
   }
@@ -152,13 +153,22 @@ class TvScreen {
     }
     // El juego solo cambia textos, % y .hidden: aquí se detecta y se redibuja
     new MutationObserver(() => { this.sync(); this.redraw(); })
-      .observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "style"] });
+      .observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "style", "aria-disabled"] });
     this.sync();
   }
+
+  // Opciones que se ven ahora mismo (las pantallas por pasos ocultan las demás)
+  get shown() { return this.items.filter((b) => b.getClientRects().length); }
 
   get visible() { return !this.root.classList.contains("hidden"); }
 
   sync() {
+    // Si la opción marcada quedó oculta al cambiar de paso, marcar la primera visible
+    const cur = this.items[this.sel];
+    if (cur && this.visible && !cur.getClientRects().length) {
+      const first = this.shown[0];
+      if (first) this.pick(this.items.indexOf(first));
+    }
     if (!this.gl || this.visible === this.running) return;
     this.running = this.visible;
     if (!this.running) return;
@@ -267,7 +277,8 @@ class TvScreen {
       const f = parseFloat(cs.fontSize), i = this.items.indexOf(e);
       if (e.dataset.label) { say(e.dataset.label, r.left + parseFloat(cs.paddingLeft), r.top + r.height / 2, f, .85); continue; }
       const ls = this.lines(e), cursor = "cursor" in e.dataset, on = cursor || i === this.sel;
-      ls.forEach((l) => say(l.s, l.x, l.y + f * .04, f, i < 0 || on ? 1 : .86));
+      const al = e.getAttribute("aria-disabled") === "true" ? .64 : (i < 0 || on ? 1 : .86);
+      ls.forEach((l) => say(l.s, l.x, l.y + f * .04, f, al));
       if ((i >= 0 || cursor) && on && ls.length) {
         const l = ls[ls.length - 1];
         say(">", r.left, ls[0].y + f * .04, f, 1);
@@ -365,16 +376,21 @@ if (document.fonts && document.fonts.load) {
   document.fonts.load('700 20px "Courier Prime"').then(() => screens.forEach((s) => s.redraw()), () => {});
 }
 
-// Flechas o W/S para moverse por el menú, Enter para elegir
+// Flechas o WASD para moverse por el menú, Enter para elegir, Escape para volver
 window.addEventListener("keydown", (e) => {
   const s = screens.find((x) => x.visible && x.items.length);
   if (!s || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
   // Con otra ventana encima (clave, ajustes de joystick) el menú no responde
   if ([...document.querySelectorAll(".az-overlay:not(.hidden)")].some((o) => o !== s.root)) return;
-  const d = { ArrowDown: 1, ArrowUp: -1, s: 1, S: 1, w: -1, W: -1 }[e.key];
-  if (d) {
+  const typing = document.activeElement && document.activeElement.tagName === "INPUT", shown = s.shown;
+  const d = typing ? { ArrowDown: 1, ArrowUp: -1 }[e.key]
+    : { ArrowDown: 1, ArrowRight: 1, s: 1, S: 1, d: 1, D: 1, ArrowUp: -1, ArrowLeft: -1, w: -1, W: -1, a: -1, A: -1 }[e.key];
+  if (d && shown.length) {
     e.preventDefault();
-    s.items[(s.sel + d + s.items.length) % s.items.length].focus();
+    shown[(shown.indexOf(s.items[s.sel]) + d + shown.length) % shown.length].focus();
+  } else if (e.key === "Escape") {
+    const back = shown.find((b) => "back" in b.dataset);
+    if (back) { e.preventDefault(); back.click(); }
   } else if (e.key === "Enter" && document.activeElement === document.body) {
     e.preventDefault();
     s.items[s.sel].click();
