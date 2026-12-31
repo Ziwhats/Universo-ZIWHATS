@@ -7,7 +7,8 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23121427' stroke='%23438594' stroke-width='4'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='28' font-weight='700' text-anchor='middle' fill='%23bfe8eb'%3EAZ%3C/text%3E%3C/svg%3E" />
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
-  <link rel="stylesheet" href="cfg/az.css?v=20261227z" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@700&display=swap" />
+  <link rel="stylesheet" href="cfg/az.css?v=20261231b" />
 </head>
 <body>
   <audio id="az-lobby-music" loop preload="auto"></audio>
@@ -206,20 +207,19 @@
     </div>
 
     <!-- START SCREEN (AFTER AZ LIMA AUTH) -->
-    <div class="az-overlay az-start-screen hidden" id="az-start-screen" role="dialog" aria-modal="true" aria-labelledby="az-start-title">
-      <canvas id="az-tv-static-canvas" class="az-tv-static-canvas" width="320" height="180" aria-hidden="true"></canvas>
-      <div class="az-tv-scanlines" aria-hidden="true"></div>
-      <button type="button" class="az-icon-btn az-fs-corner" id="az-start-fs-btn" title="Pantalla completa [F]" aria-label="Pantalla completa">⛶</button>
-      <div class="az-start-wrap">
-        <span class="az-kicker green">Universo Ziwhats · Lima, Perú</span>
-        <h1 class="az-start-title" id="az-start-title">A-Z</h1>
-        <p class="az-start-sub">Infección zombie en ... LIMA!!???</p>
-        <nav class="az-start-menu" aria-label="Menú principal">
-          <button type="button" class="az-menu-btn primary" id="btn-start-solo">Supervivencia</button>
-          <button type="button" class="az-menu-btn mp" id="btn-start-mp">Multijugador</button>
-          <button type="button" class="az-menu-btn" id="btn-start-ctrl">Controles: <span id="start-ctrl-val">Teclado</span></button>
-          <button type="button" class="az-menu-btn" id="btn-start-joy-cfg">⚙ Ajustes de joystick</button>
-          <a href="../index.html" class="az-menu-btn back" id="az-start-portal">← Volver al Portal</a>
+    <div class="az-overlay az-start-screen az-tv hidden" id="az-start-screen" role="dialog" aria-modal="true" aria-labelledby="az-start-title" data-tv>
+      <canvas class="az-tv-canvas" aria-hidden="true"></canvas>
+      <button type="button" class="az-tv-fs" id="az-start-fs-btn" title="Pantalla completa [F]" aria-label="Pantalla completa" data-s data-label="[ ]">⛶</button>
+      <div class="az-tv-box">
+        <p class="az-tv-top" data-s>Universo Ziwhats · Lima, Perú</p>
+        <h1 class="az-tv-big" id="az-start-title" data-s>A-Z</h1>
+        <p class="az-tv-sub" data-s>Infección zombie en ... LIMA!!???</p>
+        <nav class="az-tv-menu" aria-label="Menú principal" data-tv-box>
+          <button type="button" class="az-tv-item" id="btn-start-solo" data-s data-item>Supervivencia</button>
+          <button type="button" class="az-tv-item" id="btn-start-mp" data-s data-item>Multijugador</button>
+          <button type="button" class="az-tv-item" id="btn-start-ctrl" data-s data-item>Controles: <span id="start-ctrl-val">Teclado</span></button>
+          <button type="button" class="az-tv-item" id="btn-start-joy-cfg" data-s data-item>Ajustes de joystick</button>
+          <a href="../index.html" class="az-tv-item" id="az-start-portal" data-s data-item>Volver al Portal</a>
         </nav>
       </div>
     </div>
@@ -301,25 +301,16 @@
       </div>
     </div>
 
-    <!-- DIM UNLIT STREET LOADING SCREEN WITH CLICKABLE TIPS -->
-    <div class="az-loading-screen hidden" id="az-loading-screen" role="status" aria-live="polite" title="Haz clic para cambiar de consejo">
-      <canvas id="az-loading-canvas" width="840" height="472"></canvas>
-      <img class="az-load-monster" id="az-load-monster" alt="" aria-hidden="true" />
-      <div class="az-loading-ui">
-        <div class="az-load-tip-box" id="az-load-tip-box">
-          <span class="az-load-tip-lbl">Consejo · clic para cambiar</span>
-          <p class="az-load-tip-text" id="az-load-tip-text">si matas a un zombie no eres malo, solo un sobreviviente...</p>
-        </div>
-        <div class="az-load-bar-wrap">
-          <div class="az-load-meta">
-            <span id="az-load-status">Sincronizando la mansión...</span>
-            <strong id="az-load-pct">0%</strong>
-          </div>
-          <div class="az-load-track">
-            <div class="az-load-fill" id="az-load-fill"></div>
-          </div>
-          <div class="az-load-continue hidden" id="az-load-continue"></div>
-        </div>
+    <!-- PANTALLA DE CARGA (ESTÁTICA DE TV, CONSEJOS CON CLIC) -->
+    <div class="az-loading-screen az-tv hidden" id="az-loading-screen" role="status" aria-live="polite" title="Haz clic para cambiar de consejo" data-tv>
+      <canvas class="az-tv-canvas" aria-hidden="true"></canvas>
+      <div class="az-tv-box az-tv-load" data-tv-box>
+        <p class="az-tv-top" id="az-load-status" data-s>Sincronizando la mansión...</p>
+        <strong class="az-tv-big" id="az-load-pct" data-s>0%</strong>
+        <div class="az-tv-bar" data-bar><div id="az-load-fill"></div></div>
+        <p class="az-tv-sub" data-s>Consejo · clic para cambiar</p>
+        <p class="az-tv-tip" id="az-load-tip-text" data-s>si matas a un zombie no eres malo, solo un sobreviviente...</p>
+        <div class="az-tv-item az-tv-continue hidden" id="az-load-continue" data-s data-cursor></div>
       </div>
     </div>
 
@@ -617,6 +608,6 @@
       }, 3500);
     })();
   </script>
-  <script type="module" src="cfg/az.js?v=20261227z2"></script>
+  <script type="module" src="cfg/az.js?v=20261231b"></script>
 </body>
 </html>

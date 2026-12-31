@@ -23,6 +23,7 @@ import {
   buildCulledOccluders, computeVisibilityPolygon, hasLightLineOfSight, renderDarkwoodLighting
 } from "./az_lighting.js?v=20261228a";
 import { AzAudioEngine } from "./az_audio.js?v=20261227x";
+import "./az_tv.js?v=20261231b"; // Estática del menú de inicio y la pantalla de carga
 
 const VIEW_W = 1280;
 const VIEW_H = 720;
@@ -243,7 +244,6 @@ const elFadeBlack = document.getElementById("az-fade-black");
 const elBlinkOverlay = document.getElementById("az-blink-overlay");
 
 const elStartScreen = document.getElementById("az-start-screen");
-const elTvStaticCanvas = document.getElementById("az-tv-static-canvas");
 const elInjuryTutOverlay = document.getElementById("az-injury-tut-overlay");
 const elTutCallout = document.getElementById("az-injury-tut-callout");
 const elTutHand = document.getElementById("az-injury-tut-hand");
@@ -278,12 +278,10 @@ const elBtnLobbyStart = document.getElementById("btn-lobby-start");
 const elLobbyNameInput = document.getElementById("az-lobby-name-input");
 
 const elLoadingScreen = document.getElementById("az-loading-screen");
-const elLoadingCanvas = document.getElementById("az-loading-canvas");
 const elLoadTipText = document.getElementById("az-load-tip-text");
 const elLoadStatus = document.getElementById("az-load-status");
 const elLoadPct = document.getElementById("az-load-pct");
 const elLoadFill = document.getElementById("az-load-fill");
-const elLoadMonster = document.getElementById("az-load-monster");
 const elLoadContinue = document.getElementById("az-load-continue");
 function isTouchUI() {
   return controlMode === "joystick" || !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
@@ -291,16 +289,6 @@ function isTouchUI() {
 function tutorialContinueHint() {
   return isTouchUI() ? "Toca la pantalla para continuar" : "Pulsa [Enter] para continuar";
 }
-const LOADING_MONSTERS = ["classic", "hulk", "demon", "crawler", "flayed", "horned"];
-function showLoadingMonster() {
-  if (!elLoadMonster) return;
-  const pick = LOADING_MONSTERS[Math.floor(Math.random() * LOADING_MONSTERS.length)];
-  elLoadMonster.classList.remove("show");
-  elLoadMonster.onload = () => elLoadMonster.classList.add("show");
-  elLoadMonster.src = `img/loading_${pick}.png`;
-  if (elLoadMonster.complete && elLoadMonster.naturalWidth) elLoadMonster.classList.add("show");
-}
-
 const LOADING_TIPS = [
   "si matas a un zombie no eres malo, solo un sobreviviente...",
   "Apuntar a la cabeza siempre será la mejor decisión",
@@ -2616,50 +2604,6 @@ function hideAllScreens() {
   if (elLobbyScreen) elLobbyScreen.classList.remove("cinematic");
   joyModalOpen = false;
 }
-// ---- TELE RAYADA (ESTÁTICA CRT DETRÁS DEL MENÚ START) ----
-let tvStaticCtx = null;
-let tvStaticImg = null;
-let tvStaticLastMs = 0;
-let tvRollY = 0;
-function renderTvStatic(now) {
-  if (!elTvStaticCanvas) return;
-  if (now - tvStaticLastMs < 46) return; // ~22 FPS auténtico de TV analógica, muy ligero!
-  tvStaticLastMs = now;
-  if (!tvStaticCtx) {
-    tvStaticCtx = elTvStaticCanvas.getContext("2d");
-    tvStaticImg = tvStaticCtx.createImageData(elTvStaticCanvas.width, elTvStaticCanvas.height);
-  }
-  const w = elTvStaticCanvas.width;
-  const h = elTvStaticCanvas.height;
-  const d = tvStaticImg.data;
-  tvRollY = (tvRollY + 3.2) % h;
-  const tearRow = Math.random() < 0.28 ? Math.floor(Math.random() * h) : -99;
-  const tearH = 6 + Math.floor(Math.random() * 16);
-  const glitchStripe = Math.random() < 0.16 ? Math.floor(Math.random() * h) : -99;
-
-  for (let y = 0; y < h; y++) {
-    const rollDist = Math.abs(y - tvRollY);
-    const barBoost = rollDist < 16 ? (1 - rollDist / 16) * 52 : 0;
-    const hBand = Math.sin(y * 0.42 + now * 0.012) * 14;
-    const inTear = y >= tearRow && y < tearRow + tearH;
-    const inGlitch = y >= glitchStripe && y < glitchStripe + 3;
-    const rowShift = inTear ? (Math.random() > 0.5 ? 28 : -28) : 0;
-    for (let x = 0; x < w; x++) {
-      const idx = (y * w + x) * 4;
-      let v = (Math.random() * 92) + 18 + barBoost + hBand + (inTear ? 40 : 0);
-      if (inGlitch) v = 165 + Math.random() * 75;
-      else if (((x + rowShift) & 15) === 0 && Math.random() < 0.12) v += 38;
-      v = Math.max(4, Math.min(255, v));
-      // Tinte frío verde-azulado característico de A-Z
-      d[idx]     = Math.round(v * 0.68);
-      d[idx + 1] = Math.round(v * 0.96);
-      d[idx + 2] = Math.round(v * 0.84);
-      d[idx + 3] = 255;
-    }
-  }
-  tvStaticCtx.putImageData(tvStaticImg, 0, 0);
-}
-
 // ---- ESCENA INICIAL EN SOLO + CONGELACIÓN POR AUTO-DIÁLOGO ----
 // Estados soloIntro: "lying_1" | "lying_2" | "standup" | "look_around" | "injury_tut" | "loot_tut" | "bag_tut"
 let soloIntro = null;
@@ -3295,88 +3239,6 @@ function startRoundsGame(withWakeBlink = false) {
   }
 }
 
-let loadRafId = null;
-function startDimStreetLoadingVisual() {
-  if (!elLoadingCanvas) return;
-  const g = elLoadingCanvas.getContext("2d");
-  const w = elLoadingCanvas.width, h = elLoadingCanvas.height;
-  const drops = Array.from({ length: 70 }, () => ({ x: Math.random() * w, y: Math.random() * h, spd: 120 + Math.random() * 80 }));
-  const drawFrame = (now) => {
-    if (!elLoadingScreen || elLoadingScreen.classList.contains("hidden")) { loadRafId = null; return; }
-    const t = now * 0.001;
-    // Cielo nocturno tenue sin iluminación
-    const sky = g.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, "#05070f");
-    sky.addColorStop(0.58, "#0a0e1a");
-    sky.addColorStop(1, "#04060c");
-    g.fillStyle = sky; g.fillRect(0, 0, w, h);
-
-    // Siluetas de edificios apagados a ambos lados de la calle
-    g.fillStyle = "#080b14";
-    for (let bx = 0; bx < w; bx += 96) {
-      const distMid = Math.abs(bx + 48 - w / 2) / (w / 2);
-      if (distMid < 0.25) continue;
-      const bh = 120 + ((bx * 37) % 140);
-      g.fillRect(bx, h - 180 - bh, 86, bh + 40);
-      // Ventanas casi oscuras apagadas
-      g.fillStyle = "#0e1524";
-      for (let wy = h - 170 - bh; wy < h - 190; wy += 24) {
-        g.fillRect(bx + 12, wy, 12, 10);
-        g.fillRect(bx + 40, wy, 12, 10);
-      }
-      g.fillStyle = "#080b14";
-    }
-
-    // Pista de la calle oscura en perspectiva
-    g.fillStyle = "#0d1220";
-    g.beginPath();
-    g.moveTo(w * 0.34, h * 0.56);
-    g.lineTo(w * 0.66, h * 0.56);
-    g.lineTo(w, h);
-    g.lineTo(0, h);
-    g.closePath();
-    g.fill();
-    // Líneas de carril desvanecidas
-    g.fillStyle = "rgba(82, 104, 124, 0.22)";
-    for (let i = 0; i < 6; i++) {
-      const p = i / 6;
-      const ly = h * 0.58 + p * (h * 0.42);
-      g.fillRect(w / 2 - 2 - p * 3, ly, 4 + p * 6, 12 + p * 18);
-    }
-
-    // Postes de luz apagados (sin halo brillante!)
-    g.fillStyle = "#141926";
-    [0.24, 0.76].forEach((rx) => {
-      const px = w * rx;
-      g.fillRect(px - 3, h * 0.38, 6, h * 0.42);
-      g.fillRect(rx < 0.5 ? px : px - 22, h * 0.38, 22, 4);
-      // Foco completamente apagado/tenue
-      g.fillStyle = "#1d2738";
-      g.fillRect(rx < 0.5 ? px + 14 : px - 22, h * 0.39, 8, 4);
-      g.fillStyle = "#141926";
-    });
-
-    // Niebla fría suave cruzando la calle
-    const fogX = ((t * 14) % (w + 300)) - 150;
-    const fg = g.createRadialGradient(fogX, h * 0.68, 20, fogX, h * 0.68, 240);
-    fg.addColorStop(0, "rgba(71, 85, 105, 0.16)");
-    fg.addColorStop(1, "rgba(0,0,0,0)");
-    g.fillStyle = fg; g.fillRect(0, h * 0.45, w, h * 0.55);
-
-    // Llovizna tenue
-    g.fillStyle = "rgba(148, 163, 184, 0.18)";
-    drops.forEach((d) => {
-      d.y += d.spd * 0.016; d.x -= d.spd * 0.002;
-      if (d.y > h) { d.y = -10; d.x = Math.random() * w; }
-      g.fillRect(Math.round(d.x), Math.round(d.y), 1, 7);
-    });
-
-    loadRafId = requestAnimationFrame(drawFrame);
-  };
-  if (loadRafId) cancelAnimationFrame(loadRafId);
-  loadRafId = requestAnimationFrame(drawFrame);
-}
-
 function getExpectedRosterCount() {
   return Math.max(1, lobbyRoster.length || 1);
 }
@@ -3448,8 +3310,6 @@ function showStoryLoadingScreen() {
   if (elLoadPct) elLoadPct.textContent = "0%";
   if (elLoadStatus) elLoadStatus.textContent = "Despertando en el Malecón Cisneros...";
   if (elLoadingScreen) elLoadingScreen.classList.remove("hidden");
-  showLoadingMonster();
-  startDimStreetLoadingVisual();
   const stages = [
     { at: 22, txt: "Generando las calles de Miraflores..." },
     { at: 48, txt: "Plantando árboles del malecón..." },
@@ -3496,8 +3356,6 @@ function showRandomLoadingScreen(onComplete) {
   if (elLoadStatus) elLoadStatus.textContent = "Preparando mapa...";
   if (elLoadContinue) elLoadContinue.classList.add("hidden");
   if (elLoadingScreen) elLoadingScreen.classList.remove("hidden");
-  showLoadingMonster();
-  startDimStreetLoadingVisual();
 
   const mapTitle = selectedMpMap === "mall" ? "Centro comercial" : "La mansión";
   const stages = [
@@ -6955,7 +6813,6 @@ function loop(now) {
   if (lastTs === null) lastTs = now;
   const dt = Math.max(0, Math.min(0.05, (now - lastTs) / 1000));
   lastTs = now;
-  if (gameMode === "menu") renderTvStatic(now);
   update(dt);
   render(now);
   requestAnimationFrame(loop);
