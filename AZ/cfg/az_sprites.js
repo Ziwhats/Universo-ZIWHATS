@@ -1035,12 +1035,12 @@ function drawOutfit(g, cx, shoulderY, hipY, front, side, swL, swR) {
   }
   if (front) { R(g, cx + 5, hipY + 1, 1, 5, "#aab3ba"); R(g, cx + 6, hipY + 6, 4, 1, "#aab3ba"); } // Cadena del pantalón
 }
-function buildPlayerSet(colors = {}, who = null) {
+function buildPlayerSet(colors = {}, who = null, dirs = DIRS_8) {
   outfit = who;
   const base = { ...PAL };
   Object.assign(PAL, colors);
   const player = {};
-  for (const dir of DIRS_8) {
+  for (const dir of dirs) {
     player[dir] = { idle: [], walk: [], run: [], tired: [] };
     for (let p = 0; p < 2; p++) {
       const [ci, gi] = makeCanvas(); drawPlayerHuman124(gi, dir, "idle", p); player[dir].idle.push(applySpriteAtmosphere(ci, [160, 206, 232], 0.45, 7));
@@ -1084,6 +1084,7 @@ export function buildAllSprites() {
   return {
     player: buildPlayerSet(), // Aspecto de las rondas multijugador
     players,
+    cop: buildPlayerSet({ ...CHARACTER_PAL.jose, jacketH: "#4a78b0", jacketM: "#274f80", jacketD: "#152d4a", jacketRim: "#8db4e0", scarfL: "#1c3350", scarfM: "#152840", scarfD: "#0f1d30", shirt: "#274f80", pantsH: "#33405a", pantsM: "#1e283c", pantsD: "#121a28" }, "cop", ["down"]), // Policía del Parque Kennedy
     classic,
     hulk: buildSpec(drawTank124, [154, 186, 174], 15),
     flayed: buildSpec(drawFlayed124, [202, 164, 158], 13),

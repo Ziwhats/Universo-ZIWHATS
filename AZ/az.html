@@ -7,12 +7,8 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23121427' stroke='%23438594' stroke-width='4'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='28' font-weight='700' text-anchor='middle' fill='%23bfe8eb'%3EAZ%3C/text%3E%3C/svg%3E" />
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
-<<<<<<< HEAD
-  <link rel="stylesheet" href="/AZ/cfg/az.css" />
-=======
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Courier+Prime:wght@700&display=swap" />
-  <link rel="stylesheet" href="cfg/az.css?v=20261231e" />
->>>>>>> 9eab4a33aaee87e1daba1d97026cea0c1f613c7d
+  <link rel="stylesheet" href="cfg/az.css?v=20261231g" />
 </head>
 <body>
   <audio id="az-lobby-music" loop preload="auto"></audio>
@@ -110,7 +106,7 @@
     <div class="az-topright hidden" id="az-topright">
       <div class="az-points-pill hidden" id="az-points-pill">◈ 0 pts</div>
       <div class="az-floor-pill hidden" id="az-floor-pill">PISO 1</div>
-      <div class="az-time-pill day" id="az-time-pill" title="Ciclo día/noche (5 min)">☀ 08:48 · DÍA</div>
+      <div class="az-time-pill day" id="az-time-pill" title="Ciclo día/noche">☀ 08:48 · DÍA</div>
       <div class="az-zone-pill" id="az-zone-pill">Parque Kennedy</div>
       <div class="az-kills" id="az-kills" title="Eliminados">☠ 0</div>
       <button type="button" class="az-icon-btn" id="az-ctrl-quick" title="Cambiar controles (Teclado / Joystick)">⌨</button>
@@ -118,6 +114,30 @@
       <button type="button" class="az-icon-btn" id="az-bag-btn" title="Mochila [I / Tab]">🎒 <span id="az-bag-count">4</span></button>
       <button type="button" class="az-icon-btn" id="az-fs-btn" title="Pantalla completa [F]" aria-label="Pantalla completa">⛶</button>
       <button type="button" class="az-icon-btn" id="az-pause-btn" title="Pausa [ESC]">⏸</button>
+    </div>
+
+    <!-- MINIMAPA (clic o [M]: mapa grande · ver az_minimap.js) -->
+    <button type="button" class="az-minimap hidden" id="az-minimap" title="Mapa [M]" aria-label="Abrir el mapa de Miraflores">
+      <canvas id="az-minimap-canvas" width="320" height="320" aria-hidden="true"></canvas>
+      <span class="az-minimap-dist" id="az-minimap-dist"></span>
+    </button>
+    <div class="az-overlay az-map-modal hidden" id="az-map-modal" role="dialog" aria-modal="true" aria-label="Mapa de Miraflores">
+      <canvas id="az-map-canvas"></canvas>
+      <div class="az-map-tools">
+        <button type="button" class="az-icon-btn" data-map="in" aria-label="Acercar">+</button>
+        <button type="button" class="az-icon-btn" data-map="out" aria-label="Alejar">−</button>
+        <button type="button" class="az-icon-btn" data-map="close" aria-label="Cerrar mapa">✕</button>
+      </div>
+      <p class="az-map-legend"><span><i class="goal"></i>Objetivo</span><span><i class="station"></i>Comisaría</span><span><i class="mate"></i>Compañero</span></p>
+    </div>
+
+    <!-- HISTORIA: aviso de misión nueva y conversación -->
+    <div class="az-mission-toast hidden" id="az-mission-toast" role="status"><small></small><strong></strong></div>
+    <div class="az-talk hidden" id="az-talk" aria-live="polite">
+      <strong id="az-talk-name"></strong>
+      <p id="az-talk-line"></p>
+      <div id="az-talk-options"></div>
+      <small id="az-talk-hint"></small>
     </div>
 
     <!-- TOP-CENTER: ALERTS -->
@@ -215,7 +235,6 @@
       <canvas class="az-tv-canvas" aria-hidden="true"></canvas>
       <button type="button" class="az-tv-fs" id="az-start-fs-btn" title="Pantalla completa [F]" aria-label="Pantalla completa" data-s data-label="[ ]">⛶</button>
       <div class="az-tv-box">
-        <p class="az-tv-top" data-s>Universo Ziwhats · Lima, Perú</p>
         <h1 class="az-tv-big" id="az-start-title" data-s>A-Z</h1>
         <p class="az-tv-sub" data-s>Infección zombie en ... LIMA!!???</p>
         <nav class="az-tv-menu" aria-label="Menú principal" data-tv-box>
@@ -426,6 +445,7 @@
         </div>
         <div class="az-bag-weapons hidden" id="az-bag-weapons"></div>
         <div class="az-bag-grid" id="az-bag-grid"></div>
+        <div class="az-craft hidden" id="az-craft"><h3>Fabricar</h3><div id="az-craft-list"></div></div>
         <p class="az-card-desc az-bag-note" id="az-bag-note">Puedes moverte y recoger objetos con la mochila abierta.</p>
         <div class="az-actions">
           <button type="button" class="az-btn primary" id="az-bag-resume">Cerrar [I]</button>
@@ -493,6 +513,7 @@
           <button type="button" class="az-btn" id="az-pause-menu-btn">☰ Menú principal</button>
           <a href="../index.html" class="az-btn danger" id="az-pause-portal-btn">← Volver al Portal</a>
         </div>
+        <p class="az-map-credit">Mapa © colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
       </div>
     </div>
 
@@ -550,6 +571,7 @@
           <div class="az-keybind-row"><span>Cambiar arma</span><button type="button" class="az-keybind-btn" data-bind="swap">Q</button></div>
           <div class="az-keybind-row"><span>Mochila</span><button type="button" class="az-keybind-btn" data-bind="bag">I</button></div>
           <div class="az-keybind-row"><span>Misiones</span><button type="button" class="az-keybind-btn" data-bind="missions">P</button></div>
+          <div class="az-keybind-row"><span>Mapa</span><button type="button" class="az-keybind-btn" data-bind="map">M</button></div>
           <div class="az-keybind-row"><span>Pantalla completa</span><button type="button" class="az-keybind-btn" data-bind="fullscreen">F</button></div>
           <p class="az-keybind-note" id="az-keybind-note">Haz clic en una tecla y pulsa la nueva tecla (ESC cancela).</p>
         </div>
@@ -701,10 +723,6 @@
       }, 3500);
     })();
   </script>
-<<<<<<< HEAD
-  <script type="module" src="/AZ/cfg/az.js"></script>
-=======
-  <script type="module" src="cfg/az.js?v=20261231e"></script>
->>>>>>> 9eab4a33aaee87e1daba1d97026cea0c1f613c7d
+  <script type="module" src="cfg/az.js?v=20261231g"></script>
 </body>
 </html>

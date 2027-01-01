@@ -518,6 +518,24 @@ export class AzAudioEngine {
     src.start(t); src.stop(t + len + 0.02);
   }
 
+  // "Ti-tin" de nueva misión: dos campanas digitales con armónico brillante y un eco corto
+  playMissionChime() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const t0 = ctx.currentTime + 0.02, out = ctx.createGain(), echo = ctx.createDelay(0.5), wet = ctx.createGain();
+    out.gain.value = 0.2; echo.delayTime.value = 0.16; wet.gain.value = 0.28;
+    out.connect(ctx.destination); out.connect(echo); echo.connect(wet); wet.connect(echo); wet.connect(ctx.destination);
+    [[1318.5, 0], [1975.5, 0.13]].forEach(([freq, at]) => {
+      [[1, 1, 0.55], [2.01, 0.34, 0.3], [4.02, 0.12, 0.14]].forEach(([mul, vol, len]) => {
+        const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + at;
+        o.type = "sine"; o.frequency.setValueAtTime(freq * mul * 0.985, t); o.frequency.exponentialRampToValueAtTime(freq * mul, t + 0.03);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.25);
+        o.connect(g).connect(out); o.start(t); o.stop(t + len + 0.3);
+      });
+    });
+    setTimeout(() => { try { out.disconnect(); echo.disconnect(); wet.disconnect(); } catch {} }, 2500);
+  }
+
   playRoundComplete() {
     const ctx = this.ensureContext();
     if (!ctx) return;

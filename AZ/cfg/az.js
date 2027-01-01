@@ -5,38 +5,30 @@
 // campana+zumbido + número romano en fuego que viaja a la esquina inferior izquierda,
 // sin botiquín en multijugador (reanimación por compañero sin que ninguno dispare) y marcador final "Aceptar el fin".
 
-<<<<<<< HEAD
-import { buildAllSprites, DIRS_8, PAL } from "./az_sprites.js";
-=======
-import { buildAllSprites, CHARACTER_PAL, DIRS_8, PAL } from "./az_sprites.js?v=20261231d";
->>>>>>> 9eab4a33aaee87e1daba1d97026cea0c1f613c7d
+import { buildAllSprites, CHARACTER_PAL, DIRS_8, PAL } from "./az_sprites.js?v=20261231g";
 import {
-  WORLD_W, WORLD_H, CHUNK_W, CHUNK_H,
-  GEO_KENNEDY_TARGET, loadMirafloresGeoJSON, pointInPolygon
-} from "./az_map.js";
+  createMirafloresBuildings, createPoliceBodies, createWorldWeapons, createWorldItems, MirafloresChunkRenderer,
+  drawInHouse, drawBuildingRoof, drawBuildingSouthFacade, drawBesoFrancesKiosk
+} from "./az_map.js?v=20261231g";
+import {
+  WORLD_W, WORLD_H, PX_PER_M, PARQUE_KENNEDY, MALECON_SPAWN, BESO_FRANCES, LAMP_POSTS, PARK_TREES, STATIONS,
+  collectSolidOccluders, freeSpotNear, houseIndexesAt, houseIndexesIn, inKennedy, parkAt, rectCenter, solidAt, toLocal, toWorld, worldToLonLat, zoneNameAt
+} from "./az_geo.js?v=20261231g";
 import {
   ROUNDS_W, ROUNDS_H, PATIO_RECT, WEAPON_CATALOG,
   createRoundsHouse, buildRoundsHouseCanvas, createMallMap, buildMallFloorCanvas,
   drawHologramWeapon, drawAmmoCrate, drawRoundsFurnitureItem, drawRubblePile
-<<<<<<< HEAD
-} from "./az_rounds.js";
-import { GreenLabLobby } from "./az_lobby.js";
-import { FriendsService, escapeHtml } from "./az_friends.js";
-import {
-  buildCulledOccluders, computeVisibilityPolygon, hasLightLineOfSight, renderDarkwoodLighting
-} from "./az_lighting.js";
-import { AzAudioEngine } from "./az_audio.js";
-=======
 } from "./az_rounds.js?v=20261228a";
 import { GreenLabLobby } from "./az_lobby.js?v=20261231d";
 import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227m";
 import {
   buildCulledOccluders, computeVisibilityPolygon, hasLightLineOfSight, renderDarkwoodLighting
 } from "./az_lighting.js?v=20261228a";
-import { AzAudioEngine } from "./az_audio.js?v=20261227x";
+import { AzAudioEngine } from "./az_audio.js?v=20261231g";
 import { StorySetup, CHARACTER_IDS, charName, getCharacterStats, getSavedCharacter } from "./az_story.js?v=20261231e";
+import { COP_TALK, LESSON, MISSIONS, missionIndex, RECIPES, WAKE_TALKS } from "./az_campaign.js?v=20261231g";
+import { Minimap } from "./az_minimap.js?v=20261231g";
 import "./az_tv.js?v=20261231d"; // Estática del menú de inicio y la pantalla de carga
->>>>>>> 9eab4a33aaee87e1daba1d97026cea0c1f613c7d
 
 const VIEW_W = 1280;
 const VIEW_H = 720;
@@ -83,15 +75,21 @@ const AMMO_DROP_DEFS = {
   bullets5: { id: "bullets5", label: "+5 balas",    short: "+5",  color: "#facc15", weight: 0.65 },
   mag1:     { id: "mag1",     label: "+1 cartucho", short: "MAG", color: "#38bdf8", weight: 0.35 }
 };
-const DAY_CYCLE_DURATION = 300; // 5 minutos por ciclo completo de día/noche
-const DAY_START_OFFSET = 35;    // Inicia en mañana (~08:48, pleno DÍA)
+const DAY_CYCLE_DURATION = 720; // 12 minutos por ciclo completo: cruzar la ciudad real toma tiempo
+const DAY_START_OFFSET = 84;    // Inicia en mañana (~08:48, pleno DÍA)
 const SHELF_SEARCH_DURATION = 3.0; // Segundos que tarda revisar un estante
 const CRATE_SEARCH_DURATION = 2.2; // Segundos que tarda rebuscar munición en MP
 
 const SOLO_WEAPONS = {
   pistol:   { id: "pistol",   name: "Pistola 9mm",         icon: "🔫", melee: false, magSize: 8,  fireCd: 0.19,  reloadTime: 1.05, dmg: 1.0,  headMult: 2.2, pellets: 1, spread: 0.068, adsSpread: 0.004, kb: 9,  pierce: 1, noise: 380, bonusAmmo: 6,  color: "#67e8f9" },
   knife:    { id: "knife",    name: "Cuchillo táctico",    icon: "🔪", melee: true,  range: 58,   fireCd: 0.34,  dmg: 1.5, kb: 24, pierce: 1, noise: 44,  color: "#e2e8f0" },
-  bat:      { id: "bat",      name: "Bate de béisbol",     icon: "🏏", melee: true,  range: 74,   fireCd: 0.52,  dmg: 2.6, kb: 58, pierce: 1, noise: 68,  color: "#d97706" },
+  bat:      { id: "bat",      name: "Bate de béisbol",     icon: "🏏", melee: true,  heavy: true, range: 74,   fireCd: 0.52,  dmg: 2.6, kb: 58, pierce: 1, noise: 68,  color: "#d97706" },
+  fists:    { id: "fists",    name: "Puños",               icon: "✊", melee: true,  range: 50,   fireCd: 0.42,  dmg: 0.8, kb: 26, pierce: 1, noise: 30,  color: "#e2e8f0" },
+  baton:    { id: "baton",    name: "Vara policial",       icon: "🏑", melee: true,  heavy: true, range: 70, fireCd: 0.44, dmg: 2.1, kb: 46, pierce: 1, noise: 52, color: "#94a3b8" },
+  // Improvisadas: se fabrican en la mochila y se rompen tras `durability` golpes acertados
+  club:     { id: "club",     name: "Garrote",             icon: "🏏", melee: true,  heavy: true, range: 70, fireCd: 0.54, dmg: 1.8, kb: 48, pierce: 1, noise: 56, durability: 26, color: "#b98a58" },
+  spiked:   { id: "spiked",   name: "Garrote con fierros", icon: "🏏", melee: true,  heavy: true, range: 72, fireCd: 0.56, dmg: 3.0, kb: 52, pierce: 1, noise: 60, durability: 32, color: "#cbd5e1" },
+  spear:    { id: "spear",    name: "Lanza improvisada",   icon: "🔱", melee: true,  range: 98,   fireCd: 0.60,  dmg: 2.2, kb: 34, pierce: 1, noise: 44,  durability: 22, color: "#a3b18a" },
   smg:      { id: "smg",      name: "Subfusil MP",         icon: "🔫", melee: false, magSize: 20, fireCd: 0.095, reloadTime: 1.25, dmg: 0.95, headMult: 2.0, pellets: 1, spread: 0.10,  adsSpread: 0.025, kb: 7,  pierce: 1, noise: 400, bonusAmmo: 14, color: "#5eead4" },
   shotgun:  { id: "shotgun",  name: "Escopeta Táctica",    icon: "💥", melee: false, magSize: 5,  fireCd: 0.62,  reloadTime: 1.45, dmg: 1.35, headMult: 2.0, pellets: 6, spread: 0.24,  adsSpread: 0.11,  kb: 48, pierce: 2, noise: 520, bonusAmmo: 6,  color: "#fbbf24" },
   burst:    { id: "burst",    name: "Carabina M16",        icon: "⚡", melee: false, magSize: 21, fireCd: 0.11,  reloadTime: 1.4,  dmg: 1.55, headMult: 2.4, pellets: 1, spread: 0.032, adsSpread: 0.004, kb: 20, pierce: 2, noise: 430, bonusAmmo: 12, color: "#38bdf8" },
@@ -101,7 +99,13 @@ const SOLO_WEAPONS = {
   sniper:   { id: "sniper",   name: "Francotirador .50",   icon: "🔭", melee: false, magSize: 5,  fireCd: 0.72,  reloadTime: 1.65, dmg: 4.8,  headMult: 3.4, pellets: 1, spread: 0.008, adsSpread: 0.001, kb: 56, pierce: 5, noise: 620, bonusAmmo: 5,  color: "#f472b6" },
   lmg:      { id: "lmg",      name: "Ametralladora Pesada",icon: "🟡", melee: false, magSize: 36, fireCd: 0.085, reloadTime: 2.0,  dmg: 1.35, headMult: 2.0, pellets: 1, spread: 0.08,  adsSpread: 0.025, kb: 18, pierce: 3, noise: 540, bonusAmmo: 20, color: "#fde047" }
 };
-const SOLO_WEAPON_ORDER = ["pistol", "knife", "bat", "smg", "shotgun", "burst", "revolver", "autoshot", "rifle", "sniper", "lmg"];
+const SOLO_WEAPON_ORDER = ["pistol", "fists", "knife", "baton", "bat", "club", "spiked", "spear", "smg", "shotgun", "burst", "revolver", "autoshot", "rifle", "sniper", "lmg"];
+// Armas que trae el jugador en Supervivencia; los puños solo cuentan si no hay otra cosa para golpear
+function soloOwnedList() {
+  const owned = SOLO_WEAPON_ORDER.filter((id) => id in player.soloOwned);
+  return owned.some((id) => id !== "fists" && SOLO_WEAPONS[id].melee) ? owned.filter((id) => id !== "fists") : owned;
+}
+const hasGun = () => Object.keys(player.soloOwned).some((id) => !SOLO_WEAPONS[id].melee);
 const MP_WEAPON_ORDER = ["pistol", "knife", "smg", "shotgun", "burst", "revolver", "autoshot", "rifle", "sniper", "lmg"];
 
 const ZOMBIE_TYPES = {
@@ -118,7 +122,12 @@ const ITEM_DEFS = {
   bandage: { name: "Venda",        icon: "🩹", desc: "+28 HP · Cura 1 lesión" },
   medkit:  { name: "Botiquín",     icon: "🧰", desc: "+65 HP · Reanimación (solo)" },
   energy:  { name: "Energizante",  icon: "⚡", desc: "100% Estamina · Quita fatiga" },
-  ammo:    { name: "Munición 9mm", icon: "📦", desc: "Balas para tu pistola" }
+  ammo:    { name: "Munición 9mm", icon: "📦", desc: "Balas para tu pistola" },
+  grenade: { name: "Granada",      icon: "💣", desc: "Haz espacio antes de lanzarla" },
+  // Materiales (mat): sirven para fabricar en la mochila
+  wood:    { name: "Rama",   mat: true, desc: "Para garrotes y lanzas", icon: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20 20 4M9 14l-1-6M14 9l6 1" stroke="#a98254" stroke-width="3.4" stroke-linecap="round" fill="none"/></svg>` },
+  tape:    { name: "Cuerda", mat: true, desc: "Para amarrar", icon: `<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="11" cy="11" rx="7.500" ry="6" fill="none" stroke="#cdb483" stroke-width="3.400"/><path d="m15 16 6 4" stroke="#cdb483" stroke-width="3" stroke-linecap="round"/></svg>` },
+  metal:   { name: "Fierro", mat: true, desc: "Refuerza o da filo", icon: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15 19 5l2 3L5 18zM9 6l7 12" fill="#566270" stroke="#a7b3c0" stroke-width="2"/></svg>` }
 };
 const INJURY_META = {
   head:  { label: "Cabeza",    name: "Conmoción",         effect: "Puntería imprecisa" },
@@ -313,6 +322,18 @@ const LOADING_TIPS = [
 ];
 let currentTipIdx = 0;
 
+const elCraft = document.getElementById("az-craft");
+const elCraftList = document.getElementById("az-craft-list");
+const elMinimap = document.getElementById("az-minimap");
+const elMinimapDist = document.getElementById("az-minimap-dist");
+const elMapModal = document.getElementById("az-map-modal");
+const elMissionToast = document.getElementById("az-mission-toast");
+const elTalk = document.getElementById("az-talk");
+const elTalkName = document.getElementById("az-talk-name");
+const elTalkLine = document.getElementById("az-talk-line");
+const elTalkOptions = document.getElementById("az-talk-options");
+const elTalkHint = document.getElementById("az-talk-hint");
+
 const elBagModal = document.getElementById("az-bag-modal");
 const elBagGrid = document.getElementById("az-bag-grid");
 const elBagWeapons = document.getElementById("az-bag-weapons");
@@ -398,6 +419,7 @@ function angleToDir8(rad) {
   return DIRS_8[Math.round(norm / 45) % 8];
 }
 function rectHitsCircle(r, cx, cy, cr) {
+  if (r.o) { const p = toLocal(r.o, cx, cy); cx = p.x; cy = p.y; } // pieza de un edificio rotado
   return cx + cr > r.x && cx - cr < r.x + r.w && cy + cr > r.y && cy - cr < r.y + r.h;
 }
 
@@ -571,7 +593,7 @@ var storyStateReady = false;
 const DEFAULT_KEYBINDS = {
   up: "w", down: "s", left: "a", right: "d",
   run: "shift", interact: "e",
-  reload: "r", grenade: "g", swap: "q", bag: "i", missions: "p", fullscreen: "f"
+  reload: "r", grenade: "g", swap: "q", bag: "i", missions: "p", map: "m", fullscreen: "f"
 };
 let keybinds = { ...DEFAULT_KEYBINDS };
 let rebindAction = null;
@@ -603,13 +625,15 @@ function syncHudHint() {
   const parts = [`<span>${escapeHtml(mv)} mover</span>`];
   if (ok("run")) parts.push(`<span>${escapeHtml(formatKeyLabel(keybinds.run))} correr</span>`);
   if (ok("weapon")) {
-    parts.push(`<span>CLIC DER mira</span>`);
+    if (storyStateReady && gameMode === "solo" && !hasGun()) parts.push(`<span>CLIC golpear</span>`);
+    else parts.push(`<span>CLIC DER mira</span>`);
     parts.push(`<span>${escapeHtml(formatKeyLabel(keybinds.swap))} arma</span>`);
-    parts.push(`<span>${escapeHtml(formatKeyLabel(keybinds.reload))} recargar</span>`);
+    if (!storyStateReady || gameMode !== "solo" || hasGun()) parts.push(`<span>${escapeHtml(formatKeyLabel(keybinds.reload))} recargar</span>`);
   }
   if (ok("interact")) parts.push(`<span>${escapeHtml(formatKeyLabel(keybinds.interact))} interactuar</span>`);
   if (ok("bag")) parts.push(`<span>${escapeHtml(formatKeyLabel(keybinds.bag))} mochila</span>`);
   if (storyStateReady && gameMode === "solo" && hasUnlock("missions")) parts.push(`<span>${escapeHtml(formatKeyLabel(keybinds.missions))} misiones</span>`);
+  if (storyStateReady && gameMode === "solo" && hasUnlock("map")) parts.push(`<span>${escapeHtml(formatKeyLabel(keybinds.map))} mapa</span>`);
   parts.push(`<span>ESC pausa</span>`);
   elHint.innerHTML = parts.join(`<span class="dot">·</span>`);
 }
@@ -710,12 +734,12 @@ bindJoystick(elMoveJoy, elMoveKnob, touchMove, 42);
 bindJoystick(elAimJoy, elAimKnob, touchAim, 42);
 
 // ---- ESTADO GLOBAL ----
-// ---- ESTADO GLOBAL ----
 const sprites = buildAllSprites();
-let buildings = [];
-let policeBodies = [];
-let worldWeapons = [];
-let geoChunks = null;
+let buildings = createMirafloresBuildings();
+let policeBodies = createPoliceBodies(buildings);
+let worldWeapons = createWorldWeapons(buildings);
+let worldItems = createWorldItems();
+let chunkRenderer = new MirafloresChunkRenderer(buildings);
 let currentMapSeed = Math.floor(Math.random() * 999999) + 1;
 let roundsHouse = createRoundsHouse(currentMapSeed);
 let roundsCanvas = buildRoundsHouseCanvas(roundsHouse);
@@ -764,20 +788,15 @@ let camX = 0, camY = 0, shake = 0, alertTimer = 0, bleedTimer = 0, stepNoiseTime
 let activeDoor = null, activeWallWeapon = null;
 let activeShelf = null, searchingShelf = null, searchTimer = 0, openShelf = null;
 let activeAmmoCrate = null, searchingCrate = null, crateSearchTimer = 0;
-let activePolice = null, activeWorldWeapon = null;
+let activePolice = null, activeWorldWeapon = null, activeItem = null;
 let adsHeld = false, touchAdsToggle = false, adsProgress = 0, meleeSwingTimer = 0, meleeSwingAngle = 0;
 let ammoDrops = [], nextAmmoDropUid = 1;
 let missionOpen = false;
 let storyUnlocks = {
   stamina: false, holo: false, bag: false, missions: false,
-  run: false, interact: false, weapon: false, grenade: false
+  run: false, interact: false, weapon: false, grenade: false, map: false
 };
-let missionState = {
-  id: "reach_kennedy",
-  unlocked: false,
-  completed: false,
-  unread: false
-};
+let missionState = { id: "kennedy", unlocked: false, unread: false };
 function hasUnlock(k) {
   return gameMode !== "solo" || !!storyUnlocks[k];
 }
@@ -808,6 +827,7 @@ function syncStoryUnlocksUI() {
   if (elGrenadeBadge) elGrenadeBadge.classList.toggle("hidden", !showGren);
   if (elBagBtn) elBagBtn.classList.toggle("hidden", !inPlay || !hasUnlock("bag"));
   if (elMissionBtn) elMissionBtn.classList.toggle("hidden", !isSolo || !hasUnlock("missions"));
+  if (elMinimap) elMinimap.classList.toggle("hidden", !isSolo || !storyUnlocks.map);
   if (elMissionDot) elMissionDot.classList.toggle("hidden", !(isSolo && hasUnlock("missions") && missionState.unread));
   if (elHoloPanel && isSolo && !hasUnlock("holo")) elHoloPanel.classList.add("hidden");
   if (elKills) elKills.classList.toggle("hidden", isSolo && !hasUnlock("weapon"));
@@ -1026,7 +1046,8 @@ function spawnAmmoDrop(kind, x, y, fl = 0, uid = null) {
   return item;
 }
 function rollAmmoDrop(z) {
-  if (!z || Math.random() >= AMMO_DROP_CHANCE) return;
+  // En Supervivencia un infectado no lleva balas: se consiguen de policías, comisarías o tiendas
+  if (!z || gameMode === "solo" || Math.random() >= AMMO_DROP_CHANCE) return;
   const kind = pickAmmoDropKind();
   const drop = spawnAmmoDrop(kind, z.x, z.y, z.floor || 0);
   if (drop && isNet() && lobby && lobby.inRoom && isMpHost()) {
@@ -1171,15 +1192,6 @@ function sendShelf(shelf) {
   const ref = refInBuildings("shelves", shelf);
   if (ref) coopSend({ ev: "c_shelf", ...ref, items: shelf.items || [] });
 }
-function completeKennedyMission() {
-  if (missionState.completed) return;
-  missionState.completed = true;
-  missionState.unread = true;
-  playRoundCompleteSfx();
-  showSpecialAlert("✓ Misión completada: Llegar al Parque Kennedy", 4.0);
-  syncStoryUnlocksUI();
-  if (missionOpen) renderMissionsUI();
-}
 function handleCoopPacket(msg) {
   applyingRemote = true;
   try {
@@ -1212,6 +1224,7 @@ function handleCoopPacket(msg) {
       }
       case "c_take": {
         if (msg.k === "weapon" && worldWeapons[msg.i]) worldWeapons[msg.i].taken = true;
+        else if (msg.k === "item" && worldItems[msg.i]) worldItems[msg.i].taken = true;
         else if (msg.k === "police" && policeBodies[msg.i]) policeBodies[msg.i].looted = true;
         else if (msg.k === "loot" && buildings[msg.b]?.loot?.[msg.i]) buildings[msg.b].loot[msg.i].taken = true;
         return true;
@@ -1222,7 +1235,19 @@ function handleCoopPacket(msg) {
         if (wi >= 0) applyWallBreak(h, wi, msg.br, msg.pieces);
         return true;
       }
-      case "c_mission": completeKennedyMission(); return true;
+      case "c_mission": goMission(msg.m); return true;
+      case "c_lesson": setLesson(msg.n, msg.focus); return true;
+      case "c_cop": if (story.cop && story.cop.state === "alive") talkToCop(msg.char, false); return true;
+      case "c_talk": // Registro completo de avances: se aplica lo que falte
+        while (talk && talk.net && !isMpHost() && talk.n < msg.log.length) nextTalk(msg.log[talk.n]);
+        return true;
+      case "c_pick":
+        if (talk && talk.net && isMpHost() && talk.n === msg.n) {
+          const step = talk.steps[talk.i];
+          if (!step.options) nextTalk(null);
+          else if (msg.pick !== null && step.who !== playerChar) nextTalk(msg.pick);
+        }
+        return true;
       default: return false;
     }
   } finally { applyingRemote = false; }
@@ -1236,6 +1261,7 @@ function onCoopPeerLost() {
   remotePeers = {};
   revivingTargetId = null; reviveProgress = 0; helpingPeerId = null; helpProgress = 0;
   if (lobby) lobby.leave();
+  if (story.cop && missionState.id === "officer") story.cop.state = "alive"; // El compañero se fue a mitad de la charla
   syncRetryUI();
   if (loadBarrierActive && localMapReady) releaseLoadingBarrier();
   if (gameMode !== "solo") return;
@@ -1496,47 +1522,47 @@ function pointHitsWorld(x, y, r = PLAYER_R, ignoreOpenDoors = true, floor = 0) {
     for (let i = 0; i < furn.length; i++) if (rectHitsCircle(furn[i], x, y, r)) return true;
     return false;
   }
-  if (geoChunks) {
-    const cx = Math.floor(x / CHUNK_W);
-    const cy = Math.floor(y / CHUNK_H);
-    const ch = geoChunks.get(`${cx},${cy}`);
-    if (ch && ch.buildings) {
-      for (let i = 0; i < ch.buildings.length; i++) {
-        const b = ch.buildings[i];
-        if (x + r < b.minX || x - r > b.maxX || y + r < b.minY || y - r > b.maxY) continue;
-        if (pointInPolygon(x, y, b.pts)) return true;
-      }
-    }
-  }
-  return false;
-}
-  if (rectHitsCircle(BESO_FRANCES, x, y, r)) return true;
-  for (let i = 0; i < buildings.length; i++) {
-    const b = buildings[i];
-    if (x + r < b.x || x - r > b.x + b.w || y + r < b.y || y - r > b.y + b.h + 8) continue;
+  if (solidAt(x, y, r)) return true;
+  for (const i of houseIndexesAt(x, y)) {
+    const b = buildings[i], p = toLocal(b.o, x, y);
+    if (p.x + r < b.x || p.x - r > b.x + b.w || p.y + r < b.y || p.y - r > b.y + b.h + 8) continue;
     for (let j = 0; j < b.walls.length; j++) {
       const wl = b.walls[j];
       const isSouthExt = Math.abs(wl.y - (b.y + b.h - b.wt)) <= 2 && wl.h <= b.wt + 2;
-      if (isSouthExt) {
-        if (rectHitsCircle({ x: wl.x, y: wl.y, w: wl.w, h: wl.h + 6 }, x, y, r)) return true;
-      } else if (rectHitsCircle(wl, x, y, r)) return true;
+      if (localHit(wl, p.x, p.y, r, isSouthExt ? 6 : 0)) return true;
     }
     for (let j = 0; j < b.doors.length; j++) {
       const d = b.doors[j];
-      if ((!ignoreOpenDoors || !d.open) && !d.broken && rectHitsCircle(d, x, y, r)) return true;
+      if ((!ignoreOpenDoors || !d.open) && !d.broken && localHit(d, p.x, p.y, r)) return true;
     }
-    for (let j = 0; j < b.furniture.length; j++) if (rectHitsCircle(b.furniture[j], x, y, r)) return true;
-    if (b.shelves) {
-      for (let j = 0; j < b.shelves.length; j++) if (rectHitsCircle(b.shelves[j], x, y, r)) return true;
-    }
+    for (let j = 0; j < b.furniture.length; j++) if (localHit(b.furniture[j], p.x, p.y, r)) return true;
+    for (let j = 0; j < b.shelves.length; j++) if (localHit(b.shelves[j], p.x, p.y, r)) return true;
   }
   return false;
 }
+// Círculo contra rectángulo cuando el punto ya está en el marco local del edificio
+function localHit(r, x, y, cr, extraH = 0) {
+  const dx = x - Math.max(r.x, Math.min(x, r.x + r.w)), dy = y - Math.max(r.y, Math.min(y, r.y + r.h + extraH));
+  return dx * dx + dy * dy < cr * cr;
+}
+// Qué tapa la vista o una bala en Miraflores: true = muro, objeto = puerta cerrada, null = libre
+function sightBlockAt(x, y, r = 2, doorR = r) {
+  for (const i of houseIndexesAt(x, y)) {
+    const b = buildings[i], p = toLocal(b.o, x, y);
+    if (p.x < b.x - 10 || p.x > b.x + b.w + 10 || p.y < b.y - 10 || p.y > b.y + b.h + 10) continue;
+    for (let j = 0; j < b.doors.length; j++) {
+      const d = b.doors[j];
+      if (!d.open && !d.broken && localHit(d, p.x, p.y, doorR)) return d;
+    }
+    for (let j = 0; j < b.walls.length; j++) if (localHit(b.walls[j], p.x, p.y, r)) return true;
+  }
+  return solidAt(x, y, r, true) ? true : null;
+}
 function getBuildingAt(x, y) {
   if (gameMode === "rounds") return null;
-  for (let i = 0; i < buildings.length; i++) {
-    const b = buildings[i];
-    if (x > b.x + b.wt && x < b.x + b.w - b.wt && y > b.y + b.wt && y < b.y + b.h - b.wt) return b;
+  for (const i of houseIndexesAt(x, y)) {
+    const b = buildings[i], p = toLocal(b.o, x, y);
+    if (p.x > b.x + b.wt && p.x < b.x + b.w - b.wt && p.y > b.y + b.wt && p.y < b.y + b.h - b.wt) return b;
   }
   return null;
 }
@@ -1562,7 +1588,8 @@ function getCurrentZoneName() {
     if (player.x > 1520) return "Garaje";
     return "Sala Central";
   }
-  return "Miraflores · Lima";
+  if (player.insideBuilding) return player.insideBuilding.name;
+  return storyUnlocks.map ? zoneNameAt(player.x, player.y) : "¿Dónde estoy?";
 }
 function moveWithCollision(ent, dx, dy, r) {
   let moved = false;
@@ -1598,17 +1625,7 @@ function isLineBlockedByClosedWall(x1, y1, x2, y2, step = 18, floor = 0) {
         const dr = roundsHouse.doors[di];
         if ((dr.floor || 0) === fl && !dr.open && rectHitsCircle(dr, px, py, 2)) return true;
       }
-    } else {
-      for (let bi = 0; bi < buildings.length; bi++) {
-        const b = buildings[bi];
-        if (px < b.x - 10 || px > b.x + b.w + 10 || py < b.y - 10 || py > b.y + b.h + 10) continue;
-        for (let wi = 0; wi < b.walls.length; wi++) if (rectHitsCircle(b.walls[wi], px, py, 2)) return true;
-        for (let di = 0; di < b.doors.length; di++) {
-          const dr = b.doors[di];
-          if (!dr.open && !dr.broken && rectHitsCircle(dr, px, py, 2)) return true;
-        }
-      }
-    }
+    } else if (sightBlockAt(px, py)) return true;
   }
   return false;
 }
@@ -1692,7 +1709,7 @@ function findNearestOpenDoorway(building, fx, fy, maxDist = 260) {
     for (let i = 0; i < building.doors.length; i++) {
       const d = building.doors[i];
       if (!d.open && !d.broken) continue;
-      const cx = d.x + d.w / 2, cy = d.y + d.h / 2;
+      const { x: cx, y: cy } = rectCenter(d);
       const dist = Math.hypot(cx - fx, cy - fy);
       if (dist < bestD) { bestD = dist; best = { x: cx, y: cy }; }
     }
@@ -1700,7 +1717,7 @@ function findNearestOpenDoorway(building, fx, fy, maxDist = 260) {
   if (building.breaches) {
     for (let i = 0; i < building.breaches.length; i++) {
       const br = building.breaches[i];
-      const cx = br.x + br.w / 2, cy = br.y + br.h / 2;
+      const { x: cx, y: cy } = rectCenter(br);
       const dist = Math.hypot(cx - fx, cy - fy);
       if (dist < bestD) { bestD = dist; best = { x: cx, y: cy }; }
     }
@@ -1728,6 +1745,7 @@ function segmentHitsRect(ax, ay, bx, by, r, pad = 0) {
   return t0 >= 0 && t0 <= 1 ? t0 : -1;
 }
 
+const BLOCKED = {};
 // Encuentra el obstáculo más cercano (mostrador, mueble, pared o puerta cerrada) entre zombie y objetivo
 function findBlockingObstacle(ax, ay, bx, by, r, floor = 0) {
   let best = null, bestT = Infinity;
@@ -1747,19 +1765,16 @@ function findBlockingObstacle(ax, ay, bx, by, r, floor = 0) {
       if ((d.floor || 0) === fl && !d.open) test(d);
     }
   } else {
-    const minX = Math.min(ax, bx) - r - 12, maxX = Math.max(ax, bx) + r + 12;
-    const minY = Math.min(ay, by) - r - 12, maxY = Math.max(ay, by) + r + 12;
-    for (let i = 0; i < buildings.length; i++) {
-      const b = buildings[i];
-      if (b.x > maxX || b.x + b.w < minX || b.y > maxY || b.y + b.h < minY) continue;
-      for (let j = 0; j < b.furniture.length; j++) test(b.furniture[j]);
-      if (b.shelves) for (let j = 0; j < b.shelves.length; j++) test(b.shelves[j]);
-      for (let j = 0; j < b.walls.length; j++) test(b.walls[j]);
-      for (let j = 0; j < b.doors.length; j++) {
-        const d = b.doors[j];
-        if (!d.open && !d.broken) test(d);
-      }
+    for (const i of houseIndexesIn(Math.min(ax, bx) - r - 12, Math.min(ay, by) - r - 12, Math.max(ax, bx) + r + 12, Math.max(ay, by) + r + 12)) {
+      const b = buildings[i], a = toLocal(b.o, ax, ay), c = toLocal(b.o, bx, by);
+      if (segmentHitsRect(a.x, a.y, c.x, c.y, b, r + 12) < 0) continue;
+      const pad = Math.max(2, r - 2), blocks = (rect) => segmentHitsRect(a.x, a.y, c.x, c.y, rect, pad) >= 0;
+      const hit = b.walls.find(blocks) || b.furniture.find(blocks) || b.shelves.find(blocks) || b.doors.find((d) => !d.open && !d.broken && blocks(d));
+      if (hit) return hit;
     }
+    // Edificios macizos, autos y acantilado
+    const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / 16);
+    for (let k = 1; k < n; k++) if (solidAt(ax + (bx - ax) * k / n, ay + (by - ay) * k / n, Math.max(2, r - 2))) return BLOCKED;
   }
   return best;
 }
@@ -2033,7 +2048,7 @@ function syncTimeHUD() {
   elTimePill.textContent = `${c.icon} ${c.clockStr} · ${c.label}`;
   elTimePill.className = `az-time-pill ${c.phaseKey}`;
   const remainSec = Math.round(DAY_CYCLE_DURATION - (((dayTime % DAY_CYCLE_DURATION) + DAY_CYCLE_DURATION) % DAY_CYCLE_DURATION));
-  elTimePill.title = `Ciclo día/noche (5 min) · Próximo amanecer en ${Math.floor(remainSec / 60)}:${String(remainSec % 60).padStart(2, "0")}`;
+  elTimePill.title = `Ciclo día/noche (12 min) · Próximo amanecer en ${Math.floor(remainSec / 60)}:${String(remainSec % 60).padStart(2, "0")}`;
 }
 
 // ---- VISIBILIDAD EN CONO + POLÍGONO 2D DARKWOOD + PATIO SOLEADO ----
@@ -2042,6 +2057,7 @@ function collectLightingGeometry(ox, oy, maxRange) {
   const maxX = ox + maxRange, maxY = oy + maxRange;
   const walls = [];
   const openings = [];
+  const placed = []; // segmentos ya ubicados en el mundo (Miraflores)
 
   if (gameMode === "rounds" && roundsHouse) {
     const fl = player.floor || 0;
@@ -2067,23 +2083,18 @@ function collectLightingGeometry(ox, oy, maxRange) {
       if (wn.x <= maxX && wn.x + wn.w >= minX && wn.y <= maxY && wn.y + wn.h >= minY) openings.push(wn);
     }
   } else {
-    for (let i = 0; i < buildings.length; i++) {
-      const b = buildings[i];
-      if (b.x > maxX + 16 || b.x + b.w < minX - 16 || b.y > maxY + 16 || b.y + b.h < minY - 16) continue;
-      const bw = b.walls || [];
-      for (let j = 0; j < bw.length; j++) walls.push({ x: bw[j].x, y: bw[j].y, w: bw[j].w, h: bw[j].h, isOccluder: true });
-      const bd = b.doors || [];
-      for (let j = 0; j < bd.length; j++) {
-        const d = bd[j];
-        if (!d.open && !d.broken) walls.push({ x: d.x, y: d.y, w: d.w, h: d.h, isOccluder: true });
-        else openings.push(d);
-      }
-      const bwin = b.windows || [];
-      for (let j = 0; j < bwin.length; j++) openings.push(bwin[j]);
-      const bbr = b.breaches || [];
-      for (let j = 0; j < bbr.length; j++) openings.push(bbr[j]);
+    // Cada casa se recorta en su propio marco y sus segmentos vuelven rotados al mundo
+    for (const i of houseIndexesIn(minX, minY, maxX, maxY)) {
+      const b = buildings[i], shut = [], open = [];
+      b.doors.forEach((d) => (d.open || d.broken ? open : shut).push(d));
+      const p = toLocal(b.o, ox, oy);
+      buildCulledOccluders(p.x, p.y, maxRange * 1.42, b.walls.concat(shut), open.concat(b.windows, b.breaches)).forEach((s) => {
+        const q = toWorld(b.o, s.ax, s.ay), e = toWorld(b.o, s.bx, s.by);
+        placed.push({ ax: q.x, ay: q.y, bx: e.x, by: e.y, isOccluder: true });
+      });
     }
-    // Troncos de árboles grandes en Malecón Cisneros: proyectan sombras reales estilo Darkwood!
+    collectSolidOccluders(ox, oy, maxRange, placed);
+    // Troncos de árboles grandes del malecón: proyectan sombras reales estilo Darkwood!
     for (let i = 0; i < PARK_TREES.length; i++) {
       const tr = PARK_TREES[i];
       if (!tr.big) continue;
@@ -2092,7 +2103,7 @@ function collectLightingGeometry(ox, oy, maxRange) {
     }
   }
 
-  return buildCulledOccluders(ox, oy, maxRange, walls, openings);
+  return buildCulledOccluders(ox, oy, maxRange, walls, openings).concat(placed);
 }
 function getBaseConeRange() {
   const base = gameMode === "rounds" ? 470 : BASE_CONE_RANGE + 50;
@@ -2110,6 +2121,7 @@ function isInPatio(wx, wy) {
     wx >= PATIO_RECT.x && wx <= PATIO_RECT.x + PATIO_RECT.w && wy >= PATIO_RECT.y && wy <= PATIO_RECT.y + PATIO_RECT.h;
 }
 function isPointInOpeningCone(wx, wy, op, maxD = 260, pad = 20) {
+  if (op.o) { const p = toLocal(op.o, wx, wy); wx = p.x; wy = p.y; }
   const cx = op.x + op.w / 2, cy = op.y + op.h / 2;
   const dx = wx - cx, dy = wy - cy;
   const dist = Math.hypot(dx, dy);
@@ -2123,7 +2135,8 @@ function isPointInOpeningCone(wx, wy, op, maxD = 260, pad = 20) {
 }
 function isExteriorVisibleFromBuilding(b, wx, wy, pad = 20) {
   if (!b) return true;
-  if (wx >= b.x - pad && wx <= b.x + b.w + pad && wy >= b.y - pad && wy <= b.y + b.h + pad) return true;
+  const loc = toLocal(b.o, wx, wy);
+  if (loc.x >= b.x - pad && loc.x <= b.x + b.w + pad && loc.y >= b.y - pad && loc.y <= b.y + b.h + pad) return true;
   if (b.windows) {
     for (let i = 0; i < b.windows.length; i++) if (isPointInOpeningCone(wx, wy, b.windows[i], 250, pad)) return true;
   }
@@ -2194,17 +2207,7 @@ function hasZombieInSightline() {
           if ((dr.floor || 0) === fl && !dr.open && rectHitsCircle(dr, px, py, 2)) { blocked = true; break; }
         }
       } else {
-        for (let bi = 0; bi < buildings.length; bi++) {
-          const b = buildings[bi];
-          if (px < b.x - 10 || px > b.x + b.w + 10 || py < b.y - 10 || py > b.y + b.h + 10) continue;
-          for (let wi = 0; wi < b.walls.length; wi++) if (rectHitsCircle(b.walls[wi], px, py, 2)) { blocked = true; break; }
-          if (blocked) break;
-          for (let di = 0; di < b.doors.length; di++) {
-            const dr = b.doors[di];
-            if (!dr.open && !dr.broken && rectHitsCircle(dr, px, py, 2)) { blocked = true; break; }
-          }
-          if (blocked) break;
-        }
+        blocked = !!sightBlockAt(px, py);
       }
       if (blocked) break;
     }
@@ -2222,27 +2225,10 @@ function hasLockedDoorInSightline() {
   for (let oi = 0; oi < offsets.length; oi++) {
     const ang = player.aimAngle + offsets[oi];
     const dx = Math.cos(ang), dy = Math.sin(ang);
-    let wallBlocked = false;
     for (let d = 8; d <= maxR; d += 8) {
-      const px = ox + dx * d, py = oy + dy * d + 14;
-      for (let bi = 0; bi < buildings.length; bi++) {
-        const b = buildings[bi];
-        if (px < b.x - 10 || px > b.x + b.w + 10 || py < b.y - 10 || py > b.y + b.h + 10) continue;
-        for (let di = 0; di < b.doors.length; di++) {
-          const dr = b.doors[di];
-          if (!dr.open && !dr.broken && rectHitsCircle(dr, px, py, 3)) {
-            if (dr.locked) return true;
-            wallBlocked = true;
-            break;
-          }
-        }
-        if (wallBlocked) break;
-        for (let wi = 0; wi < b.walls.length; wi++) {
-          if (rectHitsCircle(b.walls[wi], px, py, 2)) { wallBlocked = true; break; }
-        }
-        if (wallBlocked) break;
-      }
-      if (wallBlocked) break;
+      const hit = sightBlockAt(ox + dx * d, oy + dy * d + 14, 2, 3);
+      if (hit && hit.locked) return true;
+      if (hit) break;
     }
   }
   return false;
@@ -2298,6 +2284,7 @@ function triggerRoundBanner(num) {
 
 // ---- SPAWN SOLO MIRAFLORES (ESCALADO POR DÍA / NOCHE) ----
 function pickRareType(cycle = getCycleState()) {
+  if (gameMode === "solo" && !story.armed) return "normal"; // Los especiales llegan cuando ya hay con qué defenderse
   const specs = zombies.filter((z) => ZOMBIE_TYPES[z.type].isSpecial).length;
   if (specs >= cycle.soloMaxSpecials) return "normal";
   if (Math.random() >= cycle.soloSpecialChance) return "normal";
@@ -2324,22 +2311,37 @@ function createSoloZombie(type, x, y, cycle) {
     walkTime: Math.random() * 4, lastStepIdx: -1, attackTimer: 0, hitFlash: 0, atkCd: 0, alertedCue: false
   };
 }
+// Antes del primer encuentro el malecón está vacío, y el Kennedy hasta hablar con el policía
+const soloCapNow = (cycle) => Math.round(cycle.soloCap * (story.armed ? 1 : 0.4));
+const spawnAllowed = (x, y) => (story.lesson >= 5 || Math.hypot(x - MALECON_SPAWN.x, y - MALECON_SPAWN.y) > 2400)
+  && (story.armed || Math.hypot(x - PARQUE_KENNEDY.x, y - PARQUE_KENNEDY.y) > 1500);
+let recycleTimer = 0;
+const ZOMBIE_RING = 3600; // Radio poblado alrededor de los jugadores (px)
+// Trae de vuelta, fuera de la vista, a un infectado que quedó demasiado atrás
+function recycleFarZombie(cycle) {
+  const team = [player, ...Object.values(remotePeers)];
+  const far = zombies.find((z) => !z.guard && team.every((p) => Math.hypot(z.x - p.x, z.y - p.y) > ZOMBIE_RING * 1.25));
+  if (!far) return;
+  const near = team[Math.floor(Math.random() * team.length)];
+  for (let tries = 0; tries < 8; tries++) {
+    const ang = Math.random() * Math.PI * 2, dist = 1300 + Math.random() * (ZOMBIE_RING - 1300);
+    const x = near.x + Math.cos(ang) * dist, y = near.y + Math.sin(ang) * dist;
+    if (team.some((p) => Math.hypot(p.x - x, p.y - y) < 1200) || !spawnAllowed(x, y) || pointHitsWorld(x, y, 24)) continue;
+    zombies[zombies.indexOf(far)] = createSoloZombie(far.type, x, y, cycle);
+    return;
+  }
+}
 function populateInitialZombies() {
   const cycle = getCycleState();
   zombies = [];
   let tries = 0;
-  const tankSpot = { x: 2220, y: 1850 };
-  if (!pointHitsWorld(tankSpot.x, tankSpot.y, 24)) {
-    zombies.push(createSoloZombie("hulk", tankSpot.x, tankSpot.y, cycle));
-  }
-  const initialCap = cycle.soloCap;
+  const initialCap = soloCapNow(cycle);
   while (zombies.length < initialCap && tries < 1600) {
     tries++;
-    const x = 160 + Math.random() * (WORLD_W - 320);
-    const y = 160 + Math.random() * (WORLD_H - 320);
-    if (Math.hypot(x - player.x, y - player.y) < 760) continue;
-    if (Math.hypot(x - MALECON_SPAWN.x, y - MALECON_SPAWN.y) < 760) continue;
-    if (pointHitsWorld(x, y, 22)) continue;
+    // La ciudad real es enorme: los infectados pueblan el radio cercano y se renuevan al avanzar
+    const ang = Math.random() * Math.PI * 2, dist = Math.sqrt(0.045 + Math.random() * 0.955) * ZOMBIE_RING;
+    const x = player.x + Math.cos(ang) * dist, y = player.y + Math.sin(ang) * dist;
+    if (!spawnAllowed(x, y) || pointHitsWorld(x, y, 22)) continue;
     const type = zombies.length < 36 ? "normal" : pickRareType(cycle);
     zombies.push(createSoloZombie(type, x, y, cycle));
   }
@@ -2354,7 +2356,7 @@ function spawnSoloZombieNearEdge(cycle) {
     const x = Math.max(120, Math.min(WORLD_W - 120, near.x + Math.cos(ang) * dist));
     const y = Math.max(120, Math.min(WORLD_H - 120, near.y + Math.sin(ang) * dist));
     if (isPointInVision(x, y, 48)) continue;
-    if (team.some((p) => Math.hypot(p.x - x, p.y - y) < 440)) continue;
+    if (!spawnAllowed(x, y) || team.some((p) => Math.hypot(p.x - x, p.y - y) < 440)) continue;
     if (pointHitsWorld(x, y, 22)) continue;
     const type = pickRareType(cycle);
     zombies.push(createSoloZombie(type, x, y, cycle));
@@ -2622,7 +2624,8 @@ function syncHUD() {
   if (elAmmoCount) elAmmoCount.textContent = isKnife ? "⚔" : String(player.ammo);
   if (elMagsCount) {
     if (isKnife) {
-      elMagsCount.textContent = " Cuerpo a cuerpo";
+      const dur = !isRounds && wDef.durability;
+      elMagsCount.textContent = dur ? ` Resiste ${Math.ceil((player.durability[wDef.id] || 0) / dur * 100)}%` : " Cuerpo a cuerpo";
     } else if (isRounds) {
       const wState = player.ownedWeapons[player.weaponId] || { mags: wDef.maxMags };
       elMagsCount.textContent = ` / ${wState.mags} cart.`;
@@ -2633,7 +2636,7 @@ function syncHUD() {
   if (elBagWepName) elBagWepName.textContent = wDef.name;
   if (elBagWepDesc) {
     elBagWepDesc.textContent = isKnife
-      ? `Cuerpo a cuerpo · Alcance ${wDef.range}px · Empuje alto`
+      ? (wDef.durability ? "Improvisada: se rompe con el uso" : "Cuerpo a cuerpo")
       : (isRounds
         ? `${wDef.magSize} balas · Máx. ${wDef.maxMags} cartuchos · R recargar`
         : `${wDef.magSize} balas · R recargar · Clic der. mira`);
@@ -2674,7 +2677,7 @@ function renderBagUI() {
   const isMc = controlMode === "joystick";
   if (elBagWeapons) {
     const ownedList = gameMode === "solo"
-      ? SOLO_WEAPON_ORDER.filter((id) => Object.prototype.hasOwnProperty.call(player.soloOwned, id))
+      ? soloOwnedList()
       : Object.keys(player.ownedWeapons);
     elBagWeapons.innerHTML = "";
     elBagWeapons.classList.toggle("hidden", ownedList.length <= 1);
@@ -2696,19 +2699,21 @@ function renderBagUI() {
     });
   }
   const bagWepBox = elBagModal ? elBagModal.querySelector(".az-bag-weapon") : null;
-  if (bagWepBox) bagWepBox.classList.toggle("hidden", gameMode === "solo" && !hasActiveWeapon());
+  if (bagWepBox) bagWepBox.classList.toggle("hidden", gameMode === "solo" && !storyUnlocks.weapon);
+  renderCraftUI();
   if (!elBagGrid) return;
   elBagGrid.innerHTML = "";
   Object.keys(ITEM_DEFS).forEach((id) => {
-    if (id === "ammo") return; // La munición va en el indicador del arma
+    if (id === "ammo" || id === "grenade") return; // Van en el indicador del arma
     // En multijugador NO existe botiquín!
     if (gameMode === "rounds" && id === "medkit") return;
     const def = ITEM_DEFS[id], qty = player.bag[id] || 0;
+    if (def.mat && (gameMode !== "solo" || !qty)) return;
     const highlightDrink = id === "energy" && qty > 0 && !!(soloIntro && soloIntro.phase === "drink_tut");
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `az-item-btn${isMc ? " mc-slot" : ""}${highlightDrink ? " tut-drink-highlight" : ""}`;
-    btn.disabled = qty <= 0;
+    btn.disabled = qty <= 0 || !!def.mat;
     btn.title = `${def.name} · ${def.desc} (x${qty})`;
     btn.setAttribute("aria-label", `${def.name} x${qty}`);
     btn.innerHTML = isMc
@@ -2769,17 +2774,16 @@ function renderShelfUI() {
     elShelfList.appendChild(row);
   });
 }
+function gainItem(item, qty) {
+  if (item === "ammo") player.reserveAmmo += qty;
+  else if (item === "grenade") { player.grenades += qty; storyUnlocks.grenade = true; syncStoryUnlocksUI(); }
+  else player.bag[item] = (player.bag[item] || 0) + qty;
+}
 function takeShelfItem(idx) {
   if (!openShelf || !openShelf.items || !openShelf.items[idx]) return;
   const entry = openShelf.items.splice(idx, 1)[0];
-  if (entry.item === "ammo") {
-    player.reserveAmmo += entry.qty;
-    showSpecialAlert(`+${entry.qty} balas 9mm`);
-  } else {
-    player.bag[entry.item] = (player.bag[entry.item] || 0) + entry.qty;
-    const def = ITEM_DEFS[entry.item];
-    showSpecialAlert(`+${entry.qty} ${def ? def.name : entry.item}`);
-  }
+  gainItem(entry.item, entry.qty);
+  showSpecialAlert(`+${entry.qty} ${ITEM_DEFS[entry.item].name}`);
   sendShelf(openShelf);
   playLootSfx();
   syncHUD();
@@ -2787,17 +2791,12 @@ function takeShelfItem(idx) {
 }
 function takeAllShelfItems() {
   if (!openShelf || !openShelf.items || openShelf.items.length === 0) return;
-  let total = 0, ammoTotal = 0;
-  openShelf.items.forEach((entry) => {
-    if (entry.item === "ammo") { player.reserveAmmo += entry.qty; ammoTotal += entry.qty; }
-    else { player.bag[entry.item] = (player.bag[entry.item] || 0) + entry.qty; total += entry.qty; }
-  });
+  const got = openShelf.items.map((entry) => `+${entry.qty} ${ITEM_DEFS[entry.item].name}`).join(" · ");
+  openShelf.items.forEach((entry) => gainItem(entry.item, entry.qty));
   openShelf.items = [];
   sendShelf(openShelf);
   playLootSfx();
-  if (ammoTotal > 0 && total > 0) showSpecialAlert(`+${ammoTotal} balas y +${total} obj.`);
-  else if (ammoTotal > 0) showSpecialAlert(`+${ammoTotal} balas 9mm`);
-  else showSpecialAlert(`+${total} objeto${total === 1 ? "" : "s"} guardado${total === 1 ? "" : "s"}`);
+  showSpecialAlert(got);
   syncHUD();
   renderShelfUI();
 }
@@ -2819,15 +2818,15 @@ function closeShelfModal() {
   mouse.down = false; touchFireHeld = false; keys.clear();
 }
 function hideAllScreens() {
-  [elGate, elStartScreen, elStorySetup, elLobbyScreen, elLoadingScreen, elBagModal, elShelfModal, elPauseModal, elJoyModal, elGameOver, elMpGameOver, elDownedOverlay, elRoundBanner, elSpecialAlert].forEach((el) => el && el.classList.add("hidden"));
+  [elGate, elStartScreen, elStorySetup, elLobbyScreen, elLoadingScreen, elBagModal, elShelfModal, elPauseModal, elJoyModal, elMapModal, elGameOver, elMpGameOver, elDownedOverlay, elRoundBanner, elSpecialAlert].forEach((el) => el && el.classList.add("hidden"));
   if (elLobbyScreen) elLobbyScreen.classList.remove("cinematic");
   joyModalOpen = false;
+  mapOpen = false;
 }
 // ---- ESCENA INICIAL EN SOLO + CONGELACIÓN POR AUTO-DIÁLOGO ----
 // Estados soloIntro: "lying_1" | "lying_2" | "standup" | "look_around" | "injury_tut" | "loot_tut" | "bag_tut"
 let soloIntro = null;
-let selfDialogue = null;
-const isSelfFrozen = () => !!(soloIntro || selfDialogue);
+const isSelfFrozen = () => !!(soloIntro || talk);
 
 function clearTutorialSpotlights() {
   if (elHoloPanel) elHoloPanel.classList.remove("tut-spotlight");
@@ -2837,10 +2836,11 @@ function clearTutorialSpotlights() {
   if (elMissionBtn) elMissionBtn.classList.remove("tut-spotlight");
   if (elTouchLayer) elTouchLayer.classList.remove("tut-spotlight-touch");
   if (elTbtnDoor) elTbtnDoor.classList.remove("tut-spotlight");
+  if (elMinimap) elMinimap.classList.remove("tut-spotlight");
 }
 function clearSoloIntroUI() {
   soloIntro = null;
-  selfDialogue = null;
+  story.focus = null;
   if (elInjuryTutOverlay) elInjuryTutOverlay.classList.add("hidden");
   clearTutorialSpotlights();
   setStoryBanner("");
@@ -2872,6 +2872,14 @@ function positionTutorialCallout() {
     elTutCallout.classList.add("step-bag");
     targetEl = elBagBtn;
     preferred = "below-target-center";
+  } else if (phase === "craft_tut") {
+    elTutCallout.classList.add("step-bag");
+    targetEl = elBagBtn;
+    preferred = "below-target-center";
+  } else if (phase === "map_tut") {
+    elTutCallout.classList.add("step-loot");
+    targetEl = elMinimap;
+    preferred = "left-of-target";
   } else if (phase === "mission_tut") {
     elTutCallout.classList.add("step-loot");
     targetEl = elMissionBtn;
@@ -2887,7 +2895,17 @@ function positionTutorialCallout() {
     const cw = elTutCallout.offsetWidth || 280;
     const ch = elTutCallout.offsetHeight || 120;
     elTutCallout.style.left = `${Math.max(pad, Math.round((vw - cw) / 2))}px`;
-    elTutCallout.style.top = `${Math.max(pad, Math.round((vh - ch) / 2))}px`;
+    // Los pasos del combate van abajo: el infectado debe verse
+    const at = phase.startsWith("lesson_") ? vh * 0.66 : (vh - ch) / 2;
+    elTutCallout.style.top = `${Math.max(pad, Math.min(vh - ch - pad, Math.round(at)))}px`;
+    return;
+  }
+  if (preferred === "left-of-target") {
+    elTutCallout.classList.add("dir-right");
+    if (elTutHand) elTutHand.textContent = "👉";
+    elTutCallout.style.maxWidth = `${Math.min(330, r.left - 10 - pad)}px`;
+    elTutCallout.style.left = `${Math.max(pad, Math.round(r.left - 10 - elTutCallout.offsetWidth))}px`;
+    elTutCallout.style.top = `${Math.max(pad, Math.min(vh - elTutCallout.offsetHeight - pad, Math.round(r.top + r.height / 2 - elTutCallout.offsetHeight / 2)))}px`;
     return;
   }
 
@@ -2958,11 +2976,10 @@ function positionTutorialCallout() {
   }
 }
 window.addEventListener("resize", () => {
-  if (soloIntro && (soloIntro.phase === "stamina_tut" || soloIntro.phase === "injury_tut" || soloIntro.phase === "bag_tut" || soloIntro.phase === "mission_tut")) {
-    positionTutorialCallout();
-  }
+  positionTutorialCallout();
 });
 function getSoloIntroLieFactor() {
+  if (story.scene) return sceneLie(playerChar);
   if (!soloIntro) return 0;
   if (soloIntro.phase === "wake_boom" || soloIntro.phase === "lying_1" || soloIntro.phase === "lying_2") return 1;
   if (soloIntro.phase === "standup") {
@@ -2974,14 +2991,6 @@ function getSoloIntroLieFactor() {
 function setPlayerSelfBubble(text, dur = 4.0) {
   quotes = quotes.filter((q) => q.ownerId !== "local");
   if (text) addQuote(player.x, player.y - 78, text, "#e0f2fe", "local", dur);
-}
-function startSelfDialogue(lines, onDone = null) {
-  if (!Array.isArray(lines) || !lines.length) { if (onDone) onDone(); return; }
-  keys.clear(); mouse.down = false; touchFireHeld = false; touchInteractHeld = false; touchInteractPointerId = null;
-  player.moving = false; player.running = false;
-  azAudio.updateFootsteps({ moving: false, disabled: true });
-  selfDialogue = { lines: lines.slice(), idx: 0, t: 0, onDone };
-  setPlayerSelfBubble(selfDialogue.lines[0], 99);
 }
 function startSoloIntro() {
   clearSoloIntroUI();
@@ -3005,13 +3014,15 @@ function showTutorialStep(phase, title, text, hint) {
   if (elTutHint) elTutHint.textContent = hint;
   if (elInjuryTutOverlay) {
     elInjuryTutOverlay.setAttribute("aria-label", title);
+    elInjuryTutOverlay.classList.toggle("see-through", phase.startsWith("lesson_"));
     elInjuryTutOverlay.classList.remove("hidden");
   }
+  if (phase === "map_tut" && elMinimap) elMinimap.classList.add("tut-spotlight");
   if (phase === "stamina_tut" && elAmmo) {
     elAmmo.classList.add("tut-spotlight");
   } else if (phase === "injury_tut" && elHoloPanel) {
     elHoloPanel.classList.add("tut-spotlight");
-  } else if (phase === "bag_tut" && elTopRight && elBagBtn) {
+  } else if ((phase === "bag_tut" || phase === "craft_tut") && elTopRight && elBagBtn) {
     elTopRight.classList.add("tut-spotlight-bar");
     elBagBtn.classList.add("tut-spotlight");
   } else if (phase === "mission_tut" && elTopRight && elMissionBtn) {
@@ -3090,7 +3101,7 @@ function enterDrinkTutorialPhase() {
   soloIntro.phase = "drink_tut";
   soloIntro.t = 0;
   toggleBag(true);
-  setStoryBanner("⚡ Haz clic en la Bebida energizante para recuperar tu energía");
+  setStoryBanner(`⚡ ${isTouchUI() ? "Toca" : "Haz clic en"} la Bebida energizante para recuperar tu energía`);
 }
 function enterMissionTutorialPhase() {
   if (!soloIntro) return;
@@ -3098,40 +3109,34 @@ function enterMissionTutorialPhase() {
   storyUnlocks.run = true;
   storyUnlocks.interact = true;
   storyUnlocks.missions = true;
-  missionState.unlocked = true;
-  missionState.unread = true;
+  goMission("kennedy", true);
   syncHUD();
   syncStoryUnlocksUI();
   const mKey = formatKeyLabel(keybinds.missions);
   showTutorialStep(
     "mission_tut",
     "Misiones",
-    `¡Tienes tu primera misión! Pulsa [${mKey}] o toca este icono (🎯) al lado de la mochila para ver tu objetivo.`,
-    controlMode === "joystick" ? "Toca 🎯 para abrir tus misiones" : `Pulsa [${mKey}] o haz clic en 🎯`
+    `En el Parque Kennedy siempre hay gente: ve hacia allá. Cada vez que suene este aviso tendrás una misión nueva. Pulsa [${mKey}] o el icono 🎯 para ver tu objetivo.`,
+    tutorialContinueHint()
   );
 }
-function finishSoloIntro(openBag = false, openMissions = false) {
+function finishSoloIntro() {
   clearSoloIntroUI();
   setPlayerSelfBubble("", 0);
   syncHUD();
   syncStoryUnlocksUI();
-  if (openBag) toggleBag(true);
-  if (openMissions) toggleMissions(true);
+}
+function leaveWherePhase() {
+  if (!tutorialSeen) { enterWalkToExhaustPhase(); return; }
+  setPlayerSelfBubble("", 0);
+  soloIntro = null;
+  player.stamina = player.maxStamina;
+  Object.assign(storyUnlocks, { stamina: true, holo: true, bag: true, missions: true, run: true, interact: true });
+  goMission("kennedy", true);
+  enterMapTutorialPhase();
 }
 function advanceSoloIntro() {
-  if (selfDialogue) {
-    selfDialogue.idx++;
-    selfDialogue.t = 0;
-    if (selfDialogue.idx >= selfDialogue.lines.length) {
-      const done = selfDialogue.onDone;
-      selfDialogue = null;
-      setPlayerSelfBubble("", 0);
-      if (typeof done === "function") done();
-    } else {
-      setPlayerSelfBubble(selfDialogue.lines[selfDialogue.idx], 99);
-    }
-    return;
-  }
+  if (talk) { requestTalk(); return; }
   if (!soloIntro) return;
   if (soloIntro.phase === "wake_boom") {
     soloIntro.phase = "lying_1";
@@ -3147,6 +3152,8 @@ function advanceSoloIntro() {
     soloIntro.t = 0;
     setStoryBanner("");
     setPlayerSelfBubble("", 0);
+  } else if (soloIntro.phase === "where" && soloIntro.t >= 0.25) {
+    leaveWherePhase();
   } else if (soloIntro.phase === "stamina_tut" && soloIntro.t >= 0.25) {
     enterInjuryTutorialPhase();
   } else if (soloIntro.phase === "injury_tut" && soloIntro.t >= 0.25) {
@@ -3156,7 +3163,17 @@ function advanceSoloIntro() {
   } else if (soloIntro.phase === "bag_tut" && soloIntro.t >= 0.25) {
     enterDrinkTutorialPhase();
   } else if (soloIntro.phase === "mission_tut" && soloIntro.t >= 0.25) {
-    finishSoloIntro(false, true);
+    enterMapTutorialPhase();
+  } else if (soloIntro.phase === "map_tut" && soloIntro.t >= 0.25) {
+    finishSoloIntro();
+    startGear();
+  } else if (soloIntro.phase === "craft_tut" && soloIntro.t >= 0.25) {
+    openCraftFromTutorial();
+  } else if (soloIntro.phase === "gun_tut" && soloIntro.t >= 0.25) {
+    finishSoloIntro();
+    goMission("horde");
+  } else if (soloIntro.phase.startsWith("lesson_") && soloIntro.t >= 0.25) {
+    finishSoloIntro();
   }
 }
 function updateSoloIntro(dt) {
@@ -3164,14 +3181,22 @@ function updateSoloIntro(dt) {
   player.running = false;
   azAudio.updateFootsteps({ moving: false, disabled: true });
   if (shake > 0) shake = Math.max(0, shake - dt * 16);
-  camX = player.x - VIEW_W / 2;
-  camY = player.y - VIEW_H / 2;
-  if (selfDialogue) {
-    selfDialogue.t += dt;
-    return;
-  }
+  const look = story.focus || player;
+  camX += (look.x - VIEW_W / 2 - camX) * Math.min(1, dt * 7);
+  camY += (look.y - VIEW_H / 2 - camY) * Math.min(1, dt * 7);
+  if (story.scene) Object.keys(story.scene.lie).forEach((c) => { story.scene.lie[c] = Math.max(story.scene.to[c], story.scene.lie[c] - dt / 0.85); });
+  if (talk) { updateTalk(dt); return; }
   if (!soloIntro) return;
   soloIntro.t += dt;
+  if (soloIntro.phase === "coop_wake") {
+    if (soloIntro.t > 0.9) story.scene.to.jose = 0;
+    if (soloIntro.t > 2.3) {
+      soloIntro = null;
+      setStoryBanner("");
+      startTalk(WAKE_TALKS[coopSeed % WAKE_TALKS.length], { net: true, onDone: finishCoopScene });
+    }
+    return;
+  }
   if (soloIntro.phase === "wake_boom") {
     if (soloIntro.t >= 1.15) {
       soloIntro.phase = "lying_1";
@@ -3207,14 +3232,382 @@ function updateSoloIntro(dt) {
       player.aimAngle = Math.PI * 0.5;
       player.dir = "down";
     } else {
-      enterWalkToExhaustPhase();
+      soloIntro.phase = "where";
+      soloIntro.t = 0;
+      setPlayerSelfBubble("El malecón... ¿cuánto rato dormí?", 99);
     }
+  } else if (soloIntro.phase === "where") {
+    if (soloIntro.t >= 2.6) leaveWherePhase();
   } else if (soloIntro.phase === "tired_quote") {
     if (soloIntro.t >= 2.8) {
       enterBagTutorialPhase();
     }
   }
 }
+// ---- HISTORIA: CONVERSACIONES, MISIONES, PRIMER INFECTADO Y POLICÍA (textos en az_campaign.js) ----
+const newStory = () => ({
+  scene: null,             // Despertar en pareja: { lie: { gabo, jose }, to: {...} } (1 = echado, 0 = de pie)
+  cop: null,               // Policía del Kennedy: { x, y, state: "alive" | "talking" | "dead" }
+  gear: "",                // Tutorial de fabricación: "" | "collect" | "craft"
+  lesson: 0, lessonUid: 0, // Primer infectado: 1-4 = paso de LESSON, 5 = terminado
+  focus: null,             // Punto que la cámara encuadra mientras un paso está en pausa
+  armed: false, hordeTime: 0
+});
+let story = newStory();
+let tutorialSeen = false; // Al reintentar en la misma sesión no se repiten las explicaciones
+let talk = null;
+let missionToastTimer = null;
+const nearestOf = (list, x, y) => list.slice().sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+const storyTeam = () => [player, ...Object.values(remotePeers)].filter((p) => !p.dead);
+
+// --- Conversaciones. Con net = true el anfitrión marca el ritmo y ambos siguen el mismo registro (log)
+const speakerName = (who) => (who === "cop" ? "Policía" : charName(who));
+function startTalk(steps, { net = false, onDone = null } = {}) {
+  keys.clear(); mouse.down = false; touchFireHeld = false; touchInteractHeld = false; touchInteractPointerId = null;
+  player.moving = false; player.running = false;
+  talk = { steps: steps.slice(), i: -1, n: 0, log: [], t: 0, sync: 0, net: net && coop, onDone };
+  nextTalk(null);
+}
+function nextTalk(pick) {
+  const cur = talk.steps[talk.i];
+  talk.log.push(pick);
+  talk.n++; talk.t = 0; talk.sync = 1;
+  if (cur && cur.options) { // La opción elegida se dice en voz alta y sigue su respuesta
+    const [text, then] = cur.options[pick] || cur.options[0];
+    talk.steps.splice(talk.i, 1, [cur.who, text], ...then);
+  } else talk.i++;
+  if (talk.net && isMpHost()) coopSend({ ev: "c_talk", log: talk.log });
+  if (talk.i >= talk.steps.length) {
+    const { onDone, net, log } = talk;
+    // El cierre se repite por si un paquete se pierde
+    if (net && isMpHost()) [400, 1200, 3000].forEach((ms) => setTimeout(() => coopSend({ ev: "c_talk", log }), ms));
+    talk = null;
+    renderTalk();
+    if (onDone) onDone();
+    return;
+  }
+  const step = talk.steps[talk.i];
+  if (step[2] && step[2].stand && story.scene) story.scene.to.gabo = 0;
+  renderTalk();
+}
+// Pedir avanzar o elegir: en red lo resuelve el anfitrión
+function requestTalk(pick = null) {
+  if (!talk || talk.t < 0.3) return;
+  const step = talk.steps[talk.i];
+  if (step.options && (pick === null || step.who !== playerChar)) return;
+  if (talk.net && !isMpHost()) coopSend({ ev: "c_pick", n: talk.n, pick });
+  else nextTalk(pick);
+}
+function renderTalk() {
+  quotes = quotes.filter((q) => q.text !== "· · ·");
+  if (!elTalk) return;
+  elTalk.classList.toggle("hidden", !talk);
+  elTalkOptions.innerHTML = "";
+  if (!talk) return;
+  const step = talk.steps[talk.i], who = step.options ? step.who : step[0], mine = who === playerChar;
+  elTalk.dataset.who = who;
+  elTalkName.textContent = step.options && mine ? "¿Qué respondes?" : speakerName(who);
+  elTalkLine.textContent = step.options ? (mine ? "" : "...") : step[1].replace("{gabo}", charName("gabo")).replace("{jose}", charName("jose"));
+  if (step.options && mine) step.options.forEach(([text], k) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = isTouchUI() ? text : `${k + 1}. ${text}`;
+    b.onclick = () => requestTalk(k);
+    elTalkOptions.appendChild(b);
+  });
+  elTalkHint.textContent = step.options ? (mine ? "" : `${speakerName(who)} está pensando`) : (isTouchUI() ? "Toca para seguir" : "Enter para seguir");
+  const peer = Object.values(remotePeers).find((p) => p.char === who), at = who === "cop" ? story.cop : mine ? player : peer;
+  if (at) addQuote(at.x, at.y - (who === "cop" ? 62 : 78), "· · ·", "#e0f2fe", who === "cop" ? "cop" : mine ? "local" : peer.id, 99);
+}
+function updateTalk(dt) {
+  talk.t += dt;
+  const step = talk.steps[talk.i], host = !talk.net || isMpHost();
+  if (host && talk.net && (talk.sync -= dt) <= 0) { talk.sync = 1; coopSend({ ev: "c_talk", log: talk.log }); }
+  // Las líneas avanzan solas; una elección sin respuesta se resuelve a los 20 s
+  const wait = step.options ? 20 : Math.max(1.9, Math.min(4.6, 1.2 + step[1].length * 0.055));
+  if (talk.t > wait + (host ? 0 : 12)) nextTalk(step.options ? 0 : null);
+}
+
+// --- Despertar en pareja: Jose ya está de pie cuando Gabo abre los ojos
+function startCoopScene() {
+  story.scene = { lie: { gabo: 1, jose: 1 }, to: { gabo: 1, jose: 1 } };
+  soloIntro = { phase: "coop_wake", t: 0 };
+  shake = 18;
+  playExplosionWakeSfx();
+  setStoryBanner("💥 ¡Una explosión sacude Miraflores!");
+}
+function finishCoopScene() {
+  story.scene = null;
+  soloIntro = null;
+  Object.assign(storyUnlocks, { stamina: true, holo: true, bag: true, missions: true, run: true, interact: true });
+  goMission("kennedy", true);
+  syncHUD();
+  enterMapTutorialPhase();
+}
+const sceneLie = (char) => (story.scene ? smoothstep01(story.scene.lie[char] || 0) : 0);
+
+// --- Misiones
+const currentMission = () => MISSIONS[Math.max(0, missionIndex(missionState.id))];
+function missionTarget() {
+  if (!missionState.unlocked) return null;
+  const t = currentMission().target;
+  return t === "kennedy" ? PARQUE_KENNEDY : t === "cop" ? story.cop : t === "station" ? STATIONS.find((s) => s.story) : null;
+}
+function hideMissionToast() {
+  clearTimeout(missionToastTimer);
+  if (elMissionToast) elMissionToast.classList.add("hidden");
+}
+function goMission(id, first = false) {
+  if (gameMode !== "solo" || (missionState.unlocked && missionIndex(id) <= missionIndex(missionState.id))) return;
+  missionState = { id, unlocked: true, unread: true };
+  if (!first) coopSend({ ev: "c_mission", m: id });
+  azAudio.playMissionChime();
+  if (elMissionToast) {
+    elMissionToast.firstElementChild.textContent = first ? "Nueva misión" : "Misión cumplida · Nueva misión";
+    elMissionToast.lastElementChild.textContent = currentMission().title;
+    elMissionToast.classList.add("hidden"); void elMissionToast.offsetWidth; elMissionToast.classList.remove("hidden");
+    clearTimeout(missionToastTimer);
+    missionToastTimer = setTimeout(hideMissionToast, 5000);
+  }
+  if (id === "horde") { story.armed = true; story.hordeTime = 0; if (isMpHost()) spawnHorde(); }
+  syncStoryUnlocksUI();
+  if (missionOpen) renderMissionsUI();
+}
+
+// --- Tutoriales sueltos: pausan y siguen al confirmar
+function openTutorial(phase, title, text, hint = tutorialContinueHint()) {
+  keys.clear(); mouse.down = false; touchFireHeld = false;
+  player.moving = false; player.running = false;
+  soloIntro = { phase, t: 0 };
+  hideMissionToast();
+  showTutorialStep(phase, title, text, hint);
+}
+function enterMapTutorialPhase() {
+  storyUnlocks.map = true;
+  syncStoryUnlocksUI();
+  if (tutorialSeen) { finishSoloIntro(); return; }
+  const key = formatKeyLabel(keybinds.map);
+  openTutorial("map_tut", "Minimapa",
+    `La flecha eres tú y el rombo amarillo, tu objetivo. Los puntos naranjas son cosas que puedes recoger. ${isTouchUI() ? "Tócalo" : `Pulsa [${key}] o haz clic en él`} para ver todo Miraflores.`);
+}
+// Materiales del malecón y primer garrote (se puede ignorar: también se pelea a puño limpio)
+function startGear() {
+  if (tutorialSeen || story.lesson) return;
+  story.gear = "collect";
+  setStoryBanner("Recoge una rama y cuerda en el malecón: son los puntos naranjas del minimapa");
+}
+function endGear() {
+  if (!story.gear) return;
+  story.gear = "";
+  setStoryBanner("");
+}
+function openCraftFromTutorial() {
+  clearSoloIntroUI();
+  story.gear = "craft";
+  toggleBag(true);
+  setStoryBanner(`${isTouchUI() ? "Toca" : "Haz clic en"} Garrote para fabricarlo`);
+  if (elCraft) elCraft.scrollIntoView({ block: "nearest" });
+}
+
+// --- Fabricación
+const canCraft = (r) => Object.keys(r.needs).every((k) => (player.bag[k] || 0) >= r.needs[k]) && (!r.from || r.from in player.soloOwned);
+function craftWeapon(r) {
+  if (!canCraft(r)) return;
+  Object.keys(r.needs).forEach((k) => { player.bag[k] -= r.needs[k]; });
+  if (r.from) delete player.soloOwned[r.from];
+  player.soloOwned[r.id] = 0;
+  player.durability[r.id] = SOLO_WEAPONS[r.id].durability;
+  player.soloWeapon = "fists";
+  setSoloWeapon(r.id);
+  playTone("triangle", 180, 320, 0.2, 0.1);
+  if (story.gear) {
+    endGear();
+    toggleBag(false);
+    showSpecialAlert("Garrote listo. Sal del malecón con cuidado", 3.4);
+  }
+  syncHUD();
+}
+function renderCraftUI() {
+  if (!elCraft) return;
+  elCraft.classList.toggle("hidden", gameMode !== "solo");
+  if (gameMode !== "solo") return;
+  elCraftList.innerHTML = "";
+  RECIPES.forEach((r) => {
+    const def = SOLO_WEAPONS[r.id], b = document.createElement("button"), ok = canCraft(r);
+    const needs = [...(r.from ? [SOLO_WEAPONS[r.from].name] : []), ...Object.keys(r.needs).map((k) => `${ITEM_DEFS[k].name} ${player.bag[k] || 0}/${r.needs[k]}`)].join(" · ");
+    b.type = "button"; b.disabled = !ok;
+    b.className = `az-craft-row${story.gear === "craft" && ok ? " tut-drink-highlight" : ""}`;
+    b.innerHTML = `<div>${def.name}<span>${needs}</span></div><b>${ok ? "Fabricar" : "Falta material"}</b>`;
+    b.onclick = () => craftWeapon(r);
+    elCraftList.appendChild(b);
+  });
+}
+function wearMelee() {
+  const id = player.soloWeapon, def = SOLO_WEAPONS[id];
+  if (gameMode !== "solo" || !def.durability) return;
+  player.durability[id]--;
+  if (player.durability[id] > 0) return;
+  delete player.soloOwned[id];
+  player.soloWeapon = soloOwnedList()[0] || "fists";
+  playDoorSfx(true);
+  addPopup(player.x, player.y - 84, `Se rompió: ${def.name}`, "#fca5a5", 1.4);
+  buildShellsUI();
+}
+
+// --- Primer infectado: el encuentro se detiene en cada paso
+function setLesson(n, focus = null) {
+  story.lesson = n;
+  story.focus = focus;
+  coopSend({ ev: "c_lesson", n, focus });
+  if (n === 1) { endGear(); if (bagOpen) toggleBag(false); storyUnlocks.weapon = true; syncHUD(); syncStoryUnlocksUI(); }
+  if (n === 4) tutorialSeen = true;
+  if (focus) { // Mira hacia el infectado para que la luz lo muestre
+    player.aimAngle = Math.atan2(focus.y - player.y, focus.x - player.x);
+    player.dir = angleToDir8(player.aimAngle);
+  }
+  const step = LESSON[n];
+  if (step) openTutorial(`lesson_${n}`, step.title, (controlMode === "joystick" && step.touch) || step.text);
+}
+function spawnFirstZombie(near) {
+  const head = Math.atan2(PARQUE_KENNEDY.y - near.y, PARQUE_KENNEDY.x - near.x), cycle = getCycleState();
+  for (let d = 340; d <= 560; d += 55) for (const off of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2]) {
+    const x = near.x + Math.cos(head + off) * d, y = near.y + Math.sin(head + off) * d;
+    if (pointHitsWorld(x, y, 22) || isLineBlockedByClosedWall(near.x, near.y, x, y)) continue;
+    const z = { ...createSoloZombie("normal", x, y, cycle), hp: 4, maxHp: 4, speed: 52, isRunner: false, state: "chasing", targetX: near.x, targetY: near.y, guard: true };
+    zombies.push(z);
+    story.lessonUid = z.uid;
+    setLesson(1, { x: (near.x + x) / 2, y: (near.y + y) / 2 });
+    return;
+  }
+}
+function updateLesson(team) {
+  if (story.armed) story.lesson = 5; // Ya hay un arma de fuego: la introducción llega tarde
+  if (!story.lesson) {
+    const out = missionState.unlocked && team.find((p) => Math.hypot(p.x - MALECON_SPAWN.x, p.y - MALECON_SPAWN.y) > 520 && !parkAt(p.x, p.y));
+    if (!out) return;
+    if (tutorialSeen) { storyUnlocks.weapon = true; syncHUD(); syncStoryUnlocksUI(); story.lesson = 5; coopSend({ ev: "c_lesson", n: 5 }); } else spawnFirstZombie(out);
+    return;
+  }
+  if (story.lesson > 4) return;
+  if (story.lesson === 4) { story.lesson = 5; return; }
+  const z = zombies.find((q) => q.uid === story.lessonUid);
+  if (!z) { setLesson(4); return; }
+  const near = nearestOf(team, z.x, z.y), d = Math.hypot(near.x - z.x, near.y - z.y);
+  if (d > 1700) { z.guard = false; story.lesson = 5; tutorialSeen = true; return; }
+  z.state = "chasing"; z.targetX = near.x; z.targetY = near.y; z.alertHold = 5;
+  if (story.lesson === 1 && d < 175) setLesson(2, { x: (near.x + z.x) / 2, y: (near.y + z.y) / 2 });
+  else if (story.lesson === 2 && z.hp < z.maxHp) setLesson(3);
+}
+
+// --- Policía herido del Kennedy: entrega la primera arma de fuego
+const nearCop = () => gameMode === "solo" && missionState.id === "officer" && story.cop && story.cop.state === "alive" && Math.hypot(player.x - story.cop.x, player.y - story.cop.y) < 84;
+function talkToCop(char, mine) {
+  story.cop.state = "talking";
+  if (bagOpen) toggleBag(false);
+  if (mine) coopSend({ ev: "c_cop", char });
+  startTalk(COP_TALK.map(([who, text]) => [who === "yo" ? char : who, text]), { onDone: () => {
+    story.cop.state = "dead";
+    storyUnlocks.weapon = true;
+    story.armed = true;
+    if (mine) {
+      player.soloOwned.pistol = SOLO_WEAPONS.pistol.magSize;
+      player.reserveAmmo += 6;
+      setSoloWeapon("pistol");
+      openTutorial("gun_tut", "Tu primera arma", controlMode === "joystick"
+        ? "Apunta con el joystick derecho para disparar. MIRA te da precisión y R recarga. Tienes 14 balas: cada disparo atrae más infectados."
+        : `Clic izquierdo dispara, mantener clic derecho apunta con precisión y [${formatKeyLabel(keybinds.reload)}] recarga. Tienes 14 balas: cada disparo atrae más infectados.`);
+    } else {
+      player.soloOwned.baton = 0;
+      setSoloWeapon("baton");
+    }
+    syncHUD();
+    syncStoryUnlocksUI();
+  } });
+}
+function spawnHorde() {
+  const team = storyTeam(), cycle = getCycleState(), total = coop ? 14 : 9;
+  for (let tries = 0, n = 0; n < total && tries < 500; tries++) {
+    const near = team[n % team.length], ang = Math.random() * Math.PI * 2, d = 600 + Math.random() * 330;
+    const x = near.x + Math.cos(ang) * d, y = near.y + Math.sin(ang) * d;
+    if (pointHitsWorld(x, y, 22) || (tries < 300 && isPointInVision(x, y, 30))) continue;
+    zombies.push({ ...createSoloZombie("normal", x, y, cycle), state: "alerted", targetX: near.x, targetY: near.y, alertHold: 8, horde: true });
+    n++;
+  }
+  shake = Math.max(shake, 7);
+}
+
+function updateStory(dt) {
+  const team = storyTeam(), id = missionState.unlocked ? missionState.id : "";
+  if (story.gear === "collect" && player.bag.wood > 0 && player.bag.tape > 0) {
+    openTutorial("craft_tut", "Fabricar", `Con una rama y cuerda puedes armar un garrote. ${isTouchUI() ? "Toca 🎒" : `Pulsa [${formatKeyLabel(keybinds.bag)}] o haz clic en 🎒`} para abrir tu mochila.`);
+    return;
+  }
+  if (id === "kennedy" && inKennedy(player.x, player.y)) goMission("officer");
+  else if (id === "station" && player.insideBuilding && player.insideBuilding.story) goMission("free");
+  if (!isMpHost() || !team.length) return;
+  updateLesson(team);
+  if (id !== "horde") return;
+  story.hordeTime += dt;
+  const horde = zombies.filter((z) => z.horde);
+  horde.forEach((z) => { // No se distraen mientras dure el ataque
+    if (z.state !== "wandering" && z.state !== "dispersing" && z.state !== "sleeping") return;
+    const p = nearestOf(team, z.x, z.y);
+    z.state = "alerted"; z.targetX = p.x; z.targetY = p.y; z.alertHold = 5;
+  });
+  const away = team.every((p) => Math.hypot(p.x - PARQUE_KENNEDY.x, p.y - PARQUE_KENNEDY.y) > 1900);
+  if (story.hordeTime > 4 && (horde.length <= 2 || away || story.hordeTime > 100)) goMission("station");
+}
+
+// --- Minimapa
+let mapOpen = false;
+const minimap = elMinimap ? new Minimap({
+  mini: document.getElementById("az-minimap-canvas"),
+  canvas: document.getElementById("az-map-canvas"),
+  getView: () => {
+    const goal = missionTarget(), markers = [];
+    if (missionIndex(missionState.id) >= missionIndex("station")) STATIONS.forEach((s) => markers.push({ kind: "station", x: s.x, y: s.y }));
+    if (story.gear || (soloIntro && soloIntro.phase === "map_tut")) worldItems.forEach((it) => { if (it.tut && !it.taken) markers.push({ kind: "item", x: it.x, y: it.y }); });
+    Object.values(remotePeers).forEach((p) => markers.push({ kind: "mate", x: p.x, y: p.y, color: p.downed ? "#f87171" : "#4ade80" }));
+    if (goal) markers.push({ kind: "goal", x: goal.x, y: goal.y });
+    return { x: player.x, y: player.y, angle: player.aimAngle, markers };
+  }
+}) : null;
+function toggleMap(force) {
+  if (!minimap || (gameMode !== "solo" && force !== false)) return;
+  const open = typeof force === "boolean" ? force : !mapOpen;
+  if (open && (!storyUnlocks.map || gameOver || player.downed || player.dead || isSelfFrozen() || shelfModalOpen || paused)) return;
+  mapOpen = open;
+  keys.clear(); mouse.down = false; touchFireHeld = false;
+  elMapModal.classList.toggle("hidden", !open);
+  minimap.show(open);
+}
+function updateMinimap(now) {
+  if (gameMode !== "solo" || !minimap || !storyUnlocks.map) return;
+  minimap.tick(now);
+  const goal = missionTarget(), txt = goal ? `${Math.round(Math.hypot(goal.x - player.x, goal.y - player.y) / PX_PER_M)} m` : "";
+  if (elMinimapDist && elMinimapDist.textContent !== txt) elMinimapDist.textContent = txt;
+}
+if (elMinimap) elMinimap.addEventListener("click", (e) => { e.stopPropagation(); if (soloIntro && soloIntro.phase === "map_tut") advanceSoloIntro(); toggleMap(); elMinimap.blur(); });
+if (elMapModal) elMapModal.querySelectorAll("[data-map]").forEach((b) => b.addEventListener("click", () => {
+  if (b.dataset.map === "close") toggleMap(false); else minimap.zoom(b.dataset.map === "in" ? 1.4 : 1 / 1.4);
+}));
+
+// --- Dibujo: materiales del suelo y policía
+function drawMaterial(g, x, y, item) {
+  g.save(); g.translate(x, y);
+  if (item === "wood") { g.rotate(-0.5); R(g, -17, -3, 34, 6, "#1c130c"); R(g, -16, -2, 32, 4, "#7c5a37"); R(g, -16, -2, 32, 1, "#a98254"); R(g, 4, -8, 3, 7, "#6b4d2f"); R(g, -9, 2, 3, 6, "#6b4d2f"); }
+  else if (item === "tape") { g.strokeStyle = "#3d3222"; g.lineWidth = 6; g.beginPath(); g.ellipse(0, 0, 9, 6, 0, 0, 7); g.stroke(); g.strokeStyle = "#cdb483"; g.lineWidth = 3.4; g.stroke(); R(g, 7, 2, 9, 3, "#cdb483"); }
+  else { g.rotate(0.35); R(g, -13, -3, 26, 7, "#0f141a"); R(g, -12, -2, 24, 5, "#7b8794"); R(g, -12, -2, 24, 1, "#cbd5e1"); R(g, -4, -7, 6, 14, "#566270"); }
+  g.restore();
+}
+function drawCop(g, x, y, state) {
+  const frame = sprites.cop.down.idle[0], dead = state === "dead";
+  g.fillStyle = "rgba(90,16,20,0.55)"; g.beginPath(); g.ellipse(x - 10, y + 3, dead ? 34 : 24, dead ? 13 : 9, 0, 0, Math.PI * 2); g.fill();
+  g.save();
+  g.translate(x, y - (dead ? 8 : 2)); g.rotate(dead ? -1.42 : -0.5);
+  g.drawImage(frame, -DRAW_PLAYER / 2, dead ? -72 : -76, DRAW_PLAYER, DRAW_PLAYER);
+  g.restore();
+}
+
 if (elInjuryTutOverlay) {
   elInjuryTutOverlay.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -3253,26 +3646,20 @@ function goToStartScreen() {
 }
 function renderMissionsUI() {
   if (!elMissionList) return;
-  const txW = PARQUE_KENNEDY.x + PARQUE_KENNEDY.w * 0.5;
-  const tyW = PARQUE_KENNEDY.y + PARQUE_KENNEDY.h - 140;
-  const distM = Math.max(0, Math.round(Math.hypot(txW - player.x, tyW - player.y) / 14));
-  const ang = Math.atan2(tyW - player.y, txW - player.x);
-  const dirs = ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"];
-  const dirArrow = dirs[((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8];
-  const done = missionState.completed;
-  elMissionList.innerHTML = `
-    <div class="az-mission-item${done ? " done" : ""}">
+  const goal = missionTarget(), dirs = ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"];
+  let where = "";
+  if (goal) {
+    const ang = Math.atan2(goal.y - player.y, goal.x - player.x);
+    where = `<div class="az-mission-dist">${dirs[((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8]} Objetivo a ${Math.round(Math.hypot(goal.x - player.x, goal.y - player.y) / PX_PER_M)} m</div>`;
+  }
+  elMissionList.innerHTML = MISSIONS.slice(0, missionIndex(missionState.id) + 1).reverse().map((m, i) => `
+    <div class="az-mission-item${i ? " done" : ""}">
       <div class="az-mission-item-head">
-        <strong>${done ? "✓ " : "🎯 "}Llegar al Parque Kennedy</strong>
-        <span class="az-mission-badge">${done ? "COMPLETADA" : "ACTIVA"}</span>
+        <strong>${i ? "✓ " : "🎯 "}${m.title}</strong>
+        <span class="az-mission-badge">${i ? "COMPLETADA" : "ACTIVA"}</span>
       </div>
-      <p class="az-mission-desc">
-        ${done
-          ? "Llegaste al Parque Kennedy. Explora Miraflores, busca armas y suministros y sobrevive."
-          : "Sal hacia el norte desde el Malecón Cisneros y cruza Av. 28 de Julio hasta llegar al Parque Kennedy. Mantente atento en el camino."}
-      </p>
-      ${done ? "" : `<div class="az-mission-dist">${dirArrow} Objetivo a ${distM} m</div>`}
-    </div>`;
+      ${i ? "" : `<p class="az-mission-desc">${m.desc}</p>${where}`}
+    </div>`).join("");
 }
 function toggleMissions(force) {
   if (gameMode !== "solo" || !hasUnlock("missions") || gameOver || player.downed || player.dead) return;
@@ -3379,9 +3766,15 @@ function resetPlayerCommon(x, y, isMp) {
   dayTime = DAY_START_OFFSET; soloSpawnTimer = 2.0; lastIsNight = isMp; timeHudTimer = 0;
   storyUnlocks = {
     stamina: !!isMp, holo: !!isMp, bag: !!isMp, missions: false,
-    run: !!isMp, interact: !!isMp, weapon: !!isMp, grenade: !!isMp
+    run: !!isMp, interact: !!isMp, weapon: !!isMp, grenade: !!isMp, map: false
   };
-  missionState = { id: "reach_kennedy", unlocked: false, completed: false, unread: false };
+  missionState = { id: "kennedy", unlocked: false, unread: false };
+  story = newStory();
+  talk = null;
+  renderTalk();
+  toggleMap(false);
+  hideMissionToast();
+  player.durability = {};
 }
 
 function startSoloGame() {
@@ -3392,6 +3785,7 @@ function startSoloGame() {
     buildings = createMirafloresBuildings();
     policeBodies = createPoliceBodies(buildings);
     worldWeapons = createWorldWeapons(buildings);
+    worldItems = createWorldItems();
   };
   if (coop) withSeed(coopSeed, buildWorld);
   else buildWorld();
@@ -3403,8 +3797,9 @@ function startSoloGame() {
   // Solo trae su mochila con 1 bebida energizante y poca energía tras despertar de la siesta
   player.bag = { bandage: 0, medkit: 0, energy: 1 };
   player.stamina = 34;
-  player.weaponId = "pistol"; player.soloWeapon = "pistol";
-  player.soloOwned = {};
+  player.weaponId = "pistol"; player.soloWeapon = "fists";
+  player.soloOwned = { fists: 0 }; // Despierta con las manos vacías
+  story.cop = { ...freeSpotNear(PARQUE_KENNEDY.x + 200, PARQUE_KENNEDY.y + 90), state: "alive" };
   player.ammo = 0; player.reserveAmmo = 0; player.grenades = 0;
   player.ownedWeapons = {};
   wakeTimer = 0;
@@ -3420,21 +3815,10 @@ function startSoloGame() {
   buildShellsUI();
   syncHUD();
   syncStoryUnlocksUI();
-<<<<<<< HEAD
-  startSoloIntro();
-  if (!geoChunks) {
-  loadMirafloresGeoJSON("./miraflores.geojson")
-    .then((chunks) => {
-      geoChunks = chunks;
-      console.log("Miraflores GeoJSON cargado · Chunks:", chunks.size);
-    })
-    .catch((err) => console.warn("GeoJSON no cargado:", err));
-}
-=======
   if (!coop) startSoloIntro();
 }
 
-// Inicio en pareja: sin tutorial (congelaría a un jugador mientras el otro juega), con la misión ya activa
+// Inicio en pareja: conversación al despertar en lugar del tutorial básico
 function startCoopSpawn() {
   const now = performance.now();
   const side = lobby.isHost ? -1 : 1;
@@ -3450,13 +3834,7 @@ function startCoopSpawn() {
       downed: false, dead: false, revivingId: null, reviveProg: 0, muzzleTimer: 0, injCount: 0, points: 0, kills: 0, lastSeen: now
     };
   });
-  Object.assign(storyUnlocks, { stamina: true, holo: true, bag: true, missions: true, run: true, interact: true });
-  missionState.unlocked = true;
-  missionState.unread = true;
-  shake = 18;
-  playExplosionWakeSfx();
-  const mate = Object.values(remotePeers)[0];
-  showSpecialAlert(`💥 ¡Una explosión sacude Miraflores! Llega al Parque Kennedy con ${mate ? mate.name : "tu compañero"}`, 5.0);
+  startCoopScene();
 }
 function syncRetryUI() {
   const wait = coop && !isMpHost();
@@ -3490,7 +3868,6 @@ function launchCoop(seed) {
       { at: 90, txt: "Despertando a los infectados..." }
     ]
   });
->>>>>>> 9eab4a33aaee87e1daba1d97026cea0c1f613c7d
 }
 
 function startRoundsGame(withWakeBlink = false) {
@@ -3764,12 +4141,12 @@ function findNearestDoor() {
     }
     return best;
   }
-  for (let i = 0; i < buildings.length; i++) {
+  for (const i of houseIndexesIn(player.x - bestD, player.y - bestD, player.x + bestD, player.y + bestD)) {
     const b = buildings[i];
     for (let j = 0; j < b.doors.length; j++) {
       const d = b.doors[j];
       if (d.broken) continue;
-      const dist = Math.hypot(player.x - (d.x + d.w / 2), player.y - (d.y + d.h / 2));
+      const c = rectCenter(d), dist = Math.hypot(player.x - c.x, player.y - c.y);
       if (dist < bestD) { bestD = dist; best = d; }
     }
   }
@@ -3855,12 +4232,12 @@ function startCrateSearch(crate) {
 function findNearestShelf() {
   if (gameMode !== "solo" || !player.insideBuilding || !player.insideBuilding.shelves) return null;
   let best = null, bestD = 82;
-  const shelves = player.insideBuilding.shelves;
+  const shelves = player.insideBuilding.shelves, p = toLocal(player.insideBuilding.o, player.x, player.y);
   for (let i = 0; i < shelves.length; i++) {
     const s = shelves[i];
-    const cx = Math.max(s.x, Math.min(player.x, s.x + s.w));
-    const cy = Math.max(s.y, Math.min(player.y, s.y + s.h));
-    const dist = Math.hypot(player.x - cx, player.y - cy);
+    const cx = Math.max(s.x, Math.min(p.x, s.x + s.w));
+    const cy = Math.max(s.y, Math.min(p.y, s.y + s.h));
+    const dist = Math.hypot(p.x - cx, p.y - cy);
     if (dist < bestD) { bestD = dist; best = s; }
   }
   return best;
@@ -3872,7 +4249,8 @@ function startShelfSearch(shelf) {
   mouse.down = false; touchFireHeld = false;
   player.moving = false; player.running = false; player.reloading = false;
   playTone("triangle", 210, 140, 0.14, 0.08);
-  emitNoise(shelf.x + shelf.w / 2, shelf.y + shelf.h / 2, 95);
+  const at = rectCenter(shelf);
+  emitNoise(at.x, at.y, 95);
   showSpecialAlert(`Revisando ${shelf.name}...`);
 }
 function findNearestPoliceBody() {
@@ -3898,6 +4276,11 @@ function findNearestWorldWeapon() {
   }
   return best;
 }
+function findNearestItem() {
+  if (gameMode !== "solo") return null;
+  const it = nearestOf(worldItems.filter((q) => !q.taken && Math.abs(q.x - player.x) < 62 && Math.abs(q.y - player.y) < 62), player.x, player.y);
+  return it && Math.hypot(it.x - player.x, it.y - player.y) < 62 ? it : null;
+}
 function setSoloWeapon(w) {
   if (gameMode !== "solo" || !SOLO_WEAPONS[w] || !Object.prototype.hasOwnProperty.call(player.soloOwned, w)) return;
   if (player.soloWeapon === w) return;
@@ -3922,7 +4305,7 @@ function setSoloWeapon(w) {
 function toggleSoloWeapon() {
   if (gameMode === "rounds") { toggleMpWeapon(); return; }
   if (gameMode !== "solo") return;
-  const owned = SOLO_WEAPON_ORDER.filter((id) => Object.prototype.hasOwnProperty.call(player.soloOwned, id));
+  const owned = soloOwnedList();
   if (owned.length <= 1) return;
   const idx = owned.indexOf(player.soloWeapon);
   setSoloWeapon(owned[(idx + 1) % owned.length]);
@@ -3977,6 +4360,7 @@ function interactAction() {
   }
   // Con el compañero caído o herido al lado, la tecla sirve para ayudarlo
   if (coop && (findNearestDownedPeer() || findNearestInjuredPeer())) return;
+  if (nearCop()) { talkToCop(playerChar, true); return; }
   const ww = findNearestWorldWeapon();
   if (ww) {
     const def = SOLO_WEAPONS[ww.weaponId];
@@ -3984,28 +4368,29 @@ function interactAction() {
     ww.taken = true;
     coopSend({ ev: "c_take", k: "weapon", i: worldWeapons.indexOf(ww) });
     playLootSfx();
-    const already = Object.prototype.hasOwnProperty.call(player.soloOwned, ww.weaponId);
-    const wasUnarmed = !hasActiveWeapon();
+    const already = ww.weaponId in player.soloOwned;
+    // El arma trae solo las balas que le quedaban
     if (!already) {
-      player.soloOwned[ww.weaponId] = def.melee ? 0 : def.magSize;
-      if (!def.melee && def.bonusAmmo) player.reserveAmmo += def.bonusAmmo;
+      player.soloOwned[ww.weaponId] = def.melee ? 0 : ww.rounds;
       storyUnlocks.weapon = true;
-      if (!def.melee && !storyUnlocks.grenade) {
-        storyUnlocks.grenade = true;
-        player.grenades = Math.max(player.grenades || 0, 2);
-      }
+      if (!def.melee) story.armed = true;
       setSoloWeapon(ww.weaponId);
-      addPopup(ww.x, ww.y - 24, `${def.icon} ${def.name}`, def.color, 1.25);
-      showSpecialAlert(wasUnarmed
-        ? `${def.name} recogida · ¡Combate desbloqueado!`
-        : (def.melee ? `${def.name} recogida` : `${def.name} recogida (+${def.bonusAmmo} balas)`), 2.8);
+      showSpecialAlert(def.melee ? `${def.name} recogida` : `${def.name} recogida (${ww.rounds} balas)`, 2.8);
       syncStoryUnlocksUI();
     } else if (!def.melee) {
-      const bonus = def.bonusAmmo || def.magSize;
-      player.reserveAmmo += bonus;
-      addPopup(ww.x, ww.y - 24, `+${bonus} balas`, "#fde047", 1.1);
-      showSpecialAlert(`+${bonus} balas de reserva`);
+      player.reserveAmmo += ww.rounds;
+      showSpecialAlert(`+${ww.rounds} balas de reserva`);
     }
+    syncHUD();
+    return;
+  }
+  const it = findNearestItem();
+  if (it) {
+    it.taken = true;
+    coopSend({ ev: "c_take", k: "item", i: worldItems.indexOf(it) });
+    gainItem(it.item, 1);
+    playLootSfx();
+    addPopup(it.x, it.y - 24, `+1 ${ITEM_DEFS[it.item].name}`, "#fdba74", 1.1);
     syncHUD();
     return;
   }
@@ -4028,8 +4413,10 @@ function interactAction() {
   }
   const d = findNearestDoor();
   if (!d || d.broken) return;
-  if (d.locked) { playDryClick(); showSpecialAlert("Puerta cerrada · ¡Dispárale!"); return; }
-  d.open = !d.open; sendDoor(d); playDoorSfx(false); emitNoise(d.x + d.w / 2, d.y + d.h / 2, 110);
+  if (d.locked) { playDryClick(); showSpecialAlert(hasGun() ? "Puerta cerrada · ¡Dispárale!" : "Está con llave"); return; }
+  d.open = !d.open; sendDoor(d); playDoorSfx(false);
+  const at = rectCenter(d);
+  emitNoise(at.x, at.y, 110);
 }
 
 // ---- CADÁVERES (3 SEGUNDOS) ----
@@ -4194,6 +4581,7 @@ function handleZombieDamage(z, dmg, hitX, hitY, dx, dy, isPlayerShot, isHeadshot
 function meleeAttack() {
   if (player.fireCd > 0) return;
   const wDef = getActiveWeaponDef();
+  const heavy = !!wDef.heavy || wDef.id === "bat";
   const range = wDef.range || MELEE_RANGE;
   const dmg = (wDef.dmg || 1.5) * player.meleeDamage;
   const kb = wDef.kb || 24;
@@ -4203,10 +4591,10 @@ function meleeAttack() {
     exhaustStartTime = performance.now();
   }
   player.fireCd = (wDef.fireCd || 0.36) / player.meleeSpeed;
-  player.recoil = wDef.id === "bat" ? 5 : 3;
-  meleeSwingTimer = wDef.id === "bat" ? 0.24 : 0.2;
+  player.recoil = heavy ? 5 : 3;
+  meleeSwingTimer = heavy ? 0.24 : 0.2;
   meleeSwingAngle = player.aimAngle;
-  playTone(wDef.id === "bat" ? "triangle" : "sawtooth", wDef.id === "bat" ? 190 : 310, 72, 0.12, 0.09);
+  playTone(heavy ? "triangle" : "sawtooth", heavy ? 190 : 310, 72, 0.12, 0.09);
   emitNoise(player.x, player.y, wDef.noise || 44);
   let hitCount = 0;
   for (let i = zombies.length - 1; i >= 0; i--) {
@@ -4216,12 +4604,12 @@ function meleeAttack() {
     const dist = Math.hypot(dx, dy);
     if (dist > range + ZOMBIE_TYPES[z.type].radius) continue;
     const ang = Math.atan2(dy, dx);
-    if (Math.abs(angleDiff(ang, player.aimAngle)) > (wDef.id === "bat" ? 1.05 : 0.92)) continue;
+    if (Math.abs(angleDiff(ang, player.aimAngle)) > (heavy ? 1.05 : 0.92)) continue;
     const ux = dx / Math.max(1, dist), uy = dy / Math.max(1, dist);
     handleZombieDamage(z, dmg, z.x, z.y - 30, ux, uy, true, false, kb);
     hitCount++;
   }
-  if (hitCount > 0) shake = Math.max(shake, wDef.id === "bat" ? 6.5 : 3.5);
+  if (hitCount > 0) { shake = Math.max(shake, heavy ? 6.5 : 3.5); wearMelee(); }
 }
 
 function tryAutoShoveBeforeShot() {
@@ -4256,7 +4644,7 @@ function tryAutoShoveBeforeShot() {
 function shoot() {
   // ¡Ni el reanimado, ni el reanimante, ni quien revisa un estante pueden disparar! (Con mochila abierta SÍ!)
   if ((gameMode !== "solo" && gameMode !== "rounds") || gameOver || paused || shelfModalOpen || player.downed || player.dead || isLocalReviving() || isBeingRevivedByPeer() || isSearchingShelf() || helpingPeerId || diggingRubbleId || player.reloading || player.fireCd > 0) return;
-  if (gameMode === "solo" && !hasActiveWeapon()) return;
+  if (gameMode === "solo" && !storyUnlocks.weapon) return;
   if (isSoloMelee()) { meleeAttack(); return; }
   // Si hay zombies justo en frente y no está en cooldown (3s), da un empuje cuerpo a cuerpo antes de disparar
   if (tryAutoShoveBeforeShot()) return;
@@ -4314,17 +4702,8 @@ function shoot() {
         }
         if (wallHit) { hitX = px; hitY = py; hitStep = d; break; }
       } else {
-        for (let bi = 0; bi < buildings.length; bi++) {
-          const b = buildings[bi];
-          if (px < b.x - 10 || px > b.x + b.w + 10 || py + 14 < b.y - 10 || py + 14 > b.y + b.h + 10) continue;
-          for (let di = 0; di < b.doors.length; di++) {
-            const dr = b.doors[di];
-            if (!dr.open && !dr.broken && rectHitsCircle(dr, px, py + 14, 3)) { hitDoor = dr; hitX = px; hitY = py; hitStep = d; break; }
-          }
-          if (hitDoor) break;
-          for (let wi = 0; wi < b.walls.length; wi++) if (rectHitsCircle(b.walls[wi], px, py + 14, 2)) { hitX = px; hitY = py; hitStep = d; break; }
-          if (hitStep < maxDist) break;
-        }
+        const hit = sightBlockAt(px, py + 14, 2, 3);
+        if (hit) { hitX = px; hitY = py; hitStep = d; if (hit !== true) hitDoor = hit; }
       }
       if (hitDoor || hitStep < maxDist) break;
       for (let i = 0; i < zombies.length; i++) {
@@ -4371,7 +4750,7 @@ function shoot() {
       if (hitDoor.hp <= 0) {
         hitDoor.broken = true; hitDoor.open = true; hitDoor.locked = false;
         playDoorSfx(true);
-        emitNoise(hitDoor.x + hitDoor.w / 2, hitDoor.y + hitDoor.h / 2, 460, "¡PUERTA DERRIBADA!");
+        emitNoise(hitX, hitY, 460, "¡PUERTA DERRIBADA!");
       } else playDoorSfx(false);
       sendDoor(hitDoor);
     } else if (piercedHits.length === 0 && hitStep < maxDist) {
@@ -4430,14 +4809,20 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (gameMode !== "solo" && gameMode !== "rounds") return;
-  if (selfDialogue || (soloIntro && soloIntro.phase !== "walk_to_exhaust" && soloIntro.phase !== "drink_tut")) {
+  if (talk || (soloIntro && soloIntro.phase !== "walk_to_exhaust" && soloIntro.phase !== "drink_tut")) {
     e.preventDefault();
+    if (talk) {
+      if (/^[1-3]$/.test(k)) { if (talk.steps[talk.i].options?.[k - 1]) requestTalk(Number(k) - 1); }
+      else if (k === "enter" && !e.repeat) requestTalk();
+      return;
+    }
+    if (soloIntro.phase === "craft_tut" && (k === keybinds.bag || k === "tab")) { openCraftFromTutorial(); return; }
     if (soloIntro && soloIntro.phase === "bag_tut" && (k === keybinds.bag || k === "tab")) {
       enterDrinkTutorialPhase();
       return;
     }
     if (soloIntro && soloIntro.phase === "mission_tut" && k === keybinds.missions) {
-      finishSoloIntro(false, true);
+      enterMapTutorialPhase();
       return;
     }
     // Las guías del tutorial solo avanzan con Enter (en móvil: tocar la pantalla)
@@ -4447,7 +4832,8 @@ window.addEventListener("keydown", (e) => {
   const boundKeys = Object.values(keybinds);
   if (boundKeys.includes(k) || ["arrowup", "arrowdown", "arrowleft", "arrowright", " ", "tab", "escape"].includes(k)) e.preventDefault();
   if (k === "escape") {
-    if (joyModalOpen) openJoyModal(false);
+    if (mapOpen) toggleMap(false);
+    else if (joyModalOpen) openJoyModal(false);
     else if (shelfModalOpen) closeShelfModal();
     else if (missionOpen) toggleMissions(false);
     else if (bagOpen) toggleBag(false);
@@ -4456,6 +4842,8 @@ window.addEventListener("keydown", (e) => {
   }
   if (shelfModalOpen) { if (k === keybinds.interact) closeShelfModal(); return; }
   if (k === keybinds.bag || k === "tab") { if (hasUnlock("bag")) toggleBag(); return; }
+  if (k === keybinds.map && gameMode === "solo") { toggleMap(); return; }
+  if (mapOpen) return;
   if (k === keybinds.missions && gameMode === "solo" && hasUnlock("missions")) { toggleMissions(); return; }
   if (gameOver) return;
   keys.add(k);
@@ -4465,7 +4853,7 @@ window.addEventListener("keydown", (e) => {
   if (k === keybinds.interact && hasUnlock("interact")) interactAction();
   if (k === keybinds.swap && hasUnlock("weapon")) toggleSoloWeapon();
   if (gameMode === "solo" && hasUnlock("weapon")) {
-    const owned = SOLO_WEAPON_ORDER.filter((id) => Object.prototype.hasOwnProperty.call(player.soloOwned, id));
+    const owned = soloOwnedList();
     const idx = parseInt(k, 10) - 1;
     if (idx >= 0 && idx < owned.length) setSoloWeapon(owned[idx]);
   } else if (gameMode === "rounds") {
@@ -4489,9 +4877,9 @@ function updateMousePos(e) {
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 canvas.addEventListener("mousemove", (e) => { if (controlMode === "keyboard") updateMousePos(e); });
 canvas.addEventListener("mousedown", (e) => {
-  if (soloIntro || selfDialogue) {
+  if (soloIntro || talk) {
     ensureAudio();
-    if (isTouchUI()) advanceSoloIntro();
+    if (isTouchUI() || talk) advanceSoloIntro();
     return;
   }
   if ((gameMode !== "solo" && gameMode !== "rounds") || paused || joyModalOpen || shelfModalOpen || isSearchingShelf() || gameOver || controlMode !== "keyboard") return;
@@ -4537,7 +4925,7 @@ canvas.addEventListener("wheel", (e) => {
     const idx = owned.indexOf(player.weaponId);
     switchWeapon(owned[(idx + (e.deltaY > 0 ? 1 : -1) + owned.length) % owned.length]);
   } else if (gameMode === "solo") {
-    const owned = SOLO_WEAPON_ORDER.filter((id) => Object.prototype.hasOwnProperty.call(player.soloOwned, id));
+    const owned = soloOwnedList();
     if (owned.length <= 1) return;
     const idx = owned.indexOf(player.soloWeapon);
     setSoloWeapon(owned[(idx + (e.deltaY > 0 ? 1 : -1) + owned.length) % owned.length]);
@@ -4573,7 +4961,7 @@ if (elTbtnDoor) {
       advanceSoloIntro();
       return;
     }
-    if (selfDialogue || soloIntro) return;
+    if (talk || soloIntro) return;
     touchInteractPointerId = e.pointerId;
     touchInteractHeld = true;
     elTbtnDoor.classList.add("active");
@@ -4591,7 +4979,7 @@ if (elTbtnDoor) {
       advanceSoloIntro();
       return;
     }
-    if (selfDialogue || soloIntro) return;
+    if (talk || soloIntro) return;
     interactAction();
   });
 }
@@ -4785,6 +5173,7 @@ if (elBagBtn) elBagBtn.addEventListener("click", (e) => {
     enterDrinkTutorialPhase();
     return;
   }
+  if (soloIntro && soloIntro.phase === "craft_tut") { openCraftFromTutorial(); return; }
   toggleBag();
 });
 if (elBagClose) elBagClose.addEventListener("click", () => toggleBag(false));
@@ -4793,7 +5182,7 @@ if (elMissionBtn) elMissionBtn.addEventListener("click", (e) => {
   e.stopPropagation();
   if (gameMode !== "solo" || !hasUnlock("missions")) return;
   if (soloIntro && soloIntro.phase === "mission_tut") {
-    finishSoloIntro(false, true);
+    enterMapTutorialPhase();
     return;
   }
   toggleMissions();
@@ -5014,18 +5403,21 @@ function applyZombieHit(z, cfg) {
 }
 
 function applyWallBreak(house, wIdx, br, pieces) {
-  house.walls.splice(wIdx, 1, ...pieces);
-  house.breaches = house.breaches || [];
+  const o = house.o; // br y pieces llegan en el marco local de la casa
+  br = { ...br, o };
+  house.walls.splice(wIdx, 1, ...pieces.map((p) => ({ ...p, o })));
   house.breaches.push(br);
+  const at = rectCenter(br);
   if (house.windows) {
     house.windows = house.windows.filter((wn) => !(wn.x < br.x + br.w && wn.x + wn.w > br.x && wn.y < br.y + br.h && wn.y + wn.h > br.y));
   }
-  if (chunkRenderer && chunkRenderer.invalidateArea) chunkRenderer.invalidateArea(br.x - 24, br.y - 24, br.w + 48, br.h + 48);
+  if (chunkRenderer && chunkRenderer.invalidateArea) chunkRenderer.invalidateArea(at.x - 110, at.y - 110, 220, 220);
   playDoorSfx(true);
   shake = Math.max(shake, 12);
-  emitNoise(br.x + br.w / 2, br.y + br.h / 2, 420, "¡PARED DERRIBADA!");
+  emitNoise(at.x, at.y, 420, "¡PARED DERRIBADA!");
   for (let k = 0; k < 24; k++) {
-    particles.push({ x: br.x + Math.random() * br.w, y: br.y + Math.random() * br.h, vx: (Math.random() - 0.5) * 160, vy: (Math.random() - 0.5) * 160 - 20, g: 190, life: 0.55, color: k % 2 === 0 ? "#64748b" : "#cbd5e1", size: 4 });
+    const q = toWorld(o, br.x + Math.random() * br.w, br.y + Math.random() * br.h);
+    particles.push({ x: q.x, y: q.y, vx: (Math.random() - 0.5) * 160, vy: (Math.random() - 0.5) * 160 - 20, g: 190, life: 0.55, color: k % 2 === 0 ? "#64748b" : "#cbd5e1", size: 4 });
   }
 }
 function syncPeersNet(dt) {
@@ -5060,7 +5452,8 @@ function syncPeersNet(dt) {
 function update(dt) {
   // En pareja el mundo no se detiene mientras revisas un estante
   if ((gameMode !== "solo" && gameMode !== "rounds") || (shelfModalOpen && !coop) || gameOver) return;
-  if (selfDialogue || (soloIntro && soloIntro.phase !== "walk_to_exhaust")) {
+  if (mapOpen && !coop) return;
+  if (talk || (soloIntro && soloIntro.phase !== "walk_to_exhaust")) {
     updateSoloIntro(dt);
     return;
   }
@@ -5368,14 +5761,10 @@ function update(dt) {
     } else { player.idleTime += dt; player.walkTime = 0; }
   } else { player.moving = false; player.running = false; }
 
-  // Misión 1 (Modo Historia): llegar al Parque Kennedy desde Malecón Cisneros
-  if (gameMode === "solo" && missionState.unlocked && !missionState.completed) {
-    if (player.x >= PARQUE_KENNEDY.x && player.x <= PARQUE_KENNEDY.x + PARQUE_KENNEDY.w && player.y >= PARQUE_KENNEDY.y && player.y <= PARQUE_KENNEDY.y + PARQUE_KENNEDY.h) {
-      completeKennedyMission();
-      coopSend({ ev: "c_mission" });
-    } else if (missionOpen) {
-      renderMissionsUI();
-    }
+  if (gameMode === "solo") {
+    updateStory(dt);
+    if (isSelfFrozen()) return; // Se abrió un paso del tutorial
+    if (missionOpen) renderMissionsUI();
   }
 
   // Escaleras mecánicas en Centro Comercial (cambian entre Piso 1 y Piso 2!)
@@ -5430,6 +5819,7 @@ function update(dt) {
     activeShelf = findNearestShelf();
     activePolice = findNearestPoliceBody();
     activeWorldWeapon = findNearestWorldWeapon();
+    activeItem = findNearestItem();
     for (let i = 0; i < buildings.length; i++) {
       const b = buildings[i];
       b.roofAlpha += ((player.insideBuilding === b ? 0.04 : 1) - b.roofAlpha) * Math.min(1, dt * 8);
@@ -5442,14 +5832,16 @@ function update(dt) {
       }
     }
     // Dinámica de población por día/noche en Miraflores
+    recycleTimer -= dt;
+    if (recycleTimer <= 0 && isMpHost()) { recycleTimer = 0.35; recycleFarZombie(cycle); }
     soloSpawnTimer -= dt;
     if (soloSpawnTimer <= 0 && isMpHost()) {
       soloSpawnTimer = cycle.soloSpawnInterval;
-      if (zombies.length < cycle.soloCap) {
+      if (zombies.length < soloCapNow(cycle)) {
         spawnSoloZombieNearEdge(cycle);
-      } else if (zombies.length > cycle.soloCap + 6) {
+      } else if (zombies.length > soloCapNow(cycle) + 6) {
         // Al amanecer, los zombies lejanos fuera de vista se retiran poco a poco
-        const idx = zombies.findIndex((z) => !ZOMBIE_TYPES[z.type].isSpecial && [player, ...Object.values(remotePeers)].every((p) => Math.hypot(z.x - p.x, z.y - p.y) > 920));
+        const idx = zombies.findIndex((z) => !z.guard && !ZOMBIE_TYPES[z.type].isSpecial && [player, ...Object.values(remotePeers)].every((p) => Math.hypot(z.x - p.x, z.y - p.y) > 920));
         if (idx >= 0) zombies.splice(idx, 1);
       }
     }
@@ -5748,12 +6140,13 @@ function update(dt) {
       // Acumular zombies exteriores frustrados contra paredes del edificio del jugador para derribarla!
       if (pHouse && tHouse === pHouse && !zHouse && z.state !== "sleeping") {
         let bestWi = -1, bestWD = 125;
+        const zl = toLocal(pHouse.o, z.x, z.y);
         for (let wi = 0; wi < pHouse.walls.length; wi++) {
           const wl = pHouse.walls[wi];
           if (Math.max(wl.w, wl.h) < 120) continue; // Solo tramos de pared suficientemente anchos
-          const cxW = Math.max(wl.x, Math.min(wl.x + wl.w, z.x));
-          const cyW = Math.max(wl.y, Math.min(wl.y + wl.h, z.y));
-          const dw = Math.hypot(z.x - cxW, z.y - cyW);
+          const cxW = Math.max(wl.x, Math.min(wl.x + wl.w, zl.x));
+          const cyW = Math.max(wl.y, Math.min(wl.y + wl.h, zl.y));
+          const dw = Math.hypot(zl.x - cxW, zl.y - cyW);
           if (dw < bestWD) { bestWD = dw; bestWi = wi; }
         }
         if (bestWi >= 0) {
@@ -5871,15 +6264,16 @@ function update(dt) {
       const rate = grp.specials >= 1 ? (1.1 + grp.specials * 0.4) : (0.68 + (grp.normals - 3) * 0.18);
       pHouse.wallStress[stressKey] = (pHouse.wallStress[stressKey] || 0) + dt * rate;
       if (Math.random() < 0.25) {
-        const pxB = wl.x + Math.random() * wl.w, pyB = wl.y + Math.random() * wl.h;
+        const { x: pxB, y: pyB } = toWorld(pHouse.o, wl.x + Math.random() * wl.w, wl.y + Math.random() * wl.h);
         particles.push({ x: pxB, y: pyB, vx: (Math.random() - 0.5) * 70, vy: -30 + Math.random() * 60, g: 160, life: 0.35, color: "#94a3b8", size: 3 });
       }
       if (pHouse.wallStress[stressKey] >= 3.0) {
         brokenIdx = wIdx;
         const gap = 112; // ¡Suficiente para que entre el Coloso!
         const isH = wl.w >= wl.h;
-        const avgX = grp.list.reduce((s, item) => s + item.x, 0) / grp.list.length;
-        const avgY = grp.list.reduce((s, item) => s + item.y, 0) / grp.list.length;
+        const { x: avgX, y: avgY } = toLocal(pHouse.o,
+          grp.list.reduce((s, item) => s + item.x, 0) / grp.list.length,
+          grp.list.reduce((s, item) => s + item.y, 0) / grp.list.length);
         let br;
         const pieces = [];
         if (isH) {
@@ -5900,7 +6294,8 @@ function update(dt) {
         coopSend({ ev: "c_wall", b: buildings.indexOf(pHouse), w: { x: wl.x, y: wl.y, w: wl.w, h: wl.h }, br, pieces });
         applyWallBreak(pHouse, wIdx, br, pieces);
         delete pHouse.wallStress[stressKey];
-        grp.list.forEach((zz) => { zz.state = "chasing"; zz.targetX = br.x + br.w / 2; zz.targetY = br.y + br.h / 2; });
+        const hole = toWorld(pHouse.o, br.x + br.w / 2, br.y + br.h / 2);
+        grp.list.forEach((zz) => { zz.state = "chasing"; zz.targetX = hole.x; zz.targetY = hole.y; });
       }
     });
   }
@@ -5927,7 +6322,11 @@ function update(dt) {
 
   if (elStamFill) { elStamFill.style.width = `${Math.max(0, Math.min(100, (player.stamina / player.maxStamina) * 100))}%`; elStamFill.classList.toggle("tired", player.exhausted); }
   if (elStamLbl) { elStamLbl.textContent = player.exhausted ? "AGOTADO" : "ESTAMINA"; elStamLbl.classList.toggle("tired", player.exhausted); }
-  if (elZonePill) elZonePill.textContent = getCurrentZoneName();
+  if (elZonePill) {
+    elZonePill.textContent = getCurrentZoneName();
+    if (gameMode === "solo") { const g = worldToLonLat(player.x, player.y); elZonePill.title = `${g.lat.toFixed(5)}, ${g.lon.toFixed(5)}`; }
+    else elZonePill.title = "";
+  }
 }
 
 // ---- RENDER ----
@@ -5937,15 +6336,25 @@ function drawWeapon(g, px, py, ang, muzzle, wColor, isReloading, reloadProg, isL
   const isMelee = isLocal ? isSoloMelee() : !!SOLO_WEAPONS[mateWeapon]?.melee;
   if (isMelee) {
     const swing = isLocal ? meleeSwingTimer : 0;
-    const isBat = (isLocal ? player.soloWeapon : mateWeapon) === "bat";
+    const mId = gameMode === "solo" ? (isLocal ? player.soloWeapon : mateWeapon) : "knife";
+    const isBat = !!SOLO_WEAPONS[mId]?.heavy, isSpear = mId === "spear";
     const swingDur = isBat ? 0.24 : 0.2;
-    const swingOff = swing > 0 ? Math.sin((swing / swingDur) * Math.PI) * (isBat ? 1.55 : 1.15) : 0;
-    const bladeAng = ang - (isBat ? 0.72 : 0.5) + swingOff;
-    const dist = 14 + (swing > 0 ? 7 : 0);
+    const swingOff = swing > 0 && !isSpear ? Math.sin((swing / swingDur) * Math.PI) * (isBat ? 1.55 : 1.15) : 0;
+    const bladeAng = ang - (isBat ? 0.72 : isSpear ? 0.12 : 0.5) + swingOff;
+    const dist = 14 + (swing > 0 ? (isSpear ? Math.sin((swing / swingDur) * Math.PI) * 34 : 7) : 0);
     g.save();
     g.translate(Math.round(px + Math.cos(bladeAng) * dist), Math.round(py - 40 + Math.sin(bladeAng) * (dist * 0.72)));
     g.rotate(bladeAng);
-    if (isBat) {
+    if (mId === "fists") { // Solo los puños
+      R(g, 0, -3, 6, 6, PAL.skinL);
+    } else if (isSpear) {
+      R(g, -18, -1.5, 46, 3, "#7c5a37"); R(g, 24, -2.5, 5, 5, "#cdb483"); R(g, 29, -2, 9, 4, "#cbd5e1"); R(g, 38, -1, 4, 2, "#f1f5f9");
+    } else if (mId === "baton") {
+      R(g, -5, -2, 9, 4, "#1e293b"); R(g, 3, -7, 3, 6, "#1e293b"); R(g, 4, -2, 24, 4, "#111827"); R(g, 5, -2, 22, 1, "#64748b");
+    } else if (mId === "club" || mId === "spiked") {
+      R(g, -6, -2, 14, 4, "#6b4d2f"); R(g, -3, -3, 5, 6, "#cdb483"); R(g, 8, -3, 20, 7, "#7c5a37"); R(g, 9, -3, 18, 2, "#a98254");
+      if (mId === "spiked") [[12, -6], [19, -6], [15, 4], [23, 4]].forEach(([x, y]) => R(g, x, y, 2, 4, "#cbd5e1"));
+    } else if (isBat) {
       R(g, -4, -2, 8, 4, "#3b2314");   // Empuñadura
       R(g, 4, -2, 10, 4, "#b45309");   // Cuerpo madera
       R(g, 14, -3, 14, 6, "#d97706");  // Cabeza gruesa
@@ -5962,7 +6371,7 @@ function drawWeapon(g, px, py, ang, muzzle, wColor, isReloading, reloadProg, isL
       const arcCol = isBat ? "251, 191, 36" : "226, 232, 240";
       g.strokeStyle = `rgba(${arcCol}, ${(swing / swingDur * 0.88).toFixed(2)})`;
       g.lineWidth = isBat ? 4 : 3;
-      const arcR = isBat ? 62 : MELEE_RANGE - 10;
+      const arcR = gameMode === "solo" ? (SOLO_WEAPONS[mId]?.range || MELEE_RANGE) - 10 : MELEE_RANGE - 10;
       g.beginPath();
       g.arc(Math.round(px), Math.round(py - 32), arcR, meleeSwingAngle - (isBat ? 0.98 : 0.82), meleeSwingAngle + (isBat ? 0.98 : 0.82));
       g.stroke();
@@ -6274,6 +6683,53 @@ function drawSpeechBubble(g, sx, sy, text, color) {
   g.textAlign = "left";
 }
 
+// Estante en el marco local de su casa (ver drawInHouse)
+function drawShelf(s, now) {
+  const sx = s.x, sy = s.y, at = rectCenter(s);
+  if (!isPointInVision(at.x, at.y, Math.max(s.w, s.h) * 0.52 + 12)) return;
+  const bodyCol = s.kind === "ammo" ? "#1e3a5f" : (s.kind === "med" ? "#dce8ef" : (s.kind === "metal" ? "#475569" : "#6b4730"));
+  const topCol = s.kind === "ammo" ? "#2563eb" : (s.kind === "med" ? "#94a3b8" : (s.kind === "metal" ? "#64748b" : "#8f6142"));
+  const trimCol = s.kind === "ammo" ? "#60a5fa" : (s.kind === "med" ? "#38bdf8" : (s.kind === "metal" ? "#94a3b8" : "#4b3020"));
+  R(ctx, sx, sy + 4, s.w, s.h, "rgba(0,0,0,0.48)");
+  R(ctx, sx, sy, s.w, s.h, PAL.outline);
+  R(ctx, sx + 2, sy + 2, s.w - 4, s.h - 4, bodyCol);
+  R(ctx, sx + 2, sy + 2, s.w - 4, 6, topCol);
+  R(ctx, sx + 2, sy + s.h - 5, s.w - 4, 3, trimCol);
+  // Divisiones del estante
+  for (let dx = 28; dx < s.w - 14; dx += 30) {
+    R(ctx, sx + dx, sy + 6, 2, s.h - 10, PAL.outline);
+  }
+  if (s.kind === "med") {
+    R(ctx, sx + s.w / 2 - 4, sy + 10, 8, 2, "#ef4444");
+    R(ctx, sx + s.w / 2 - 1, sy + 7, 2, 8, "#ef4444");
+  } else if (s.kind === "ammo") {
+    R(ctx, sx + 12, sy + 10, 10, 7, "#fbbf24");
+    R(ctx, sx + s.w - 24, sy + 10, 10, 7, "#fbbf24");
+  }
+  if (!s.searched) {
+    // Botellas, cajas y suministros sobre el estante
+    R(ctx, sx + 10, sy + 9, 8, 9, "#f59e0b");
+    R(ctx, sx + 22, sy + 11, 6, 7, "#38bdf8");
+    R(ctx, sx + 40, sy + 9, 10, 9, s.kind === "ammo" ? "#fde047" : "#ef4444");
+    R(ctx, sx + 70, sy + 10, 8, 8, "#22c55e");
+    if (s.w >= 120) R(ctx, sx + 96, sy + 9, 9, 9, "#e2e8f0");
+    // Destello suave para indicar que se puede revisar con E
+    const pulse = 0.45 + 0.4 * Math.sin(now * 0.005 + s.x);
+    ctx.strokeStyle = s.kind === "ammo" ? `rgba(96, 165, 250, ${pulse.toFixed(2)})` : `rgba(251, 191, 36, ${pulse.toFixed(2)})`;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(sx - 1, sy - 1, s.w + 2, s.h + 2);
+  } else {
+    // Estante ya revisado (más apagado / vacío)
+    ctx.fillStyle = "rgba(9, 13, 26, 0.36)";
+    ctx.fillRect(sx + 2, sy + 2, s.w - 4, s.h - 4);
+    if (s.items && s.items.length > 0) {
+      const pulse = 0.3 + 0.25 * Math.sin(now * 0.005 + s.x);
+      ctx.strokeStyle = `rgba(74, 222, 128, ${pulse.toFixed(2)})`;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(sx - 1, sy - 1, s.w + 2, s.h + 2);
+    }
+  }
+}
 function render(now) {
   if (gameMode !== "solo" && gameMode !== "rounds") return;
   const cx = Math.round(camX + (shake > 0 ? (Math.random() - 0.5) * shake : 0));
@@ -6392,124 +6848,32 @@ function render(now) {
       });
     }
   } else {
-
-    if (geoChunks) {
-      // Fondo base (concreto/vereda oscura para el mapa real de Miraflores)
-      ctx.fillStyle = "#161c22";
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-
-      const pcx = Math.floor(player.x / CHUNK_W);
-      const pcy = Math.floor(player.y / CHUNK_H);
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const ch = geoChunks.get(`${pcx + dx},${pcy + dy}`);
-          if (!ch) continue;
-
-          // Parques reales
-          ctx.fillStyle = "#2b382b";
-          for (const pk of ch.parks) {
-            ctx.beginPath();
-            pk.pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x - cx, p.y - cy) : ctx.lineTo(p.x - cx, p.y - cy)));
-            ctx.closePath();
-            ctx.fill();
-          }
-
-          // Calles reales
-          ctx.strokeStyle = "#1d252e";
-          ctx.lineCap = "round";
-          ctx.lineJoin = "round";
-          for (const rd of ch.roads) {
-            ctx.lineWidth = rd.kind === "primary" ? 42 : rd.kind === "secondary" ? 32 : 22;
-            ctx.beginPath();
-            rd.pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x - cx, p.y - cy) : ctx.lineTo(p.x - cx, p.y - cy)));
-            ctx.stroke();
-          }
-
-          // Edificios reales (Y-sorted por su base maxY)
-          for (const b of ch.buildings) {
-            drawables.push({
-              y: b.maxY,
-              draw: () => {
-                ctx.fillStyle = "#262e36";
-                ctx.strokeStyle = "#4c5a67";
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                b.pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x - cx, p.y - cy) : ctx.lineTo(p.x - cx, p.y - cy)));
-                ctx.closePath();
-                ctx.fill();
-                ctx.stroke();
-              }
-            });
-          }
-        }
-      }
-    } else {
-      chunkRenderer.drawVisible(ctx, cx, cy, VIEW_W, VIEW_H);
-
-      buildings.forEach((b) => {
+    chunkRenderer.drawVisible(ctx, cx, cy, VIEW_W, VIEW_H);
+    const houses = houseIndexesIn(cx - 60, cy - 60, cx + VIEW_W + 60, cy + VIEW_H + 60).map((i) => buildings[i]);
+    houses.forEach((b) => {
+      drawInHouse(ctx, b, cx, cy, () => {
         b.doors.forEach((d) => {
           if (d.broken) return;
-          const dx = Math.round(d.x - cx), dy = Math.round(d.y - cy);
-          if (dx + d.w < -20 || dx > VIEW_W + 20 || dy + d.h < -20 || dy > VIEW_H + 20) return;
-          if (d.open) R(ctx, dx, dy, Math.min(d.w, 10), Math.min(d.h, 10), "#734e37");
-          else { R(ctx, dx, dy, d.w, d.h, d.locked ? "#5c2029" : "#6b4730"); R(ctx, dx + 2, dy + 2, d.w - 4, d.h - 4, d.locked ? "#8c2d3a" : "#8f6142"); if (d.locked) R(ctx, dx + d.w / 2 - 3, dy + d.h / 2 - 3, 6, 6, "#fbbf24"); }
+          if (d.open) R(ctx, d.x, d.y, Math.min(d.w, 10), Math.min(d.h, 10), "#734e37");
+          else { R(ctx, d.x, d.y, d.w, d.h, d.locked ? "#5c2029" : "#6b4730"); R(ctx, d.x + 2, d.y + 2, d.w - 4, d.h - 4, d.locked ? "#8c2d3a" : "#8f6142"); if (d.locked) R(ctx, d.x + d.w / 2 - 3, d.y + d.h / 2 - 3, 6, 6, "#fbbf24"); }
         });
-        if (b.roofAlpha < 0.7) {
-          if (b.shelves) {
-            b.shelves.forEach((s) => {
-              const sx = Math.round(s.x - cx), sy = Math.round(s.y - cy);
-              if (sx + s.w < -20 || sx > VIEW_W + 20 || sy + s.h < -20 || sy > VIEW_H + 20) return;
-              if (!isPointInVision(s.x + s.w * 0.5, s.y + s.h * 0.5, Math.max(s.w, s.h) * 0.52 + 12)) return;
-              const bodyCol = s.kind === "ammo" ? "#1e3a5f" : (s.kind === "med" ? "#dce8ef" : (s.kind === "metal" ? "#475569" : "#6b4730"));
-              const topCol = s.kind === "ammo" ? "#2563eb" : (s.kind === "med" ? "#94a3b8" : (s.kind === "metal" ? "#64748b" : "#8f6142"));
-              const trimCol = s.kind === "ammo" ? "#60a5fa" : (s.kind === "med" ? "#38bdf8" : (s.kind === "metal" ? "#94a3b8" : "#4b3020"));
-              R(g, sx, sy + 4, s.w, s.h, "rgba(0,0,0,0.48)");
-              R(g, sx, sy, s.w, s.h, PAL.outline);
-              R(g, sx + 2, sy + 2, s.w - 4, s.h - 4, bodyCol);
-              R(g, sx + 2, sy + 2, s.w - 4, 6, topCol);
-              R(g, sx + 2, sy + s.h - 5, s.w - 4, 3, trimCol);
-              for (let dx = 28; dx < s.w - 14; dx += 30) {
-                R(ctx, sx + dx, sy + 6, 2, s.h - 10, PAL.outline);
-              }
-              if (s.kind === "med") {
-                R(ctx, sx + s.w / 2 - 4, sy + 10, 8, 2, "#ef4444");
-                R(ctx, sx + s.w / 2 - 1, sy + 7, 2, 8, "#ef4444");
-              } else if (s.kind === "ammo") {
-                R(ctx, sx + 12, sy + 10, 10, 7, "#fbbf24");
-                R(ctx, sx + s.w - 24, sy + 10, 10, 7, "#fbbf24");
-              }
-              if (!s.searched) {
-                R(ctx, sx + 10, sy + 9, 8, 9, "#f59e0b");
-                R(ctx, sx + 22, sy + 11, 6, 7, "#38bdf8");
-                R(ctx, sx + 40, sy + 9, 10, 9, s.kind === "ammo" ? "#fde047" : "#ef4444");
-                R(ctx, sx + 70, sy + 10, 8, 8, "#22c55e");
-                if (s.w >= 120) R(ctx, sx + 96, sy + 9, 9, 9, "#e2e8f0");
-                const pulse = 0.45 + 0.4 * Math.sin(now * 0.005 + s.x);
-                ctx.strokeStyle = s.kind === "ammo" ? `rgba(96, 165, 250, ${pulse.toFixed(2)})` : `rgba(251, 191, 36, ${pulse.toFixed(2)})`;
-                ctx.lineWidth = 1.5;
-                ctx.strokeRect(sx - 1, sy - 1, s.w + 2, s.h + 2);
-              } else {
-                ctx.fillStyle = "rgba(9, 13, 26, 0.36)";
-                ctx.fillRect(sx + 2, sy + 2, s.w - 4, s.h - 4);
-                if (s.items && s.items.length > 0) {
-                  const pulse = 0.3 + 0.25 * Math.sin(now * 0.005 + s.x);
-                  ctx.strokeStyle = `rgba(74, 222, 128, ${pulse.toFixed(2)})`;
-                  ctx.lineWidth = 1;
-                  ctx.strokeRect(sx - 1, sy - 1, s.w + 2, s.h + 2);
-                }
-              }
-            });
-          }
-          b.loot.forEach((l) => {
-            if (l.taken) return;
-            if (!isPointInVision(l.x, l.y, 24)) return;
-            const lx = Math.round(l.x - cx), ly = Math.round(l.y - cy + Math.sin(now * 0.006 + l.x) * 2);
-            ctx.fillStyle = "rgba(94,234,212,0.25)"; ctx.beginPath(); ctx.arc(lx, ly, 12, 0, Math.PI * 2); ctx.fill();
-            ctx.font = "14px sans-serif"; ctx.textAlign = "center"; ctx.fillText(ITEM_DEFS[l.item].icon, lx, ly + 5); ctx.textAlign = "left";
-          });
-        }
+        if (b.roofAlpha < 0.7) b.shelves.forEach((s) => drawShelf(s, now));
       });
-    }
+      // Techos y fachadas: al no salir de su huella, siempre van debajo de quien está afuera
+      const inside = b.roofAlpha < 0.7;
+      const shell = () => drawInHouse(ctx, b, cx, cy, () => drawBuildingSouthFacade(ctx, b, 0, 0));
+      drawables.push({ y: -2, draw: () => drawInHouse(ctx, b, cx, cy, () => drawBuildingRoof(ctx, b, 0, 0, b.roofAlpha)) });
+      drawables.push({ y: inside ? toWorld(b.o, b.x + b.w / 2, b.y + b.h).y - 8 : -1, draw: shell });
+      if (inside) {
+        b.loot.forEach((l) => {
+          if (l.taken) return;
+          if (!isPointInVision(l.x, l.y, 24)) return;
+          const lx = Math.round(l.x - cx), ly = Math.round(l.y - cy + Math.sin(now * 0.006 + l.x) * 2);
+          ctx.fillStyle = "rgba(94,234,212,0.25)"; ctx.beginPath(); ctx.arc(lx, ly, 12, 0, Math.PI * 2); ctx.fill();
+          ctx.font = "14px sans-serif"; ctx.textAlign = "center"; ctx.fillText(ITEM_DEFS[l.item].icon, lx, ly + 5); ctx.textAlign = "left";
+        });
+      }
+    });
   }
 
   for (let i = 0; i < noiseRings.length; i++) {
@@ -6567,7 +6931,7 @@ function render(now) {
       if (ww.x < cx - 50 || ww.x > cx + VIEW_W + 50 || ww.y < cy - 50 || ww.y > cy + VIEW_H + 50) continue;
       if (!isPointInVision(ww.x, ww.y, 44)) continue;
       if (ww.indoor) {
-        const b = buildings.find((item) => ww.x > item.x && ww.x < item.x + item.w && ww.y > item.y && ww.y < item.y + item.h);
+        const b = getBuildingAt(ww.x, ww.y);
         if (b && b.roofAlpha >= 0.7) continue;
       }
       const def = SOLO_WEAPONS[ww.weaponId];
@@ -6597,6 +6961,18 @@ function render(now) {
       }
       ctx.restore();
     }
+  }
+
+  if (gameMode === "solo") {
+    worldItems.forEach((it) => {
+      if (it.taken || it.x < cx - 40 || it.x > cx + VIEW_W + 40 || it.y < cy - 40 || it.y > cy + VIEW_H + 40 || !isPointInVision(it.x, it.y, 24)) return;
+      const ix = Math.round(it.x - cx), iy = Math.round(it.y - cy);
+      ctx.strokeStyle = `rgba(251, 146, 60, ${(0.35 + 0.3 * Math.sin(now * 0.005 + it.x)).toFixed(2)})`;
+      ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(ix, iy, 22, 13, 0, 0, Math.PI * 2); ctx.stroke();
+      drawMaterial(ctx, ix, iy, it.item);
+    });
+    const cop = story.cop;
+    if (cop && isPointInVision(cop.x, cop.y, 40)) drawables.push({ y: cop.y, draw: () => drawCop(ctx, Math.round(cop.x - cx), Math.round(cop.y - cy), cop.state) });
   }
 
   // Munición caída por zombies (+5 balas / +1 cartucho · solo visibles dentro del cono de visión)
@@ -6661,10 +7037,7 @@ function render(now) {
       drawables.push({ y: tr.y, draw: () => drawTreeTrunk(ctx, tr.x - cx, tr.y - cy, !!tr.big, seed) });
       canopyDraws.push(() => drawTreeCanopy(ctx, tr.x - cx, tr.y - cy, !!tr.big, seed, tAlpha));
     });
-    // 3. Techos y fachadas sur de edificios (ej. EDIFICIO BERLÍN) Y-sorted por base y = b.y + b.h
-    //    Así, quien esté al sur del muro queda SIEMPRE delante del alero del techo (sin cortar la gorra!)
-    
-    // 4. Quiosco Beso Francés junto al spawn de Malecón Cisneros (Y-sorted)
+    // 3. Quiosco Beso Francés junto al spawn de Malecón Cisneros (Y-sorted)
     if (BESO_FRANCES.x + BESO_FRANCES.w > cx - 40 && BESO_FRANCES.x < cx + VIEW_W + 40 && BESO_FRANCES.y + BESO_FRANCES.h > cy - 80 && BESO_FRANCES.y < cy + VIEW_H + 60) {
       drawables.push({ y: BESO_FRANCES.y + BESO_FRANCES.h, draw: () => drawBesoFrancesKiosk(ctx, cx, cy) });
     }
@@ -6757,14 +7130,16 @@ function render(now) {
         : (sm.moving ? pSet.walk[Math.abs(Math.floor(sm.walkTime)) % 4] : pSet.idle[0]);
       ctx.save();
       if (sm.dead) ctx.globalAlpha = 0.42;
-      if (sm.downed || sm.dead) {
-        ctx.translate(sx, sy - 10); ctx.rotate(-1.25);
+      const lie = sceneLie(sm.char);
+      if (sm.downed || sm.dead || lie > 0.01) {
+        const f = lie > 0.01 ? lie : 1;
+        ctx.translate(sx, sy - 10 * f); ctx.rotate(-1.25 * f);
         ctx.drawImage(frame, -DRAW_PLAYER / 2, -72, DRAW_PLAYER, DRAW_PLAYER);
       } else {
         ctx.drawImage(frame, sx - DRAW_PLAYER / 2, sy - 85, DRAW_PLAYER, DRAW_PLAYER);
       }
       ctx.restore();
-      if (!sm.downed && !sm.dead) drawWeapon(ctx, sx, sy, sm.aimAngle, sm.muzzleTimer > 0, badge, false, 0, coop ? sm.weapon : "pistol");
+      if (!sm.downed && !sm.dead && lie < 0.1) drawWeapon(ctx, sx, sy, sm.aimAngle, sm.muzzleTimer > 0, badge, false, 0, coop ? sm.weapon : "pistol");
       ctx.font = "bold 9px monospace"; ctx.textAlign = "center";
       ctx.fillStyle = sm.dead ? "#94a3b8" : (sm.downed ? "#f87171" : badge);
       ctx.fillText(sm.dead ? `☠ ${sm.name}` : (sm.downed ? `✚ ${sm.name}` : sm.name), sx, sy - 86);
@@ -7019,11 +7394,10 @@ function render(now) {
     }
   }
 
-  // ---- MARCADOR DE MISIÓN: PARQUE KENNEDY (solo cuando la misión está desbloqueada y activa!) ----
-  if (gameMode === "solo" && missionState.unlocked && !missionState.completed && !gameOver) {
-    const txW = PARQUE_KENNEDY.x + PARQUE_KENNEDY.w * 0.5;
-    const tyW = PARQUE_KENNEDY.y + PARQUE_KENNEDY.h - 140;
-    const distM = Math.max(1, Math.round(Math.hypot(txW - player.x, tyW - player.y) / 14));
+  // ---- MARCADOR DEL OBJETIVO DE LA MISIÓN ACTIVA ----
+  if (gameMode === "solo" && missionTarget() && !gameOver && !isSelfFrozen()) {
+    const { x: txW, y: tyW } = missionTarget();
+    const distM = Math.max(1, Math.round(Math.hypot(txW - player.x, tyW - player.y) / PX_PER_M));
     const ang = Math.atan2(tyW - player.y, txW - player.x);
     const dx = Math.cos(ang), dy = Math.sin(ang);
     const padX = 46, padY = 58;
@@ -7203,16 +7577,20 @@ function render(now) {
       } else {
         drawPromptBox(ctx, pxC, pyC, `[${eLbl}] Rebuscar munición`, "#facc15", "#fef9c3");
       }
+    } else if (nearCop()) {
+      drawPromptBox(ctx, Math.round(story.cop.x - cx), Math.round(story.cop.y - cy - 66), `[${eLbl}] Hablar con el policía`, "#60a5fa", "#dbeafe");
     } else if (gameMode === "solo" && activeWorldWeapon) {
       const def = SOLO_WEAPONS[activeWorldWeapon.weaponId];
       if (def) {
         const owned = Object.prototype.hasOwnProperty.call(player.soloOwned, activeWorldWeapon.weaponId);
         const pxW = Math.round(activeWorldWeapon.x - cx), pyW = Math.round(activeWorldWeapon.y - cy - 26);
-        const label = owned && !def.melee ? `[${eLbl}] Munición ${def.name} (+${def.bonusAmmo})` : `[${eLbl}] Recoger ${def.name}`;
+        const label = owned && !def.melee ? `[${eLbl}] Munición ${def.name} (+${activeWorldWeapon.rounds})` : `[${eLbl}] Recoger ${def.name}`;
         drawPromptBox(ctx, pxW, pyW, label, def.color, "#f8fafc");
       }
+    } else if (gameMode === "solo" && activeItem) {
+      drawPromptBox(ctx, Math.round(activeItem.x - cx), Math.round(activeItem.y - cy - 22), `[${eLbl}] Recoger ${ITEM_DEFS[activeItem.item].name.toLowerCase()}`, "#fb923c", "#ffedd5");
     } else if (gameMode === "solo" && activeShelf) {
-      const pxS = Math.round(activeShelf.x + activeShelf.w / 2 - cx), pyS = Math.round(activeShelf.y - cy - 12);
+      const at = rectCenter(activeShelf), pxS = Math.round(at.x - cx), pyS = Math.round(at.y - activeShelf.h / 2 - cy - 12);
       const label = activeShelf.searched
         ? (activeShelf.items && activeShelf.items.length > 0 ? `[${eLbl}] Ver ${activeShelf.name}` : `[${eLbl}] ${activeShelf.name} (vacío)`)
         : `[${eLbl}] Revisar ${activeShelf.name} (3s)`;
@@ -7221,7 +7599,7 @@ function render(now) {
       const pxP = Math.round(activePolice.x - cx), pyP = Math.round(activePolice.y - cy - 26);
       drawPromptBox(ctx, pxP, pyP, `[${eLbl}] Revisar policía (+${activePolice.ammo} balas)`, "#60a5fa", "#dbeafe");
     } else if (activeDoor && !activeDoor.broken) {
-      const pxD = Math.round(activeDoor.x + activeDoor.w / 2 - cx), pyD = Math.round(activeDoor.y - cy - 12);
+      const at = rectCenter(activeDoor), pxD = Math.round(at.x - cx), pyD = Math.round(at.y - activeDoor.h / 2 - cy - 12);
       if (gameMode === "rounds") {
         if (activeDoor.kind === "rubble") {
           const helpers = Object.values(remotePeers).filter((rp) => rp.diggingId === activeDoor.id).length;
@@ -7236,7 +7614,7 @@ function render(now) {
         }
       }
       else {
-        const txt = activeDoor.locked ? "🔒 Cerrada · Dispárale" : (activeDoor.open ? `[${eLbl}] Cerrar` : `[${eLbl}] Abrir`);
+        const txt = activeDoor.locked ? (hasGun() ? "🔒 Cerrada · Dispárale" : "🔒 Cerrada con llave") : (activeDoor.open ? `[${eLbl}] Cerrar` : `[${eLbl}] Abrir`);
         drawPromptBox(ctx, pxD, pyD, txt, activeDoor.locked ? "#f87171" : "#5eead4", activeDoor.locked ? "#fecaca" : "#e0f2fe");
       }
     }
@@ -7251,6 +7629,7 @@ function loop(now) {
   lastTs = now;
   update(dt);
   render(now);
+  updateMinimap(now);
   requestAnimationFrame(loop);
 }
 
