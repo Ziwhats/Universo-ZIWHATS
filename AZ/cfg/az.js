@@ -5,24 +5,22 @@
 // campana+zumbido + número romano en fuego que viaja a la esquina inferior izquierda,
 // sin botiquín en multijugador (reanimación por compañero sin que ninguno dispare) y marcador final "Aceptar el fin".
 
-import { buildAllSprites, DIRS_8, PAL } from "./az_sprites.js?v=20261228a";
+import { buildAllSprites, DIRS_8, PAL } from "./az_sprites.js";
 import {
-  WORLD_W, WORLD_H, AV_AREQUIPA, PARQUE_KENNEDY, CALLE_PIZZAS, MALECON_CISNEROS, MALECON_SPAWN, BESO_FRANCES,
-  LAMP_POSTS, PARK_TREES,
-  createMirafloresBuildings, createPoliceBodies, createWorldWeapons, MirafloresChunkRenderer,
-  drawBuildingRoof, drawBuildingSouthFacade, drawBesoFrancesKiosk
-} from "./az_map.js?v=20261228a";
+  WORLD_W, WORLD_H, CHUNK_W, CHUNK_H,
+  GEO_KENNEDY_TARGET, loadMirafloresGeoJSON, pointInPolygon
+} from "./az_map.js";
 import {
   ROUNDS_W, ROUNDS_H, PATIO_RECT, WEAPON_CATALOG,
   createRoundsHouse, buildRoundsHouseCanvas, createMallMap, buildMallFloorCanvas,
   drawHologramWeapon, drawAmmoCrate, drawRoundsFurnitureItem, drawRubblePile
-} from "./az_rounds.js?v=20261228a";
-import { GreenLabLobby } from "./az_lobby.js?v=20261227n";
-import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227m";
+} from "./az_rounds.js";
+import { GreenLabLobby } from "./az_lobby.js";
+import { FriendsService, escapeHtml } from "./az_friends.js";
 import {
   buildCulledOccluders, computeVisibilityPolygon, hasLightLineOfSight, renderDarkwoodLighting
-} from "./az_lighting.js?v=20261228a";
-import { AzAudioEngine } from "./az_audio.js?v=20261227x";
+} from "./az_lighting.js";
+import { AzAudioEngine } from "./az_audio.js";
 
 const VIEW_W = 1280;
 const VIEW_H = 720;
@@ -707,11 +705,12 @@ bindJoystick(elMoveJoy, elMoveKnob, touchMove, 42);
 bindJoystick(elAimJoy, elAimKnob, touchAim, 42);
 
 // ---- ESTADO GLOBAL ----
+// ---- ESTADO GLOBAL ----
 const sprites = buildAllSprites();
-let buildings = createMirafloresBuildings();
-let policeBodies = createPoliceBodies(buildings);
-let worldWeapons = createWorldWeapons(buildings);
-let chunkRenderer = new MirafloresChunkRenderer(buildings);
+let buildings = [];
+let policeBodies = [];
+let worldWeapons = [];
+let geoChunks = null;
 let currentMapSeed = Math.floor(Math.random() * 999999) + 1;
 let roundsHouse = createRoundsHouse(currentMapSeed);
 let roundsCanvas = buildRoundsHouseCanvas(roundsHouse);
@@ -1309,6 +1308,20 @@ function pointHitsWorld(x, y, r = PLAYER_R, ignoreOpenDoors = true, floor = 0) {
     for (let i = 0; i < furn.length; i++) if (rectHitsCircle(furn[i], x, y, r)) return true;
     return false;
   }
+  if (geoChunks) {
+    const cx = Math.floor(x / CHUNK_W);
+    const cy = Math.floor(y / CHUNK_H);
+    const ch = geoChunks.get(`${cx},${cy}`);
+    if (ch && ch.buildings) {
+      for (let i = 0; i < ch.buildings.length; i++) {
+        const b = ch.buildings[i];
+        if (x + r < b.minX || x - r > b.maxX || y + r < b.minY || y - r > b.maxY) continue;
+        if (pointInPolygon(x, y, b.pts)) return true;
+      }
+    }
+  }
+  return false;
+}
   if (rectHitsCircle(BESO_FRANCES, x, y, r)) return true;
   for (let i = 0; i < buildings.length; i++) {
     const b = buildings[i];
@@ -1361,11 +1374,6 @@ function getCurrentZoneName() {
     if (player.x > 1520) return "Garaje";
     return "Sala Central";
   }
-  if (player.insideBuilding) return player.insideBuilding.name;
-  if (player.x >= CALLE_PIZZAS.x && player.x <= CALLE_PIZZAS.x + CALLE_PIZZAS.w && player.y >= CALLE_PIZZAS.y && player.y <= CALLE_PIZZAS.y + CALLE_PIZZAS.h) return CALLE_PIZZAS.name;
-  if (player.x >= AV_AREQUIPA.x && player.x <= AV_AREQUIPA.x + AV_AREQUIPA.w) return AV_AREQUIPA.name;
-  if (player.x >= PARQUE_KENNEDY.x && player.x <= PARQUE_KENNEDY.x + PARQUE_KENNEDY.w && player.y >= PARQUE_KENNEDY.y && player.y <= PARQUE_KENNEDY.y + PARQUE_KENNEDY.h) return "Parque Kennedy";
-  if (player.x >= MALECON_CISNEROS.x && player.x <= MALECON_CISNEROS.x + MALECON_CISNEROS.w && player.y >= MALECON_CISNEROS.y && player.y <= MALECON_CISNEROS.y + MALECON_CISNEROS.h) return MALECON_CISNEROS.name;
   return "Miraflores · Lima";
 }
 function moveWithCollision(ent, dx, dy, r) {
@@ -3235,6 +3243,14 @@ function startSoloGame() {
   syncHUD();
   syncStoryUnlocksUI();
   startSoloIntro();
+  if (!geoChunks) {
+  loadMirafloresGeoJSON("./miraflores.geojson")
+    .then((chunks) => {
+      geoChunks = chunks;
+      console.log("Miraflores GeoJSON cargado · Chunks:", chunks.size);
+    })
+    .catch((err) => console.warn("GeoJSON no cargado:", err));
+}
 }
 
 function startRoundsGame(withWakeBlink = false) {
@@ -6144,74 +6160,124 @@ function render(now) {
       });
     }
   } else {
-    chunkRenderer.drawVisible(ctx, cx, cy, VIEW_W, VIEW_H);
-    buildings.forEach((b) => {
-      b.doors.forEach((d) => {
-        if (d.broken) return;
-        const dx = Math.round(d.x - cx), dy = Math.round(d.y - cy);
-        if (dx + d.w < -20 || dx > VIEW_W + 20 || dy + d.h < -20 || dy > VIEW_H + 20) return;
-        if (d.open) R(ctx, dx, dy, Math.min(d.w, 10), Math.min(d.h, 10), "#734e37");
-        else { R(ctx, dx, dy, d.w, d.h, d.locked ? "#5c2029" : "#6b4730"); R(ctx, dx + 2, dy + 2, d.w - 4, d.h - 4, d.locked ? "#8c2d3a" : "#8f6142"); if (d.locked) R(ctx, dx + d.w / 2 - 3, dy + d.h / 2 - 3, 6, 6, "#fbbf24"); }
-      });
-      if (b.roofAlpha < 0.7) {
-        if (b.shelves) {
-          b.shelves.forEach((s) => {
-            const sx = Math.round(s.x - cx), sy = Math.round(s.y - cy);
-            if (sx + s.w < -20 || sx > VIEW_W + 20 || sy + s.h < -20 || sy > VIEW_H + 20) return;
-            if (!isPointInVision(s.x + s.w * 0.5, s.y + s.h * 0.5, Math.max(s.w, s.h) * 0.52 + 12)) return;
-            const bodyCol = s.kind === "ammo" ? "#1e3a5f" : (s.kind === "med" ? "#dce8ef" : (s.kind === "metal" ? "#475569" : "#6b4730"));
-            const topCol = s.kind === "ammo" ? "#2563eb" : (s.kind === "med" ? "#94a3b8" : (s.kind === "metal" ? "#64748b" : "#8f6142"));
-            const trimCol = s.kind === "ammo" ? "#60a5fa" : (s.kind === "med" ? "#38bdf8" : (s.kind === "metal" ? "#94a3b8" : "#4b3020"));
-            R(ctx, sx, sy + 4, s.w, s.h, "rgba(0,0,0,0.48)");
-            R(ctx, sx, sy, s.w, s.h, PAL.outline);
-            R(ctx, sx + 2, sy + 2, s.w - 4, s.h - 4, bodyCol);
-            R(ctx, sx + 2, sy + 2, s.w - 4, 6, topCol);
-            R(ctx, sx + 2, sy + s.h - 5, s.w - 4, 3, trimCol);
-            // Divisiones del estante
-            for (let dx = 28; dx < s.w - 14; dx += 30) {
-              R(ctx, sx + dx, sy + 6, 2, s.h - 10, PAL.outline);
-            }
-            if (s.kind === "med") {
-              R(ctx, sx + s.w / 2 - 4, sy + 10, 8, 2, "#ef4444");
-              R(ctx, sx + s.w / 2 - 1, sy + 7, 2, 8, "#ef4444");
-            } else if (s.kind === "ammo") {
-              R(ctx, sx + 12, sy + 10, 10, 7, "#fbbf24");
-              R(ctx, sx + s.w - 24, sy + 10, 10, 7, "#fbbf24");
-            }
-            if (!s.searched) {
-              // Botellas, cajas y suministros sobre el estante
-              R(ctx, sx + 10, sy + 9, 8, 9, "#f59e0b");
-              R(ctx, sx + 22, sy + 11, 6, 7, "#38bdf8");
-              R(ctx, sx + 40, sy + 9, 10, 9, s.kind === "ammo" ? "#fde047" : "#ef4444");
-              R(ctx, sx + 70, sy + 10, 8, 8, "#22c55e");
-              if (s.w >= 120) R(ctx, sx + 96, sy + 9, 9, 9, "#e2e8f0");
-              // Destello suave para indicar que se puede revisar con E
-              const pulse = 0.45 + 0.4 * Math.sin(now * 0.005 + s.x);
-              ctx.strokeStyle = s.kind === "ammo" ? `rgba(96, 165, 250, ${pulse.toFixed(2)})` : `rgba(251, 191, 36, ${pulse.toFixed(2)})`;
-              ctx.lineWidth = 1.5;
-              ctx.strokeRect(sx - 1, sy - 1, s.w + 2, s.h + 2);
-            } else {
-              // Estante ya revisado (más apagado / vacío)
-              ctx.fillStyle = "rgba(9, 13, 26, 0.36)";
-              ctx.fillRect(sx + 2, sy + 2, s.w - 4, s.h - 4);
-              if (s.items && s.items.length > 0) {
-                const pulse = 0.3 + 0.25 * Math.sin(now * 0.005 + s.x);
-                ctx.strokeStyle = `rgba(74, 222, 128, ${pulse.toFixed(2)})`;
-                ctx.lineWidth = 1;
-                ctx.strokeRect(sx - 1, sy - 1, s.w + 2, s.h + 2);
+
+    if (geoChunks) {
+      // Fondo base (concreto/vereda oscura para el mapa real de Miraflores)
+      ctx.fillStyle = "#161c22";
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+      const pcx = Math.floor(player.x / CHUNK_W);
+      const pcy = Math.floor(player.y / CHUNK_H);
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const ch = geoChunks.get(`${pcx + dx},${pcy + dy}`);
+          if (!ch) continue;
+
+          // Parques reales
+          ctx.fillStyle = "#2b382b";
+          for (const pk of ch.parks) {
+            ctx.beginPath();
+            pk.pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x - cx, p.y - cy) : ctx.lineTo(p.x - cx, p.y - cy)));
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          // Calles reales
+          ctx.strokeStyle = "#1d252e";
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          for (const rd of ch.roads) {
+            ctx.lineWidth = rd.kind === "primary" ? 42 : rd.kind === "secondary" ? 32 : 22;
+            ctx.beginPath();
+            rd.pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x - cx, p.y - cy) : ctx.lineTo(p.x - cx, p.y - cy)));
+            ctx.stroke();
+          }
+
+          // Edificios reales (Y-sorted por su base maxY)
+          for (const b of ch.buildings) {
+            drawables.push({
+              y: b.maxY,
+              draw: () => {
+                ctx.fillStyle = "#262e36";
+                ctx.strokeStyle = "#4c5a67";
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                b.pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x - cx, p.y - cy) : ctx.lineTo(p.x - cx, p.y - cy)));
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
               }
-            }
+            });
+          }
+        }
+      }
+    } else {
+      chunkRenderer.drawVisible(ctx, cx, cy, VIEW_W, VIEW_H);
+
+      buildings.forEach((b) => {
+        b.doors.forEach((d) => {
+          if (d.broken) return;
+          const dx = Math.round(d.x - cx), dy = Math.round(d.y - cy);
+          if (dx + d.w < -20 || dx > VIEW_W + 20 || dy + d.h < -20 || dy > VIEW_H + 20) return;
+          if (d.open) R(ctx, dx, dy, Math.min(d.w, 10), Math.min(d.h, 10), "#734e37");
+          else { R(ctx, dx, dy, d.w, d.h, d.locked ? "#5c2029" : "#6b4730"); R(ctx, dx + 2, dy + 2, d.w - 4, d.h - 4, d.locked ? "#8c2d3a" : "#8f6142"); if (d.locked) R(ctx, dx + d.w / 2 - 3, dy + d.h / 2 - 3, 6, 6, "#fbbf24"); }
+        });
+        if (b.roofAlpha < 0.7) {
+          if (b.shelves) {
+            b.shelves.forEach((s) => {
+              const sx = Math.round(s.x - cx), sy = Math.round(s.y - cy);
+              if (sx + s.w < -20 || sx > VIEW_W + 20 || sy + s.h < -20 || sy > VIEW_H + 20) return;
+              if (!isPointInVision(s.x + s.w * 0.5, s.y + s.h * 0.5, Math.max(s.w, s.h) * 0.52 + 12)) return;
+              const bodyCol = s.kind === "ammo" ? "#1e3a5f" : (s.kind === "med" ? "#dce8ef" : (s.kind === "metal" ? "#475569" : "#6b4730"));
+              const topCol = s.kind === "ammo" ? "#2563eb" : (s.kind === "med" ? "#94a3b8" : (s.kind === "metal" ? "#64748b" : "#8f6142"));
+              const trimCol = s.kind === "ammo" ? "#60a5fa" : (s.kind === "med" ? "#38bdf8" : (s.kind === "metal" ? "#94a3b8" : "#4b3020"));
+              R(g, sx, sy + 4, s.w, s.h, "rgba(0,0,0,0.48)");
+              R(g, sx, sy, s.w, s.h, PAL.outline);
+              R(g, sx + 2, sy + 2, s.w - 4, s.h - 4, bodyCol);
+              R(g, sx + 2, sy + 2, s.w - 4, 6, topCol);
+              R(g, sx + 2, sy + s.h - 5, s.w - 4, 3, trimCol);
+              for (let dx = 28; dx < s.w - 14; dx += 30) {
+                R(ctx, sx + dx, sy + 6, 2, s.h - 10, PAL.outline);
+              }
+              if (s.kind === "med") {
+                R(ctx, sx + s.w / 2 - 4, sy + 10, 8, 2, "#ef4444");
+                R(ctx, sx + s.w / 2 - 1, sy + 7, 2, 8, "#ef4444");
+              } else if (s.kind === "ammo") {
+                R(ctx, sx + 12, sy + 10, 10, 7, "#fbbf24");
+                R(ctx, sx + s.w - 24, sy + 10, 10, 7, "#fbbf24");
+              }
+              if (!s.searched) {
+                R(ctx, sx + 10, sy + 9, 8, 9, "#f59e0b");
+                R(ctx, sx + 22, sy + 11, 6, 7, "#38bdf8");
+                R(ctx, sx + 40, sy + 9, 10, 9, s.kind === "ammo" ? "#fde047" : "#ef4444");
+                R(ctx, sx + 70, sy + 10, 8, 8, "#22c55e");
+                if (s.w >= 120) R(ctx, sx + 96, sy + 9, 9, 9, "#e2e8f0");
+                const pulse = 0.45 + 0.4 * Math.sin(now * 0.005 + s.x);
+                ctx.strokeStyle = s.kind === "ammo" ? `rgba(96, 165, 250, ${pulse.toFixed(2)})` : `rgba(251, 191, 36, ${pulse.toFixed(2)})`;
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(sx - 1, sy - 1, s.w + 2, s.h + 2);
+              } else {
+                ctx.fillStyle = "rgba(9, 13, 26, 0.36)";
+                ctx.fillRect(sx + 2, sy + 2, s.w - 4, s.h - 4);
+                if (s.items && s.items.length > 0) {
+                  const pulse = 0.3 + 0.25 * Math.sin(now * 0.005 + s.x);
+                  ctx.strokeStyle = `rgba(74, 222, 128, ${pulse.toFixed(2)})`;
+                  ctx.lineWidth = 1;
+                  ctx.strokeRect(sx - 1, sy - 1, s.w + 2, s.h + 2);
+                }
+              }
+            });
+          }
+          b.loot.forEach((l) => {
+            if (l.taken) return;
+            if (!isPointInVision(l.x, l.y, 24)) return;
+            const lx = Math.round(l.x - cx), ly = Math.round(l.y - cy + Math.sin(now * 0.006 + l.x) * 2);
+            ctx.fillStyle = "rgba(94,234,212,0.25)"; ctx.beginPath(); ctx.arc(lx, ly, 12, 0, Math.PI * 2); ctx.fill();
+            ctx.font = "14px sans-serif"; ctx.textAlign = "center"; ctx.fillText(ITEM_DEFS[l.item].icon, lx, ly + 5); ctx.textAlign = "left";
           });
         }
-        b.loot.forEach((l) => {
-          if (l.taken) return;
-          if (!isPointInVision(l.x, l.y, 24)) return;
-          const lx = Math.round(l.x - cx), ly = Math.round(l.y - cy + Math.sin(now * 0.006 + l.x) * 2);
-          ctx.fillStyle = "rgba(94,234,212,0.25)"; ctx.beginPath(); ctx.arc(lx, ly, 12, 0, Math.PI * 2); ctx.fill();
-          ctx.font = "14px sans-serif"; ctx.textAlign = "center"; ctx.fillText(ITEM_DEFS[l.item].icon, lx, ly + 5); ctx.textAlign = "left";
-        });
-      }
-    });
+      });
+    }
   }
 
   for (let i = 0; i < noiseRings.length; i++) {
@@ -6365,13 +6431,7 @@ function render(now) {
     });
     // 3. Techos y fachadas sur de edificios (ej. EDIFICIO BERLÍN) Y-sorted por base y = b.y + b.h
     //    Así, quien esté al sur del muro queda SIEMPRE delante del alero del techo (sin cortar la gorra!)
-    buildings.forEach((b) => {
-      if (b.x + b.w < cx - 24 || b.x > cx + VIEW_W + 24 || b.y + b.h < cy - 80 || b.y > cy + VIEW_H + 80) return;
-      drawables.push({ y: b.y + b.h - 0.5, draw: () => drawBuildingRoof(ctx, b, cx, cy, b.roofAlpha) });
-      if (b.y + b.h >= cy - 80 && b.y + b.h <= cy + VIEW_H + 80) {
-        drawables.push({ y: b.y + b.h, draw: () => drawBuildingSouthFacade(ctx, b, cx, cy) });
-      }
-    });
+    
     // 4. Quiosco Beso Francés junto al spawn de Malecón Cisneros (Y-sorted)
     if (BESO_FRANCES.x + BESO_FRANCES.w > cx - 40 && BESO_FRANCES.x < cx + VIEW_W + 40 && BESO_FRANCES.y + BESO_FRANCES.h > cy - 80 && BESO_FRANCES.y < cy + VIEW_H + 60) {
       drawables.push({ y: BESO_FRANCES.y + BESO_FRANCES.h, draw: () => drawBesoFrancesKiosk(ctx, cx, cy) });
