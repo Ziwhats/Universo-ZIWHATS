@@ -42,10 +42,20 @@ function loadPeerJS() {
 }
 
 export class GreenLabLobby {
-  constructor(canvas, callbacks) {
+  // opts: { max, kind, chars }. Sin canvas funciona solo como sala de red (modo Supervivencia de 2).
+  constructor(canvas, callbacks, opts = {}) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext("2d");
-    this.ctx.imageSmoothingEnabled = false;
+    this.ctx = canvas ? canvas.getContext("2d") : null;
+    if (this.ctx) this.ctx.imageSmoothingEnabled = false;
+    this.maxPlayers = opts.max || MAX_LOBBY_PLAYERS;
+    this.chars = opts.chars || null; // Personajes únicos por sala (["gabo", "jose"])
+    this.localChar = this.chars ? this.chars[0] : null;
+    this.peerPrefix = opts.kind ? `ziwhats-az-${opts.kind}-` : PEER_PREFIX;
+    this.channelPrefix = opts.kind ? `ziwhats_az_${opts.kind}7_` : "ziwhats_az_room7_";
+    this.locked = false;    // La partida ya empezó: no entra nadie más
+    this.rejected = false;  // El anfitrión nos rechazó (sala llena o en partida)
+    this.packetSeq = 0;
+    this.seenPackets = new Set();
     this.callbacks = callbacks || {};
     this.running = false;
     this.rafId = null;
@@ -101,13 +111,16 @@ export class GreenLabLobby {
     this.guestConns.clear();
     if (this.peer) { try { this.peer.destroy(); } catch {} this.peer = null; }
     this.isHost = false;
+    this.locked = false;
+    this.rejected = false;
+    this.seenPackets.clear();
     this.seenJoinIds.clear();
   }
 
   _openLocalChannel(code) {
     try {
       if (typeof BroadcastChannel !== "undefined") {
-        this.channel = new BroadcastChannel(`ziwhats_az_room7_${code}`);
+        this.channel = new BroadcastChannel(`${this.channelPrefix}${code}`);
         this.channel.onmessage = (ev) => this.handleNet(ev.data, "bc");
       }
     } catch {}
@@ -123,7 +136,7 @@ export class GreenLabLobby {
       this.roomCode = "";
       this.players = [{
         id: this.localId, name: this.localName, isLocal: true,
-        ready: false, lightLevel: 0.22, tint: 0, points: 0, kills: 0, downed: false
+        char: this.localChar, ready: false, lightLevel: 0.22, tint: 0, points: 0, kills: 0, downed: false
       }];
       this.chatLog = ["Crea una sala o pega un código de 7 letras para unirte."];
       this.netStatus = "Crea o únete a una sala";
@@ -146,7 +159,7 @@ export class GreenLabLobby {
     this.overheadLight = 1;
     this.players = [{
       id: this.localId, name: this.localName, isLocal: true,
-      ready: false, lightLevel: 0.22, tint: 0, points: 0, kills: 0, downed: false
+      char: this.localChar, ready: false, lightLevel: 0.22, tint: 0, points: 0, kills: 0, downed: false
     }];
     this.chatLog = [`Sala ${code} creada. Comparte el código de 7 letras.`];
     this._openLocalChannel(code);
@@ -156,7 +169,7 @@ export class GreenLabLobby {
     try {
       const Peer = await loadPeerJS();
       if (this.roomCode !== code || !this.inRoom) return code;
-      const peer = new Peer(`${PEER_PREFIX}${code}`, { config: { iceServers: ICE_SERVERS } });
+      const peer = new Peer(`${this.peerPrefix}${code}`, { config: { iceServers: ICE_SERVERS } });
       this.peer = peer;
       peer.on("open", () => {
         if (this.peer !== peer) return;
@@ -164,8 +177,8 @@ export class GreenLabLobby {
         this.broadcast({ type: "ping", id: this.localId, name: this.localName, ready: false });
       });
       peer.on("connection", (conn) => {
-        if (this.players.length >= MAX_LOBBY_PLAYERS) {
-          conn.on("open", () => { conn.send({ type: "full" }); setTimeout(() => conn.close(), 150); });
+        if (this.locked || this.players.length >= this.maxPlayers) {
+          conn.on("open", () => { conn.send({ type: "full", started: this.locked }); setTimeout(() => conn.close(), 400); });
           return;
         }
         this.guestConns.set(conn.peer, conn);
@@ -209,12 +222,12 @@ export class GreenLabLobby {
     this.overheadLight = 1;
     this.players = [{
       id: this.localId, name: this.localName, isLocal: true,
-      ready: false, lightLevel: 0.22, tint: 0, points: 0, kills: 0, downed: false
+      char: this.localChar, ready: false, lightLevel: 0.22, tint: 0, points: 0, kills: 0, downed: false
     }];
     this.chatLog = [`Buscando sala ${code}...`];
     this._openLocalChannel(code);
     // Anuncio inmediato por BroadcastChannel por si están en el mismo navegador
-    this.broadcast({ type: "join", id: this.localId, name: this.localName, ready: false });
+    this.broadcast({ type: "join", id: this.localId, name: this.localName, char: this.localChar, ready: false });
     this._setStatus(`Conectando a ${code}...`);
     this.startLoop();
 
@@ -234,20 +247,21 @@ export class GreenLabLobby {
 
       peer.on("open", () => {
         if (this.peer !== peer) return;
-        const conn = peer.connect(`${PEER_PREFIX}${code}`, { reliable: true });
+        const conn = peer.connect(`${this.peerPrefix}${code}`, { reliable: true });
         this.hostConn = conn;
         conn.on("open", () => {
           joinedOnline = true;
           clearTimeout(timeout);
           this.addChat(`¡Conectado a la sala ${code}!`);
           this._setStatus("Conectado online");
-          conn.send({ type: "join", id: this.localId, name: this.localName, ready: false });
+          conn.send({ type: "join", id: this.localId, name: this.localName, char: this.localChar, ready: false });
         });
         conn.on("data", (data) => this.handleNet(data, "peer", conn));
         conn.on("close", () => {
           if (this.hostConn === conn) {
             this.hostConn = null;
-            if (!this.shuttingDown) {
+            if (this.callbacks.onHostLost) this.callbacks.onHostLost();
+            if (!this.shuttingDown && !this.rejected) {
               this.addChat("Se perdió conexión con la sala.");
               this._setStatus("Desconectado");
             }
@@ -275,19 +289,20 @@ export class GreenLabLobby {
 
   _publicRoster() {
     return this.players.map((p, idx) => ({
-      id: p.id, name: p.name, ready: !!p.ready, tint: idx
+      id: p.id, name: p.name, char: p.char || null, ready: !!p.ready, tint: idx
     }));
   }
 
   _applyRoster(list) {
     if (!Array.isArray(list)) return;
     const prevById = new Map(this.players.map((p) => [p.id, p]));
-    const next = list.slice(0, MAX_LOBBY_PLAYERS).map((item, idx) => {
+    const next = list.slice(0, this.maxPlayers).map((item, idx) => {
       const old = prevById.get(item.id);
       const isLocal = item.id === this.localId;
       return {
         id: item.id,
         name: item.name,
+        char: item.char || old?.char || null,
         isLocal,
         ready: !!item.ready,
         lightLevel: old ? old.lightLevel : (item.ready ? 0.12 : 0.22),
@@ -303,6 +318,22 @@ export class GreenLabLobby {
     }
     this.players = next;
     this.syncUI();
+  }
+
+  // Si el personaje pedido ya está ocupado, asigna el que queda libre
+  _freeChar(wanted) {
+    if (!this.chars) return null;
+    const used = new Set(this.players.map((p) => p.char));
+    if (this.chars.includes(wanted) && !used.has(wanted)) return wanted;
+    return this.chars.find((c) => !used.has(c)) || this.chars[0];
+  }
+
+  // Inicio directo (sin animación de cápsulas): avisa a todos con los datos de la partida
+  startDirect(extra = {}) {
+    if (!this.inRoom || !this.isHost) return false;
+    this.locked = true;
+    this.broadcast({ type: "start_match", id: this.localId, mapId: this.selectedMap, players: this._publicRoster(), ...extra });
+    return true;
   }
 
   toggleReady() {
@@ -335,6 +366,7 @@ export class GreenLabLobby {
   }
 
   startLoop() {
+    if (!this.canvas) return;
     this.running = true;
     this.lastNow = null;
     if (!this.rafId) this.rafId = requestAnimationFrame((now) => this.render(now));
@@ -383,7 +415,7 @@ export class GreenLabLobby {
   }
 
   sendGamePacket(payload) {
-    this.broadcast({ ...payload, _game: true, id: this.localId, name: this.localName });
+    this.broadcast({ ...payload, _game: true, _n: ++this.packetSeq, id: this.localId, name: this.localName });
   }
 
   // Envío a BroadcastChannel + PeerJS (si soy host envío a todos los invitados; si soy invitado envío al host)
@@ -405,6 +437,15 @@ export class GreenLabLobby {
   handleNet(msg, source = "peer", fromConn = null) {
     if (!msg || typeof msg !== "object") return;
     if (msg.id === this.localId) return;
+    // En el mismo navegador cada paquete llega por dos canales (pestañas + online): procesar solo uno
+    if (msg._game && msg._n) {
+      const key = `${msg.id}:${msg._n}`;
+      if (this.seenPackets.has(key)) return;
+      this.seenPackets.add(key);
+      if (this.seenPackets.size > 3000) {
+        this.seenPackets = new Set([...this.seenPackets].slice(-1500));
+      }
+    }
 
     // Si soy host y llegó de un invitado, reenviar a los demás invitados manteniendo msg.id intacto
     if (this.isHost && source === "peer" && fromConn && msg.type !== "roster") {
@@ -417,8 +458,11 @@ export class GreenLabLobby {
     }
 
     if (msg.type === "full") {
-      this.addChat("La sala está llena (máximo 4 jugadores).");
-      this._setStatus("Sala llena");
+      if (msg.to && msg.to !== this.localId) return;
+      if (this.isHost || this.players.length > 1) return;
+      this.rejected = true;
+      this.addChat(msg.started ? "La partida de esa sala ya empezó." : `La sala está llena (máximo ${this.maxPlayers} jugadores).`);
+      this._setStatus(msg.started ? "La partida ya empezó" : "Sala llena");
       return;
     }
     if (msg.type === "roster") {
@@ -429,9 +473,13 @@ export class GreenLabLobby {
     if (msg.type === "join" || msg.type === "ping") {
       if (fromConn && !fromConn._playerId) fromConn._playerId = msg.id;
       let existing = this.players.find((p) => p.id === msg.id);
-      if (!existing && this.players.length < MAX_LOBBY_PLAYERS) {
+      const noRoom = this.locked || this.players.length >= this.maxPlayers;
+      if (!existing && noRoom && this.isHost && msg.type === "join") {
+        this.broadcast({ type: "full", id: this.localId, to: msg.id, started: this.locked });
+      }
+      if (!existing && !noRoom) {
         existing = {
-          id: msg.id, name: msg.name, isLocal: false,
+          id: msg.id, name: msg.name, isLocal: false, char: this.isHost ? this._freeChar(msg.char) : (msg.char || null),
           ready: !!msg.ready, lightLevel: msg.ready ? 0.12 : 0.22,
           tint: this.players.length, points: 0, kills: 0, downed: false
         };
@@ -483,7 +531,7 @@ export class GreenLabLobby {
       if (msg.mapId) this.selectedMap = msg.mapId === "mall" ? "mall" : "mansion";
       if (Array.isArray(msg.players)) this._applyRoster(msg.players);
       this.eyesOpen = true;
-      this.callbacks.onRemoteStart(this.players, this.selectedMap);
+      this.callbacks.onRemoteStart(this.players, this.selectedMap, msg);
     }
   }
 

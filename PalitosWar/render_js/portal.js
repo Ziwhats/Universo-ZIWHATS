@@ -4,7 +4,11 @@ import {
   sfxUiClick, sfxJab, sfxBlocked, sfxGuardUp, sfxVictory,
   sfxCrtOff, sfxCrtOn
 } from "./audio.js?v=20261227d";
+<<<<<<< HEAD
 import { FriendsService, escapeHtml } from "../../AZ/cfg/az_friends.js";
+=======
+import { FriendsService, escapeHtml } from "../../AZ/cfg/az_friends.js?v=20261227d";
+>>>>>>> 9eab4a33aaee87e1daba1d97026cea0c1f613c7d
 
 const STORAGE_NAME = "ziwhats_player_name_v1";
 const STORAGE_FORGE = "palitos_war_forge_best_v1";
