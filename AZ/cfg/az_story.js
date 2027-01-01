@@ -93,10 +93,13 @@ export class StorySetup {
     this.skin = { gabo: 0, jose: 0 };
     this.mode = 0;
     this.hadPartner = false;
+    this.spinning = false; // Sorteo de personajes en curso
+    this.spinTimers = [];
     const $ = (id) => document.getElementById(id);
     this.el = {
       title: $("az-lab-title"), sub: $("az-lab-sub"),
       go: $("az-lab-go"), goTxt: $("az-lab-go-txt"), back: $("az-lab-back-txt"),
+      roulette: $("az-lab-roulette"), wheel: $("az-lab-wheel"), rlTop: $("az-lab-rl-top"), rlMsg: $("az-lab-rl-msg"),
       mode: $("az-lab-mode"), code: $("az-lab-code"), room: $("az-lab-room-code"), copy: $("az-lab-copy")
     };
     this.pods = [...root.querySelectorAll("[data-pod]")];
@@ -104,6 +107,9 @@ export class StorySetup {
 
     this.cards.forEach((card) => {
       const c = CHARACTERS[card.dataset.card];
+      // En el menú solo van las estadísticas iniciales; el nivel se ve dentro de la partida
+      const stats = getCharacterStats(c.id, 1);
+      card.querySelectorAll("[data-stat]").forEach((n) => { n.textContent = Math.round(stats[n.dataset.stat]); });
       card.querySelector("[data-trait]").textContent = c.trait;
       card.querySelector("[data-skill-name]").textContent = c.skill.name;
       card.querySelector("[data-skill-desc]").textContent = c.skill.desc;
@@ -127,18 +133,10 @@ export class StorySetup {
   get inRoom() { return this.root.dataset.state === "room"; }
 
   open() {
-    const { level, exp } = getProfileLevel();
-    this.cards.forEach((card) => {
-      const stats = getCharacterStats(card.dataset.card, level);
-      card.querySelectorAll("[data-stat]").forEach((n) => { n.textContent = Math.round(stats[n.dataset.stat]); });
-      card.querySelector("[data-level]").textContent = level;
-      card.querySelector("[data-exp]").textContent = `${exp} / 100`;
-      card.querySelector("[data-exp-fill]").style.width = `${exp}%`;
-    });
     this.root.classList.remove("hidden");
     this.toPick();
   }
-  close() { this.root.classList.add("hidden"); }
+  close() { this.stopRoulette(); this.root.classList.add("hidden"); }
 
   toPick() {
     this.root.dataset.state = "pick";
@@ -148,19 +146,20 @@ export class StorySetup {
     this.renderPick();
   }
   pick(id) {
-    if (this.inRoom || !CHARACTERS[id]) return;
+    if (this.spinning || !CHARACTERS[id]) return;
     this.char = id;
     try { localStorage.setItem(STORAGE_CHAR, id); } catch {}
-    this.renderPick();
+    if (this.inRoom) this.lobby.setChar(id);
+    else this.renderPick();
   }
 
   act(name, val, btn) {
     if (name === "pick") this.pick(val);
     else if (name === "skin") {
       const id = btn.closest("[data-card]").dataset.card;
-      this.pick(id);
+      if (!this.inRoom) this.pick(id);
       this.skin[id] = (this.skin[id] + Number(val) + SKINS.length) % SKINS.length;
-      this.renderPick();
+      this.renderSkins();
     } else if (name === "mode") {
       this.mode = (this.mode + Number(val) + MODES.length) % MODES.length;
       this.renderPick();
@@ -177,12 +176,15 @@ export class StorySetup {
     else if (name === "fullscreen") this.cb.onFullscreen();
   }
   back() {
-    if (this.inRoom) { this.lobby.leave(); this.toPick(); }
+    if (this.inRoom) { this.stopRoulette(); this.lobby.leave(); this.toPick(); }
     else { this.close(); this.cb.onClose(); }
   }
   go() {
     if (this.inRoom) {
-      if (this.lobby.isHost && this.lobby.players.length === 2) this.cb.onStart();
+      const [a, b] = this.lobby.players;
+      if (!this.lobby.isHost || !b || this.spinning) return;
+      if (a.char === b.char) this.hostRoulette();
+      else this.cb.onStart();
       return;
     }
     const mode = MODES[this.mode].id;
@@ -246,6 +248,9 @@ export class StorySetup {
     this.el.goTxt.textContent = mode.action;
     this.el.go.disabled = false;
     this.paint(this.char, [this.char], { [this.char]: "Seleccionado" });
+    this.renderSkins();
+  }
+  renderSkins() {
     this.cards.forEach((card) => {
       const skin = SKINS[this.skin[card.dataset.card]];
       card.querySelector("[data-skin]").textContent = skin.name;
@@ -253,21 +258,75 @@ export class StorySetup {
     });
   }
 
+  // ---- RULETA: los dos eligieron el mismo personaje ----
+  // La ruleta decide el del jugador 1 (anfitrión); el otro recibe el que queda.
+  hostRoulette() {
+    const seg = Math.floor(Math.random() * 8), off = Math.round((Math.random() - 0.5) * 28);
+    this.lobby.charsLocked = true;
+    this.lobby.broadcast({ type: "roulette", id: this.lobby.localId, seg, off });
+    this.playRoulette(seg, off, () => {
+      this.lobby.assignChars(CHARACTER_IDS[seg % 2]);
+      this.cb.onStart();
+    });
+  }
+  playRoulette(seg, off, onDone) {
+    if (!this.inRoom) return;
+    this.stopRoulette();
+    this.spinning = true;
+    const { el } = this, players = this.lobby.players;
+    const p1 = players[0]?.name || "Jugador 1", p2 = players[1]?.name || "Jugador 2";
+    const c1 = CHARACTER_IDS[seg % 2], c2 = CHARACTER_IDS[(seg + 1) % 2];
+    const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const spin = calm ? 300 : 4200;
+    el.rlTop.textContent = `Los dos eligieron a ${charName(players[0]?.char)}. Se entregará un personaje aleatorio a cada uno.`;
+    el.rlMsg.textContent = `Jugador 1: ${p1}`;
+    el.wheel.style.transition = "none";
+    el.wheel.style.transform = "rotate(0deg)";
+    el.roulette.classList.remove("hidden", "done");
+    el.go.disabled = true;
+    const later = (ms, fn) => this.spinTimers.push(setTimeout(fn, ms));
+    later(2200, () => {
+      // El centro del casillero elegido termina bajo la flecha (con un pequeño desvío para que no sea siempre exacto)
+      el.wheel.style.transition = `transform ${spin}ms cubic-bezier(0.12, 0.7, 0.1, 1)`;
+      el.wheel.style.transform = `rotate(${360 * 6 - (seg * 45 + 22.5) + off}deg)`;
+    });
+    later(2200 + spin + 250, () => {
+      el.roulette.classList.add("done");
+      el.rlMsg.textContent = `${p1} es ${charName(c1)} · ${p2} es ${charName(c2)}`;
+    });
+    later(2200 + spin + 3000, () => { if (onDone) onDone(); });
+  }
+  stopRoulette() {
+    this.spinTimers.forEach(clearTimeout);
+    this.spinTimers = [];
+    this.spinning = false;
+    this.el.roulette.classList.add("hidden");
+  }
+
   // Lo llama la sala cada vez que cambia algo
   renderRoom() {
     if (!this.inRoom) return;
     const { lobby, el } = this, players = lobby.players, full = players.length === 2;
+    if (this.spinning) {
+      if (full) return;
+      this.stopRoulette(); // Alguien salió en pleno sorteo
+      lobby.charsLocked = false;
+    }
     const me = players.find((p) => p.isLocal);
+    if (me) this.char = me.char;
     el.room.textContent = lobby.roomCode || "";
     const tags = {};
-    players.forEach((p) => { tags[p.char] = p.isLocal ? `${p.name} (tú)` : p.name; });
-    const free = CHARACTER_IDS.find((c) => !tags[c]);
-    if (free) tags[free] = "Esperando jugador...";
+    players.forEach((p) => {
+      const name = p.isLocal ? `${p.name} (tú)` : p.name;
+      tags[p.char] = tags[p.char] ? `${tags[p.char]} + ${name}` : name;
+    });
+    const same = full && players[0].char === players[1].char;
+    if (!full && lobby.isHost) tags[CHARACTER_IDS.find((c) => !tags[c])] = "Esperando jugador...";
     this.paint(me?.char, players.map((p) => p.char), tags);
 
     if (full) this.hadPartner = true;
     let msg;
-    if (full && me && me.char !== this.char) msg = `${charName(this.char)} ya estaba elegido: juegas como ${charName(me.char)}`;
+    if (same) msg = `Los dos eligieron a ${charName(players[0].char)}: se sorteará al empezar`;
     else if (full) msg = lobby.isHost ? "Tu compañero está aquí" : "Esperando a que el anfitrión empiece";
     else if (this.hadPartner) msg = lobby.isHost ? "Tu compañero salió de la sala" : "El anfitrión cerró la sala";
     else msg = lobby.netStatus || "Conectando...";

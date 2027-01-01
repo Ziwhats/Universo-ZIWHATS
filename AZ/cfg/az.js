@@ -19,16 +19,16 @@ import {
   createRoundsHouse, buildRoundsHouseCanvas, createMallMap, buildMallFloorCanvas,
   drawHologramWeapon, drawAmmoCrate, drawRoundsFurnitureItem, drawRubblePile
 } from "./az_rounds.js?v=20261228a";
-import { GreenLabLobby } from "./az_lobby.js?v=20261231d";
+import { GreenLabLobby } from "./az_lobby.js?v=20261231h";
 import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227m";
 import {
   buildCulledOccluders, computeVisibilityPolygon, hasLightLineOfSight, renderDarkwoodLighting
 } from "./az_lighting.js?v=20261228a";
 import { AzAudioEngine } from "./az_audio.js?v=20261231g";
-import { StorySetup, CHARACTER_IDS, charName, getCharacterStats, getSavedCharacter } from "./az_story.js?v=20261231e";
+import { StorySetup, CHARACTER_IDS, charName, getCharacterStats, getProfileLevel, getSavedCharacter } from "./az_story.js?v=20261231h";
 import { COP_TALK, LESSON, MISSIONS, missionIndex, RECIPES, WAKE_TALKS } from "./az_campaign.js?v=20261231g";
 import { Minimap } from "./az_minimap.js?v=20261231g";
-import "./az_tv.js?v=20261231d"; // Estática del menú de inicio y la pantalla de carga
+import "./az_tv.js?v=20261231h"; // Estática del menú de inicio y la pantalla de carga
 
 const VIEW_W = 1280;
 const VIEW_H = 720;
@@ -203,6 +203,7 @@ const elPointsPill = document.getElementById("az-points-pill");
 const elFloorPill = document.getElementById("az-floor-pill");
 const elTimePill = document.getElementById("az-time-pill");
 const elZonePill = document.getElementById("az-zone-pill");
+const elLevelPill = document.getElementById("az-level-pill"); // Solo en Supervivencia
 const elKills = document.getElementById("az-kills");
 const elCtrlQuick = document.getElementById("az-ctrl-quick");
 const elMissionBtn = document.getElementById("az-mission-btn");
@@ -1007,6 +1008,7 @@ const storyLobby = new GreenLabLobby(null, {
     lobbyRoster = players.slice();
     launchCoop(msg.seed);
   },
+  onRoulette: (msg) => { if (lobby === storyLobby && storySetup) storySetup.playRoulette(Number(msg.seg) || 0, Number(msg.off) || 0); },
   onGamePacket: handleGamePacket
 }, { max: 2, kind: "hist", chars: CHARACTER_IDS });
 
@@ -3718,6 +3720,12 @@ function togglePause(force) {
 
 // Estadísticas del personaje y su nivel en Supervivencia; las rondas usan los valores base iguales para todos
 function applyCharacterStats(charId) {
+  if (elLevelPill) {
+    const { level, exp } = getProfileLevel();
+    elLevelPill.classList.toggle("hidden", !charId);
+    elLevelPill.textContent = `Nv ${level}`;
+    elLevelPill.title = charId ? `${charName(charId)} · Nivel ${level} · EXP ${exp} / 100` : "";
+  }
   const st = charId ? getCharacterStats(charId) : null;
   player.maxHp = st ? st.salud : 100;
   player.maxStamina = st ? st.energia : 100;

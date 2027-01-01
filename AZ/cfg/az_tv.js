@@ -10,7 +10,11 @@
 //   data-item    -> opción navegable (mouse, táctil, flechas o W/S); aria-disabled la atenúa
 //   data-back    -> opción que se activa con Escape
 //   data-cursor  -> línea con ">" y cursor parpadeante fijo
-//   data-bar     -> barra de progreso (usa el ancho en % de su primer hijo)
+//   data-bar     -> barra de progreso (usa el ancho en % de su primer hijo, o el valor de su <input range>)
+//   data-key     -> dibuja el texto entre corchetes, como una tecla
+//   data-check   -> casilla "[X]" cuando el elemento tiene la clase .active
+//   data-item-for-> texto de una opción cuyo control es otro elemento (id)
+//   data-scroll  -> lista con desplazamiento: lo que queda fuera no se dibuja
 // Sin WebGL, queda el mismo diseño en HTML sobre fondo plano.
 // ============================================================================
 
@@ -151,6 +155,8 @@ class TvScreen {
       this.canvas.addEventListener("webglcontextrestored", () => { this.initGL(); this.redraw(); });
       window.addEventListener("resize", () => this.size());
     }
+    root.addEventListener("input", () => this.redraw());
+    root.addEventListener("scroll", () => this.redraw(), true);
     // El juego solo cambia textos, % y .hidden: aquí se detecta y se redibuja
     new MutationObserver(() => { this.sync(); this.redraw(); })
       .observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "style", "aria-disabled"] });
@@ -274,11 +280,20 @@ class TvScreen {
     for (const e of this.root.querySelectorAll("[data-s]")) {
       const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
       if (!r.width || cs.visibility === "hidden") continue;
-      const f = parseFloat(cs.fontSize), i = this.items.indexOf(e);
+      const sc = e.closest("[data-scroll]");
+      if (sc) {
+        const b = sc.getBoundingClientRect(), mid = r.top + r.height / 2;
+        if (mid < b.top + 6 || mid > b.bottom - 6) continue;
+      }
+      const f = parseFloat(cs.fontSize);
+      const i = this.items.indexOf(e.dataset.itemFor ? document.getElementById(e.dataset.itemFor) : e);
       if (e.dataset.label) { say(e.dataset.label, r.left + parseFloat(cs.paddingLeft), r.top + r.height / 2, f, .85); continue; }
       const ls = this.lines(e), cursor = "cursor" in e.dataset, on = cursor || i === this.sel;
-      const al = e.getAttribute("aria-disabled") === "true" ? .64 : (i < 0 || on ? 1 : .86);
+      const key = "key" in e.dataset;
+      const al = e.getAttribute("aria-disabled") === "true" ? .64 : (i < 0 || on || key ? 1 : .86);
+      if (key) ls.forEach((l) => { l.s = `[${l.s}]`; });
       ls.forEach((l) => say(l.s, l.x, l.y + f * .04, f, al));
+      if ("check" in e.dataset && ls.length) say(e.classList.contains("active") ? "[X]" : "[ ]", ls[0].x - f * 2.3, ls[0].y + f * .04, f, al);
       if ((i >= 0 || cursor) && on && ls.length) {
         const l = ls[ls.length - 1];
         say(">", r.left, ls[0].y + f * .04, f, 1);
@@ -286,7 +301,10 @@ class TvScreen {
       }
     }
     for (const e of this.root.querySelectorAll("[data-bar]")) {
-      const r = e.getBoundingClientRect(), pct = parseFloat(e.firstElementChild?.style.width) || 0, b = Math.max(2, r.height * .1), g = b * 2;
+      const r = e.getBoundingClientRect(), range = e.querySelector("input[type=range]");
+      if (!r.width) continue;
+      const pct = range ? (range.value - range.min) / (range.max - range.min) * 100 : parseFloat(e.firstElementChild?.style.width) || 0;
+      const b = Math.max(2, r.height * .1), g = b * 2;
       c.setTransform(k, 0, 0, k, 0, 0);
       // Halo claro detrás para que la barra resalte de la estática
       c.shadowColor = "rgb(0,255,0)"; c.shadowBlur = r.height * k; c.shadowOffsetX = tc.width * 2; c.fillStyle = "#0f0";
@@ -340,6 +358,11 @@ class TvScreen {
   }
   frame(ms) {
     if (!this.running) return;
+    // Tapada por otra pantalla de estática (los ajustes sobre el menú): no gastar en dibujarla
+    if (!still && screens.indexOf(this) < screens.length - 1 && screens.slice(screens.indexOf(this) + 1).some((s) => s.running)) {
+      requestAnimationFrame(this.frame);
+      return;
+    }
     const gl = this.gl, now = ms / 1000, dt = Math.max(0, Math.min(.1, now - this.last));
     this.last = now;
     if (!still) {
@@ -378,10 +401,12 @@ if (document.fonts && document.fonts.load) {
 
 // Flechas o WASD para moverse por el menú, Enter para elegir, Escape para volver
 window.addEventListener("keydown", (e) => {
-  const s = screens.find((x) => x.visible && x.items.length);
+  const s = [...screens].reverse().find((x) => x.visible && x.items.length);
   if (!s || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-  // Con otra ventana encima (clave, ajustes de joystick) el menú no responde
-  if ([...document.querySelectorAll(".az-overlay:not(.hidden)")].some((o) => o !== s.root)) return;
+  if (document.querySelector("[data-bind].listening")) return; // Esperando la tecla nueva de un control
+  // Con otra ventana encima (clave, amigos...) esta pantalla no responde
+  const z = (el) => Number(getComputedStyle(el).zIndex) || 0;
+  if ([...document.querySelectorAll(".az-overlay:not(.hidden)")].some((o) => o !== s.root && z(o) >= z(s.root))) return;
   const typing = document.activeElement && document.activeElement.tagName === "INPUT", shown = s.shown;
   const d = typing ? { ArrowDown: 1, ArrowUp: -1 }[e.key]
     : { ArrowDown: 1, ArrowRight: 1, s: 1, S: 1, d: 1, D: 1, ArrowUp: -1, ArrowLeft: -1, w: -1, W: -1, a: -1, A: -1 }[e.key];
@@ -390,7 +415,7 @@ window.addEventListener("keydown", (e) => {
     shown[(shown.indexOf(s.items[s.sel]) + d + shown.length) % shown.length].focus();
   } else if (e.key === "Escape") {
     const back = shown.find((b) => "back" in b.dataset);
-    if (back) { e.preventDefault(); back.click(); }
+    if (back) { e.preventDefault(); e.stopImmediatePropagation(); back.click(); }
   } else if (e.key === "Enter" && document.activeElement === document.body) {
     e.preventDefault();
     s.items[s.sel].click();

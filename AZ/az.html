@@ -8,7 +8,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Courier+Prime:wght@700&display=swap" />
-  <link rel="stylesheet" href="cfg/az.css?v=20261231g" />
+  <link rel="stylesheet" href="cfg/az.css?v=20261231h" />
 </head>
 <body>
   <audio id="az-lobby-music" loop preload="auto"></audio>
@@ -106,6 +106,7 @@
     <div class="az-topright hidden" id="az-topright">
       <div class="az-points-pill hidden" id="az-points-pill">◈ 0 pts</div>
       <div class="az-floor-pill hidden" id="az-floor-pill">PISO 1</div>
+      <div class="az-zone-pill az-level-pill hidden" id="az-level-pill">Nv 1</div>
       <div class="az-time-pill day" id="az-time-pill" title="Ciclo día/noche">☀ 08:48 · DÍA</div>
       <div class="az-zone-pill" id="az-zone-pill">Parque Kennedy</div>
       <div class="az-kills" id="az-kills" title="Eliminados">☠ 0</div>
@@ -263,9 +264,7 @@
 
       <section class="az-lab-card az-lab-box" data-card="gabo" aria-label="Ficha de Gabo">
           <h3>Gabo</h3>
-          <div class="az-lab-level"><small>Nivel</small><strong data-level>1</strong><span>EXP <b data-exp>0 / 100</b></span></div>
-          <div class="az-lab-exp"><div data-exp-fill></div></div>
-          <p class="az-lab-h">Estadísticas <em>Mejoran por nivel</em></p>
+          <p class="az-lab-h">Estadísticas <em>Iniciales</em></p>
           <ul class="az-lab-stats">
             <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3 12a5.5 5.5 0 0 1 9-6 5.5 5.5 0 0 1 9 6z"/></svg><span>Salud</span><b data-stat="salud">0</b></li>
             <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 1 4 14h6l-2 9 11-14h-7z"/></svg><span>Energía</span><b data-stat="energia">0</b></li>
@@ -294,9 +293,7 @@
       </button>
       <section class="az-lab-card az-lab-box" data-card="jose" aria-label="Ficha de Jose">
           <h3>Jose</h3>
-          <div class="az-lab-level"><small>Nivel</small><strong data-level>1</strong><span>EXP <b data-exp>0 / 100</b></span></div>
-          <div class="az-lab-exp"><div data-exp-fill></div></div>
-          <p class="az-lab-h">Estadísticas <em>Mejoran por nivel</em></p>
+          <p class="az-lab-h">Estadísticas <em>Iniciales</em></p>
           <ul class="az-lab-stats">
             <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3 12a5.5 5.5 0 0 1 9-6 5.5 5.5 0 0 1 9 6z"/></svg><span>Salud</span><b data-stat="salud">0</b></li>
             <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 1 4 14h6l-2 9 11-14h-7z"/></svg><span>Energía</span><b data-stat="energia">0</b></li>
@@ -313,6 +310,12 @@
             <button type="button" data-act="skin" data-val="1" aria-label="Skin siguiente de Jose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
           </div>
       </section>
+
+      <div class="az-lab-roulette hidden" id="az-lab-roulette" role="status" aria-live="assertive">
+        <p id="az-lab-rl-top"></p>
+        <div class="az-lab-wheel"><div id="az-lab-wheel" aria-hidden="true"><i class="gabo" style="--a:22.5deg"></i><i class="jose" style="--a:67.5deg"></i><i class="gabo" style="--a:112.5deg"></i><i class="jose" style="--a:157.5deg"></i><i class="gabo" style="--a:202.5deg"></i><i class="jose" style="--a:247.5deg"></i><i class="gabo" style="--a:292.5deg"></i><i class="jose" style="--a:337.5deg"></i></div></div>
+        <strong id="az-lab-rl-msg"></strong>
+      </div>
 
       <footer class="az-lab-foot">
         <button type="button" class="az-lab-back az-lab-box" data-act="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg><span id="az-lab-back-txt">Volver</span></button>
@@ -518,68 +521,60 @@
     </div>
 
     <!-- JOYSTICK CUSTOMIZATION MODAL (tamaño y posición) -->
-    <div class="az-overlay az-joy-modal-overlay hidden" id="az-joy-modal" role="dialog" aria-modal="true" aria-labelledby="az-joy-title">
-      <div class="az-card az-joy-card">
-        <div class="az-card-head">
-          <div>
-            <span class="az-kicker cyan">Controles táctiles</span>
-            <h2 id="az-joy-title">Ajustar Joystick</h2>
+    <div class="az-overlay az-joy-modal-overlay az-tv hidden" id="az-joy-modal" role="dialog" aria-modal="true" aria-labelledby="az-joy-title" data-tv>
+      <canvas class="az-tv-canvas" aria-hidden="true"></canvas>
+      <div class="az-tv-box az-tv-config" data-tv-box>
+        <h2 class="az-tv-h2" id="az-joy-title" data-s>Ajustar Joystick</h2>
+        <div class="az-tv-two" role="group" aria-label="Modo de controles">
+          <button type="button" class="az-tv-item az-tv-check active" data-ctrl="keyboard" data-check data-s data-item>Teclado</button>
+          <button type="button" class="az-tv-item az-tv-check" data-ctrl="joystick" data-check data-s data-item>Joystick</button>
+        </div>
+
+        <div class="az-tv-list" id="az-joy-sliders">
+            <label class="az-tv-range">
+              <span data-s data-item-for="joy-size-range">Tamaño <strong id="joy-size-val">100%</strong></span>
+              <span class="az-tv-bar" data-bar><input type="range" id="joy-size-range" min="70" max="140" step="5" value="100" data-item /></span>
+            </label>
+            <label class="az-tv-range">
+              <span data-s data-item-for="joy-lx-range">Mover · Lateral <strong id="joy-lx-val">26px</strong></span>
+              <span class="az-tv-bar" data-bar><input type="range" id="joy-lx-range" min="8" max="180" step="2" value="26" data-item /></span>
+            </label>
+            <label class="az-tv-range">
+              <span data-s data-item-for="joy-ly-range">Mover · Altura <strong id="joy-ly-val">24px</strong></span>
+              <span class="az-tv-bar" data-bar><input type="range" id="joy-ly-range" min="8" max="220" step="2" value="24" data-item /></span>
+            </label>
+            <label class="az-tv-range">
+              <span data-s data-item-for="joy-rx-range">Apuntar · Lateral <strong id="joy-rx-val">26px</strong></span>
+              <span class="az-tv-bar" data-bar><input type="range" id="joy-rx-range" min="8" max="180" step="2" value="26" data-item /></span>
+            </label>
+            <label class="az-tv-range">
+              <span data-s data-item-for="joy-ry-range">Apuntar · Altura <strong id="joy-ry-val">24px</strong></span>
+              <span class="az-tv-bar" data-bar><input type="range" id="joy-ry-range" min="8" max="220" step="2" value="24" data-item /></span>
+            </label>
+        </div>
+
+        <div class="hidden" id="az-keybinds-panel" aria-label="Reasignar teclas">
+          <div class="az-tv-list" data-scroll tabindex="-1">
+            <div class="az-keybind-row"><span data-s>Mover arriba</span><button type="button" class="az-keybind-btn" data-bind="up" data-s data-key data-item>W</button></div>
+            <div class="az-keybind-row"><span data-s>Mover abajo</span><button type="button" class="az-keybind-btn" data-bind="down" data-s data-key data-item>S</button></div>
+            <div class="az-keybind-row"><span data-s>Mover izquierda</span><button type="button" class="az-keybind-btn" data-bind="left" data-s data-key data-item>A</button></div>
+            <div class="az-keybind-row"><span data-s>Mover derecha</span><button type="button" class="az-keybind-btn" data-bind="right" data-s data-key data-item>D</button></div>
+            <div class="az-keybind-row"><span data-s>Correr</span><button type="button" class="az-keybind-btn" data-bind="run" data-s data-key data-item>SHIFT</button></div>
+            <div class="az-keybind-row"><span data-s>Interactuar / Revivir</span><button type="button" class="az-keybind-btn" data-bind="interact" data-s data-key data-item>E</button></div>
+            <div class="az-keybind-row"><span data-s>Recargar</span><button type="button" class="az-keybind-btn" data-bind="reload" data-s data-key data-item>R</button></div>
+            <div class="az-keybind-row"><span data-s>Granada</span><button type="button" class="az-keybind-btn" data-bind="grenade" data-s data-key data-item>G</button></div>
+            <div class="az-keybind-row"><span data-s>Cambiar arma</span><button type="button" class="az-keybind-btn" data-bind="swap" data-s data-key data-item>Q</button></div>
+            <div class="az-keybind-row"><span data-s>Mochila</span><button type="button" class="az-keybind-btn" data-bind="bag" data-s data-key data-item>I</button></div>
+            <div class="az-keybind-row"><span data-s>Misiones</span><button type="button" class="az-keybind-btn" data-bind="missions" data-s data-key data-item>P</button></div>
+            <div class="az-keybind-row"><span data-s>Mapa</span><button type="button" class="az-keybind-btn" data-bind="map" data-s data-key data-item>M</button></div>
+            <div class="az-keybind-row"><span data-s>Pantalla completa</span><button type="button" class="az-keybind-btn" data-bind="fullscreen" data-s data-key data-item>F</button></div>
           </div>
-          <button type="button" class="az-mini-close" id="btn-joy-close-x" aria-label="Cerrar">✕</button>
+          <p class="az-tv-note" id="az-keybind-note" data-s>Haz clic en una tecla y pulsa la nueva tecla (ESC cancela).</p>
         </div>
 
-        <div class="az-ctrl-setting">
-          <span class="az-muted">Modo activo</span>
-          <div class="az-ctrl-row" role="radiogroup" aria-label="Modo de controles">
-            <button type="button" class="az-ctrl-opt active" data-ctrl="keyboard">⌨ Teclado</button>
-            <button type="button" class="az-ctrl-opt" data-ctrl="joystick">🕹 Joystick</button>
-          </div>
-        </div>
-
-        <div class="az-joy-sliders" id="az-joy-sliders">
-          <label class="az-joy-slider-row">
-            <span>Tamaño general <strong id="joy-size-val">100%</strong></span>
-            <input type="range" id="joy-size-range" min="70" max="140" step="5" value="100" />
-          </label>
-          <label class="az-joy-slider-row">
-            <span>Mover (Izq) · Lateral <strong id="joy-lx-val">26px</strong></span>
-            <input type="range" id="joy-lx-range" min="8" max="180" step="2" value="26" />
-          </label>
-          <label class="az-joy-slider-row">
-            <span>Mover (Izq) · Altura <strong id="joy-ly-val">24px</strong></span>
-            <input type="range" id="joy-ly-range" min="8" max="220" step="2" value="24" />
-          </label>
-          <label class="az-joy-slider-row">
-            <span>Apuntar (Der) · Lateral <strong id="joy-rx-val">26px</strong></span>
-            <input type="range" id="joy-rx-range" min="8" max="180" step="2" value="26" />
-          </label>
-          <label class="az-joy-slider-row">
-            <span>Apuntar (Der) · Altura <strong id="joy-ry-val">24px</strong></span>
-            <input type="range" id="joy-ry-range" min="8" max="220" step="2" value="24" />
-          </label>
-        </div>
-
-        <div class="az-keybinds-panel hidden" id="az-keybinds-panel" aria-label="Reasignar teclas">
-          <div class="az-keybind-row"><span>Mover arriba</span><button type="button" class="az-keybind-btn" data-bind="up">W</button></div>
-          <div class="az-keybind-row"><span>Mover abajo</span><button type="button" class="az-keybind-btn" data-bind="down">S</button></div>
-          <div class="az-keybind-row"><span>Mover izquierda</span><button type="button" class="az-keybind-btn" data-bind="left">A</button></div>
-          <div class="az-keybind-row"><span>Mover derecha</span><button type="button" class="az-keybind-btn" data-bind="right">D</button></div>
-          <div class="az-keybind-row"><span>Correr</span><button type="button" class="az-keybind-btn" data-bind="run">SHIFT</button></div>
-          <div class="az-keybind-row"><span>Interactuar / Revivir</span><button type="button" class="az-keybind-btn" data-bind="interact">E</button></div>
-          <div class="az-keybind-row"><span>Recargar</span><button type="button" class="az-keybind-btn" data-bind="reload">R</button></div>
-          <div class="az-keybind-row"><span>Granada</span><button type="button" class="az-keybind-btn" data-bind="grenade">G</button></div>
-          <div class="az-keybind-row"><span>Cambiar arma</span><button type="button" class="az-keybind-btn" data-bind="swap">Q</button></div>
-          <div class="az-keybind-row"><span>Mochila</span><button type="button" class="az-keybind-btn" data-bind="bag">I</button></div>
-          <div class="az-keybind-row"><span>Misiones</span><button type="button" class="az-keybind-btn" data-bind="missions">P</button></div>
-          <div class="az-keybind-row"><span>Mapa</span><button type="button" class="az-keybind-btn" data-bind="map">M</button></div>
-          <div class="az-keybind-row"><span>Pantalla completa</span><button type="button" class="az-keybind-btn" data-bind="fullscreen">F</button></div>
-          <p class="az-keybind-note" id="az-keybind-note">Haz clic en una tecla y pulsa la nueva tecla (ESC cancela).</p>
-        </div>
-
-        <p class="az-card-desc">Los cambios se ven al instante y se guardan para Supervivencia y Multijugador.</p>
-        <div class="az-actions">
-          <button type="button" class="az-btn" id="btn-joy-reset">Restablecer</button>
-          <button type="button" class="az-btn primary" id="btn-joy-close">Listo</button>
+        <div class="az-tv-two">
+          <button type="button" class="az-tv-item" id="btn-joy-close" data-back data-s data-item>Listo</button>
+          <button type="button" class="az-tv-item" id="btn-joy-reset" data-s data-item>Restablecer</button>
         </div>
       </div>
     </div>
@@ -723,6 +718,6 @@
       }, 3500);
     })();
   </script>
-  <script type="module" src="cfg/az.js?v=20261231g"></script>
+  <script type="module" src="cfg/az.js?v=20261231h"></script>
 </body>
 </html>

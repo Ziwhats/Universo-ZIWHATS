@@ -112,6 +112,7 @@ export class GreenLabLobby {
     if (this.peer) { try { this.peer.destroy(); } catch {} this.peer = null; }
     this.isHost = false;
     this.locked = false;
+    this.charsLocked = false; // Sorteo de personajes en curso
     this.rejected = false;
     this.seenPackets.clear();
     this.seenJoinIds.clear();
@@ -320,12 +321,23 @@ export class GreenLabLobby {
     this.syncUI();
   }
 
-  // Si el personaje pedido ya está ocupado, asigna el que queda libre
-  _freeChar(wanted) {
-    if (!this.chars) return null;
-    const used = new Set(this.players.map((p) => p.char));
-    if (this.chars.includes(wanted) && !used.has(wanted)) return wanted;
-    return this.chars.find((c) => !used.has(c)) || this.chars[0];
+  _validChar(c) { return this.chars ? (this.chars.includes(c) ? c : this.chars[0]) : null; }
+
+  // Cambiar de personaje dentro de la sala. Pueden coincidir: se sortea al empezar (ver az_story.js)
+  setChar(char) {
+    const me = this.players.find((p) => p.isLocal);
+    if (!me || !this.inRoom || this.charsLocked) return;
+    me.char = this.localChar = this._validChar(char);
+    if (this.isHost) this.broadcast({ type: "roster", id: this.localId, mapId: this.selectedMap, players: this._publicRoster() });
+    else this.broadcast({ type: "char", id: this.localId, char: me.char });
+    this.syncUI();
+  }
+  // Solo anfitrión: fija el personaje de cada jugador
+  assignChars(hostChar) {
+    const other = this.chars.find((c) => c !== hostChar);
+    this.players.forEach((p) => { p.char = p.isLocal ? hostChar : other; });
+    this.localChar = hostChar;
+    this.broadcast({ type: "roster", id: this.localId, mapId: this.selectedMap, players: this._publicRoster() });
   }
 
   // Inicio directo (sin animación de cápsulas): avisa a todos con los datos de la partida
@@ -479,7 +491,7 @@ export class GreenLabLobby {
       }
       if (!existing && !noRoom) {
         existing = {
-          id: msg.id, name: msg.name, isLocal: false, char: this.isHost ? this._freeChar(msg.char) : (msg.char || null),
+          id: msg.id, name: msg.name, isLocal: false, char: this._validChar(msg.char),
           ready: !!msg.ready, lightLevel: msg.ready ? 0.12 : 0.22,
           tint: this.players.length, points: 0, kills: 0, downed: false
         };
@@ -507,6 +519,16 @@ export class GreenLabLobby {
         if (this.isHost) this.broadcast({ type: "roster", id: this.localId, mapId: this.selectedMap, players: this._publicRoster() });
         this.syncUI();
       }
+    } else if (msg.type === "char") {
+      const p = this.players.find((item) => item.id === msg.id);
+      if (p && this.isHost && !this.charsLocked) {
+        p.char = this._validChar(msg.char);
+        this.broadcast({ type: "roster", id: this.localId, mapId: this.selectedMap, players: this._publicRoster() });
+        this.syncUI();
+      }
+    } else if (msg.type === "roulette" && !this.isHost) {
+      this.charsLocked = true;
+      if (this.callbacks.onRoulette) this.callbacks.onRoulette(msg);
     } else if (msg.type === "rename") {
       const p = this.players.find((item) => item.id === msg.id);
       if (p) {
