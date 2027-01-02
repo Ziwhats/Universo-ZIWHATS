@@ -7,8 +7,9 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23121427' stroke='%23438594' stroke-width='4'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='28' font-weight='700' text-anchor='middle' fill='%23bfe8eb'%3EAZ%3C/text%3E%3C/svg%3E" />
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Courier+Prime:wght@700&display=swap" />
-  <link rel="stylesheet" href="cfg/az.css?v=20261231h" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@700&family=Courier+Prime:wght@700&display=swap" />
+  <link rel="stylesheet" href="cfg/az.css?v=20270101a" />
+  <link rel="stylesheet" href="cfg/az_lab.css?v=20270101a" />
 </head>
 <body>
   <audio id="az-lobby-music" loop preload="auto"></audio>
@@ -248,170 +249,166 @@
       </div>
     </div>
 
-    <!-- SUPERVIVENCIA: LABORATORIO DE SELECCIÓN (PERSONAJE, SKIN Y SALA · ver az_story.js) -->
-    <div class="az-overlay az-lab hidden" id="az-story-setup" role="dialog" aria-modal="true" aria-labelledby="az-lab-title" data-state="pick" data-mode="create">
-      <header class="az-lab-head">
-        <div class="az-lab-title az-lab-box">
-          <h2 id="az-lab-title">Crear partida</h2>
-          <p id="az-lab-sub" aria-live="polite">Selecciona tu personaje</p>
-        </div>
-        <div class="az-lab-tools">
-          <button type="button" class="az-lab-box" data-act="settings" title="Controles" aria-label="Controles"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.500" fill="none" stroke="currentColor" stroke-width="4"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4M4.200 4.200 7 7M17 17l2.800 2.800M19.800 4.200 17 7M7 17l-2.800 2.800" stroke="currentColor" stroke-width="3.600" fill="none"/></svg></button>
-          <button type="button" class="az-lab-box" data-act="fullscreen" title="Pantalla completa [F]" aria-label="Pantalla completa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9V2h7M15 2h7v7M22 15v7h-7M9 22H2v-7" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
-          <button type="button" class="az-lab-box" data-act="close" title="Cerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 16 16M20 4 4 20" fill="none" stroke="currentColor" stroke-width="4"/></svg></button>
-        </div>
-      </header>
-
-      <section class="az-lab-card az-lab-box" data-card="gabo" aria-label="Ficha de Gabo">
-          <h3>Gabo</h3>
-          <p class="az-lab-h">Estadísticas <em>Iniciales</em></p>
-          <ul class="az-lab-stats">
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3 12a5.5 5.5 0 0 1 9-6 5.5 5.5 0 0 1 9 6z"/></svg><span>Salud</span><b data-stat="salud">0</b></li>
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 1 4 14h6l-2 9 11-14h-7z"/></svg><span>Energía</span><b data-stat="energia">0</b></li>
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 3 4v8c0 5 4 9 9 11 5-2 9-6 9-11V4z"/></svg><span>Defensa</span><b data-stat="defensa">0</b></li>
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h13l-3 4H4zM4 12h14l-3 4H7zM1 18h11l-2 3H1z"/></svg><span>Velocidad</span><b data-stat="velocidad">0</b></li>
-          </ul>
-          <p class="az-lab-trait" data-trait></p>
-          <p class="az-lab-h">Habilidad especial <em>En mantenimiento</em></p>
-          <div class="az-lab-skill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 12c0-4 3-7 7-6-3 0-4 3-4 6 3-1 5 1 4 5-1-3-4-3-7-1 1 3-2 5-5 4 3-1 3-3 1-5-3 0-5-3-3-6 0 3 3 4 7 3z"/></svg><p><b data-skill-name></b><span data-skill-desc></span></p></div>
-          <p class="az-lab-h">Skin <em data-skin-note>Equipada</em></p>
-          <div class="az-lab-picker">
-            <button type="button" data-act="skin" data-val="-1" aria-label="Skin anterior de Gabo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
-            <span data-skin aria-live="polite">Clásica</span>
-            <button type="button" data-act="skin" data-val="1" aria-label="Skin siguiente de Gabo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
+    <!-- SUPERVIVENCIA: MISMO LABORATORIO, CON GABO Y JOSE (ver az_story.js) -->
+    <div class="az-overlay px-lab hidden" id="az-story-setup" role="dialog" aria-modal="true" aria-labelledby="az-st-title" data-state="pick" data-tab="left">
+      <canvas class="px-scene" data-scene aria-hidden="true"></canvas>
+      <div class="px-pods" data-pods></div>
+      <div class="px-ui">
+        <header class="px-head">
+          <div class="px-title px-box">
+            <small>Sector subterráneo · Bio-Lab 04</small>
+            <h2 id="az-st-title"><span id="az-st-map">Miraflores</span> · <span id="az-st-room">Sin sala</span></h2>
           </div>
-      </section>
-      <button type="button" class="az-lab-pod" data-pod="gabo" data-act="pick" data-val="gabo" aria-label="Elegir a Gabo">
-        <img src="img/capsule_gabo.jpg" width="420" height="804" alt="" draggable="false" />
-        <span class="az-lab-bubbles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-        <span class="az-lab-tag" data-tag></span>
-      </button>
-      <button type="button" class="az-lab-pod" data-pod="jose" data-act="pick" data-val="jose" aria-label="Elegir a Jose">
-        <img src="img/capsule_jose.jpg" width="420" height="804" alt="" draggable="false" />
-        <span class="az-lab-bubbles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-        <span class="az-lab-tag" data-tag></span>
-      </button>
-      <section class="az-lab-card az-lab-box" data-card="jose" aria-label="Ficha de Jose">
-          <h3>Jose</h3>
-          <p class="az-lab-h">Estadísticas <em>Iniciales</em></p>
-          <ul class="az-lab-stats">
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3 12a5.5 5.5 0 0 1 9-6 5.5 5.5 0 0 1 9 6z"/></svg><span>Salud</span><b data-stat="salud">0</b></li>
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 1 4 14h6l-2 9 11-14h-7z"/></svg><span>Energía</span><b data-stat="energia">0</b></li>
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 3 4v8c0 5 4 9 9 11 5-2 9-6 9-11V4z"/></svg><span>Defensa</span><b data-stat="defensa">0</b></li>
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h13l-3 4H4zM4 12h14l-3 4H7zM1 18h11l-2 3H1z"/></svg><span>Velocidad</span><b data-stat="velocidad">0</b></li>
-          </ul>
-          <p class="az-lab-trait" data-trait></p>
-          <p class="az-lab-h">Habilidad especial <em>En mantenimiento</em></p>
-          <div class="az-lab-skill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="1"/><path d="m12 1 2 9 9 2-9 2-2 9-2-9-9-2 9-2zM5 5l5 4-1 1zM19 5l-5 4 1 1zM5 19l5-4-1-1zM19 19l-5-4 1-1z"/></svg><p><b data-skill-name></b><span data-skill-desc></span></p></div>
-          <p class="az-lab-h">Skin <em data-skin-note>Equipada</em></p>
-          <div class="az-lab-picker">
-            <button type="button" data-act="skin" data-val="-1" aria-label="Skin anterior de Jose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
-            <span data-skin aria-live="polite">Clásica</span>
-            <button type="button" data-act="skin" data-val="1" aria-label="Skin siguiente de Jose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
-          </div>
-      </section>
-
-      <div class="az-lab-roulette hidden" id="az-lab-roulette" role="status" aria-live="assertive">
-        <p id="az-lab-rl-top"></p>
-        <div class="az-lab-wheel"><div id="az-lab-wheel" aria-hidden="true"><i class="gabo" style="--a:22.5deg"></i><i class="jose" style="--a:67.5deg"></i><i class="gabo" style="--a:112.5deg"></i><i class="jose" style="--a:157.5deg"></i><i class="gabo" style="--a:202.5deg"></i><i class="jose" style="--a:247.5deg"></i><i class="gabo" style="--a:292.5deg"></i><i class="jose" style="--a:337.5deg"></i></div></div>
-        <strong id="az-lab-rl-msg"></strong>
-      </div>
-
-      <footer class="az-lab-foot">
-        <button type="button" class="az-lab-back az-lab-box" data-act="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg><span id="az-lab-back-txt">Volver</span></button>
-        <button type="button" class="az-lab-go az-lab-box" id="az-lab-go" data-act="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 1v22l18-11z"/></svg><span id="az-lab-go-txt">Crear partida</span></button>
-        <div class="az-lab-mode az-lab-box">
-          <div class="az-lab-when-pick">
-            <small>Modo de juego</small>
-            <div class="az-lab-picker">
-              <button type="button" data-act="mode" data-val="-1" aria-label="Modo anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
-              <span id="az-lab-mode" aria-live="polite">Crear sala</span>
-              <button type="button" data-act="mode" data-val="1" aria-label="Modo siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
-            </div>
-            <input type="text" id="az-lab-code" maxlength="7" placeholder="CÓDIGO" aria-label="Código de sala de 7 letras" autocomplete="off" autocapitalize="characters" spellcheck="false" />
-          </div>
-          <div class="az-lab-when-room">
-            <small>Código de sala</small>
-            <strong id="az-lab-room-code"></strong>
-            <button type="button" id="az-lab-copy" data-act="copy">Copiar código</button>
-          </div>
-        </div>
-      </footer>
-    </div>
-
-    <!-- MULTIPLAYER GREEN LAB LOBBY (ABRE DIRECTO A LAS CÁPSULAS) -->
-    <div class="az-overlay az-lobby-screen hidden" id="az-lobby-screen" role="dialog" aria-modal="true" aria-labelledby="az-lobby-title">
-      <div class="az-lobby-shell">
-        <header class="az-lobby-head">
-          <div>
-            <span class="az-kicker green">Sector Subterráneo · Bio-Lab 04</span>
-            <h2 id="az-lobby-title"><span id="az-lobby-map-lbl">La mansión</span> · <span id="az-lobby-room-lbl">Sin sala</span></h2>
-          </div>
-          <div class="az-lobby-head-right">
-            <button type="button" class="az-lobby-music-btn" id="btn-lobby-music" title="Silenciar / activar música de fondo">🔊 Música</button>
-            <button type="button" class="az-lobby-friends-btn" id="btn-lobby-friends" title="Añadir o invitar amigos sin código">
-              <span aria-hidden="true">👥</span>
-              <span>Amigos</span>
-              <span class="az-friends-badge hidden" id="az-friends-badge">0</span>
-            </button>
-            <div class="az-lobby-count" id="az-lobby-count">1 / 4 CÁPSULAS</div>
+          <div class="px-tools">
+            <button type="button" class="px-btn px-box hi" data-lab-music title="Silenciar / activar la música"><i>&#xE001;</i>Música</button>
+            <div class="px-count px-box" id="az-st-count"><b>1/2</b><span> cápsulas</span></div>
+            <button type="button" class="px-btn px-box hi px-ico" data-lab-settings title="Ajustes de controles" aria-label="Ajustes de controles"><i>&#xE003;</i></button>
+            <button type="button" class="px-btn px-box hi px-ico" data-lab-full title="Pantalla completa [F]" aria-label="Pantalla completa"><i>&#xE004;</i></button>
           </div>
         </header>
-
-        <div class="az-lobby-grid">
-          <aside class="az-lobby-panel left">
-            <div class="az-info-list">
-              <div class="az-info-row">
-                <span>Mapa</span>
-                <div class="az-map-picker" id="az-lobby-map-picker" role="radiogroup" aria-label="Elegir mapa multijugador">
-                  <button type="button" class="az-map-opt active" data-mp-map="mansion">La mansión</button>
-                  <button type="button" class="az-map-opt" data-mp-map="mall">C. comercial (2P)</button>
-                </div>
-              </div>
-              <div class="az-info-row"><span>Modo</span><strong>Zombies rondas infinitas</strong></div>
-              <div class="az-info-row"><span>Dificultad</span><strong>Normal</strong></div>
-              <div class="az-info-row"><span>Mods</span><strong>Ninguno</strong></div>
+        <nav class="px-tabs" aria-label="Secciones de la sala">
+          <button type="button" class="px-btn px-box" data-tab-btn="left" aria-pressed="true">Partida</button>
+          <button type="button" class="px-btn px-box" data-tab-btn="right" aria-pressed="false">Equipo</button>
+        </nav>
+        <div class="px-center" data-center></div>
+          <aside class="px-panel px-box left">
+            <h3>Personaje</h3>
+            <div class="px-two" role="radiogroup" aria-label="Elegir personaje">
+              <button type="button" class="px-btn px-box" data-act="pick" data-val="gabo">Gabo</button>
+              <button type="button" class="px-btn px-box" data-act="pick" data-val="jose">Jose</button>
             </div>
-
-            <button type="button" class="az-btn lab-primary" id="btn-lobby-create">Crear sala</button>
-
-            <div class="az-room-code-box hidden" id="az-room-code-box">
-              <strong id="az-room-code-val">AAAAAAA</strong>
-              <button type="button" id="btn-copy-code">Copiar</button>
+            <h3>Modo</h3>
+            <div class="px-pick px-box" >
+              <button type="button" class="px-arrow" data-lab-mode="-1" aria-label="Modo anterior">◀</button>
+              <span id="az-st-mode" aria-live="polite">Supervivencia<br>(1-2P)</span>
+              <button type="button" class="px-arrow" data-lab-mode="1" aria-label="Modo siguiente">▶</button>
             </div>
-
-            <form class="az-room-form" id="az-room-switch-form" autocomplete="off">
-              <input type="text" id="az-room-switch-input" maxlength="7" placeholder="7 letras..." />
-              <button type="submit">Unirse</button>
+            <h3>Skin</h3>
+            <div class="px-pick px-box" >
+              <button type="button" class="px-arrow" data-act="skin" data-val="-1" aria-label="Skin anterior">◀</button>
+              <span id="az-st-skin" aria-live="polite">Clásica</span>
+              <button type="button" class="px-arrow" data-act="skin" data-val="1" aria-label="Skin siguiente">▶</button>
+            </div>
+            <button type="button" class="px-btn px-box big" id="az-st-create" data-act="create">Crear sala</button>
+            <div class="px-code px-box hidden" id="az-st-code-box"><strong id="az-st-code"></strong></div>
+            <form class="px-join" id="az-st-join" autocomplete="off">
+              <input type="text" class="px-box" id="az-st-input" maxlength="7" placeholder="7 letras" aria-label="Código de sala de 7 letras" autocapitalize="characters" spellcheck="false" />
+              <button type="submit" class="px-btn px-box fill">Unirse</button>
             </form>
-
-            <div class="az-lobby-status-chip">
-              <span class="az-pulse-led"></span>
-              <span id="az-lobby-state-txt">Crea o únete a una sala</span>
-            </div>
+            <p class="px-status px-box"><i>&#xE006;</i><span id="az-st-status" aria-live="polite">Juega solo o crea una sala</span></p>
+            <button type="button" class="px-btn px-box" id="az-st-copy" data-act="copy" disabled>Copiar código</button>
           </aside>
-
-          <div class="az-lobby-center">
-            <canvas id="az-lobby-canvas" width="760" height="420"></canvas>
-          </div>
-
-          <aside class="az-lobby-panel right">
+          <aside class="px-panel px-box right">
             <h3>Supervivientes</h3>
-            <ul class="az-lobby-players" id="az-lobby-players"></ul>
-            <button type="button" class="az-btn ready-btn" id="btn-lobby-ready" disabled>Confirmar listo</button>
+            <ul class="px-crew" id="az-st-players"></ul>
+            <h3>Stats iniciales</h3>
+            <table class="px-stats" id="az-st-stats">
+              <thead><tr><td></td><th scope="col" data-col="gabo">Gabo</th><th scope="col" data-col="jose">Jose</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Salud</th><td data-col="gabo" data-stat="salud"></td><td data-col="jose" data-stat="salud"></td></tr>
+                <tr><th scope="row">Energía</th><td data-col="gabo" data-stat="energia"></td><td data-col="jose" data-stat="energia"></td></tr>
+                <tr><th scope="row">Defensa</th><td data-col="gabo" data-stat="defensa"></td><td data-col="jose" data-stat="defensa"></td></tr>
+                <tr><th scope="row">Velocidad</th><td data-col="gabo" data-stat="velocidad"></td><td data-col="jose" data-stat="velocidad"></td></tr>
+              </tbody>
+            </table>
+            <p class="px-note" id="az-st-trait"></p>
+            <div class="px-solo px-skill">
+              <h3>Habilidad especial</h3>
+              <p class="px-note"><b id="az-st-skill"></b><em>En mantenimiento</em><span id="az-st-skill-desc"></span></p>
+            </div>
+            <div class="px-room px-talk">
+              <h3>Comunicación</h3>
+              <div class="px-chat px-box" id="az-st-chat" role="log"></div>
+              <form class="px-join px-say" id="az-st-chat-form" autocomplete="off">
+                <input type="text" class="px-box" id="az-st-chat-input" maxlength="80" placeholder="Mensaje..." aria-label="Mensaje" />
+                <button type="submit" class="px-btn px-box fill">OK</button>
+              </form>
+            </div>
+          </aside>
+        <footer class="px-foot">
+          <button type="button" class="px-btn px-box" data-act="back" id="az-st-back">Volver</button>
+          <button type="button" class="px-btn px-box go" id="az-st-go" data-act="go"><i>▶</i><span id="az-st-go-txt">Jugar solo</span></button>
+          <label class="px-name px-box">Nombre<input type="text" id="az-st-name" maxlength="16" placeholder="Tu nombre..." title="Tu nombre de superviviente" spellcheck="false" /></label>
+        </footer>
+      </div>
+      <div class="px-roulette hidden" id="az-st-roulette" role="status" aria-live="assertive">
+        <p id="az-st-rl-top"></p>
+        <canvas id="az-st-wheel" width="152" height="152" aria-hidden="true"></canvas>
+        <strong id="az-st-rl-msg"></strong>
+      </div>
+    </div>
+
+    <!-- RONDAS MULTIJUGADOR: LABORATORIO EN PIXEL ART (escena en az_lab.js, estilos en az_lab.css) -->
+    <div class="az-overlay px-lab hidden" id="az-lobby-screen" role="dialog" aria-modal="true" aria-labelledby="az-lobby-title" data-tab="left">
+      <canvas class="px-scene" data-scene aria-hidden="true"></canvas>
+      <div class="px-pods" data-pods></div>
+      <div class="px-ui">
+        <header class="px-head">
+          <div class="px-title px-box">
+            <small>Sector subterráneo · Bio-Lab 04</small>
+            <h2 id="az-lobby-title"><span id="az-lobby-map-lbl">La mansión</span> · <span id="az-lobby-room-lbl">Sin sala</span></h2>
+          </div>
+          <div class="px-tools">
+            <button type="button" class="px-btn px-box hi" data-lab-music title="Silenciar / activar la música"><i>&#xE001;</i>Música</button>
+            <button type="button" class="px-btn px-box hi" id="btn-lobby-friends" title="Añadir o invitar amigos sin código"><i>&#xE002;</i>Amigos<b class="px-badge hidden" id="az-friends-badge">0</b></button>
+            <div class="px-count px-box" id="az-lobby-count"><b>1/4</b><span> cápsulas</span></div>
+            <button type="button" class="px-btn px-box hi px-ico" data-lab-settings title="Ajustes de controles" aria-label="Ajustes de controles"><i>&#xE003;</i></button>
+            <button type="button" class="px-btn px-box hi px-ico" data-lab-full title="Pantalla completa [F]" aria-label="Pantalla completa"><i>&#xE004;</i></button>
+          </div>
+        </header>
+        <nav class="px-tabs" aria-label="Secciones de la sala">
+          <button type="button" class="px-btn px-box" data-tab-btn="left" aria-pressed="true">Partida</button>
+          <button type="button" class="px-btn px-box" data-tab-btn="right" aria-pressed="false">Equipo</button>
+        </nav>
+        <div class="px-center" data-center></div>
+          <aside class="px-panel px-box left">
+            <h3>Mapa</h3>
+            <div class="px-two" id="az-lobby-map-picker" role="radiogroup" aria-label="Elegir mapa multijugador">
+              <button type="button" class="px-btn px-box active" data-mp-map="mansion">La mansión</button>
+              <button type="button" class="px-btn px-box" data-mp-map="mall">C.Comercial (2P)</button>
+            </div>
+            <h3>Modo</h3>
+            <div class="px-pick px-box" >
+              <button type="button" class="px-arrow" data-lab-mode="-1" aria-label="Modo anterior">◀</button>
+              <span id="az-lobby-mode" aria-live="polite">Zombies rondas infinitas</span>
+              <button type="button" class="px-arrow" data-lab-mode="1" aria-label="Modo siguiente">▶</button>
+            </div>
+            <h3>Dificultad</h3>
+            <div class="px-pick px-box" >
+              <button type="button" class="px-arrow" data-lobby-diff="-1" aria-label="Dificultad anterior">◀</button>
+              <span id="az-lobby-diff" aria-live="polite">Normal</span>
+              <button type="button" class="px-arrow" data-lobby-diff="1" aria-label="Dificultad siguiente">▶</button>
+            </div>
+            <h3 class="px-mods">Mods</h3>
+            <div class="px-pick px-mods px-box" >
+              <button type="button" class="px-arrow" data-lobby-mods="-1" aria-label="Mod anterior">◀</button>
+              <span id="az-lobby-mods" aria-live="polite">Ninguno</span>
+              <button type="button" class="px-arrow" data-lobby-mods="1" aria-label="Mod siguiente">▶</button>
+            </div>
+            <button type="button" class="px-btn px-box big" id="btn-lobby-create">Crear sala</button>
+            <div class="px-code px-box hidden" id="az-room-code-box"><strong id="az-room-code-val">AAAAAAA</strong></div>
+            <form class="px-join" id="az-room-switch-form" autocomplete="off">
+              <input type="text" class="px-box" id="az-room-switch-input" maxlength="7" placeholder="7 letras" aria-label="Código de sala de 7 letras" autocapitalize="characters" spellcheck="false" />
+              <button type="submit" class="px-btn px-box fill">Unirse</button>
+            </form>
+            <p class="px-status px-box"><i>&#xE006;</i><span id="az-lobby-state-txt" aria-live="polite">Crea o únete a una sala</span></p>
+            <button type="button" class="px-btn px-box" id="btn-copy-code" disabled>Copiar código</button>
+          </aside>
+          <aside class="px-panel px-box right">
+            <h3>Supervivientes</h3>
+            <ul class="px-crew" id="az-lobby-players"></ul>
+            <button type="button" class="px-btn px-box" id="btn-lobby-ready" disabled>Confirmar listo</button>
             <h3>Comunicación</h3>
-            <div class="az-lobby-chat" id="az-lobby-chat"></div>
-            <form class="az-lobby-chat-form" id="az-lobby-chat-form" autocomplete="off">
-              <input type="text" id="az-lobby-chat-input" maxlength="80" placeholder="Mensaje..." />
-              <button type="submit">OK</button>
+            <div class="px-chat px-box" id="az-lobby-chat" role="log"></div>
+            <form class="px-join px-say" id="az-lobby-chat-form" autocomplete="off">
+              <input type="text" class="px-box" id="az-lobby-chat-input" maxlength="80" placeholder="Mensaje..." aria-label="Mensaje" />
+              <button type="submit" class="px-btn px-box fill">OK</button>
             </form>
           </aside>
-        </div>
-
-        <footer class="az-lobby-foot">
-          <button type="button" class="az-btn danger" id="btn-lobby-leave">Abandonar</button>
-          <button type="button" class="az-btn lab-primary az-launch-btn" id="btn-lobby-start" disabled>Salir al exterior</button>
-          <input type="text" class="az-input green" id="az-lobby-name-input" maxlength="16" placeholder="Tu nombre..." title="Tu nombre de superviviente" />
+        <footer class="px-foot">
+          <button type="button" class="px-btn px-box" id="btn-lobby-leave">Abandonar</button>
+          <button type="button" class="px-btn px-box go" id="btn-lobby-start" disabled><i>▶</i><span>Salir al exterior</span></button>
+          <label class="px-name px-box">Nombre<input type="text" id="az-lobby-name-input" maxlength="16" placeholder="Tu nombre..." title="Tu nombre de superviviente" spellcheck="false" /></label>
         </footer>
       </div>
     </div>
@@ -629,7 +626,7 @@
       </div>
     </div>
     <!-- INVITE FRIENDS MODAL (AMIGOS DEL PORTAL: EN LÍNEA / TODOS) -->
-    <div class="az-overlay az-friends-overlay hidden" id="az-friends-modal" role="dialog" aria-modal="true" aria-labelledby="az-friends-title">
+    <div class="az-overlay az-friends-overlay px-skin hidden" id="az-friends-modal" role="dialog" aria-modal="true" aria-labelledby="az-friends-title">
       <div class="az-card az-friends-card">
         <div class="az-card-head">
           <div>
@@ -642,7 +639,7 @@
         <p class="az-muted" style="font-size:11px;margin:0;">Para agregar nuevos amigos, envía una solicitud por nombre exacto desde el portal.</p>
 
         <div class="az-friends-sec-head">
-          <span>🟢 En línea</span>
+          <span>En línea</span>
           <span id="az-friends-online-count">0</span>
         </div>
         <ul class="az-friends-list" id="az-friends-online-list"></ul>
@@ -665,7 +662,7 @@
     </div>
 
     <!-- DIRECT INVITE TOAST -->
-    <div class="az-invite-toast hidden" id="az-invite-toast" role="alertdialog" aria-live="assertive">
+    <div class="az-invite-toast px-skin hidden" id="az-invite-toast" role="alertdialog" aria-live="assertive">
       <span class="az-invite-toast-kicker">Invitación directa · A-Z</span>
       <p class="az-invite-toast-msg" id="az-invite-toast-msg">Un amigo te invita a su sala.</p>
       <div class="az-invite-toast-actions">
@@ -718,6 +715,6 @@
       }, 3500);
     })();
   </script>
-  <script type="module" src="cfg/az.js?v=20261231h"></script>
+  <script type="module" src="cfg/az.js?v=20270101a"></script>
 </body>
 </html>

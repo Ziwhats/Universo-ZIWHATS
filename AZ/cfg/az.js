@@ -5,7 +5,7 @@
 // campana+zumbido + número romano en fuego que viaja a la esquina inferior izquierda,
 // sin botiquín en multijugador (reanimación por compañero sin que ninguno dispare) y marcador final "Aceptar el fin".
 
-import { buildAllSprites, CHARACTER_PAL, DIRS_8, PAL } from "./az_sprites.js?v=20261231g";
+import { buildAllSprites, CHARACTER_PAL, DIRS_8, PAL } from "./az_sprites.js?v=20270101a";
 import {
   createMirafloresBuildings, createPoliceBodies, createWorldWeapons, createWorldItems, MirafloresChunkRenderer,
   drawInHouse, drawBuildingRoof, drawBuildingSouthFacade, drawBesoFrancesKiosk
@@ -19,13 +19,14 @@ import {
   createRoundsHouse, buildRoundsHouseCanvas, createMallMap, buildMallFloorCanvas,
   drawHologramWeapon, drawAmmoCrate, drawRoundsFurnitureItem, drawRubblePile
 } from "./az_rounds.js?v=20261228a";
-import { GreenLabLobby } from "./az_lobby.js?v=20261231h";
+import { GreenLabLobby, DIFFICULTIES, DIFFICULTY_IDS } from "./az_lobby.js?v=20270101a";
+import { LabScene, faceStyle } from "./az_lab.js?v=20270101a";
 import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227m";
 import {
   buildCulledOccluders, computeVisibilityPolygon, hasLightLineOfSight, renderDarkwoodLighting
 } from "./az_lighting.js?v=20261228a";
 import { AzAudioEngine } from "./az_audio.js?v=20261231g";
-import { StorySetup, CHARACTER_IDS, charName, getCharacterStats, getProfileLevel, getSavedCharacter } from "./az_story.js?v=20261231h";
+import { StorySetup, CHARACTER_IDS, charName, getCharacterStats, getProfileLevel, getSavedCharacter } from "./az_story.js?v=20270101a";
 import { COP_TALK, LESSON, MISSIONS, missionIndex, RECIPES, WAKE_TALKS } from "./az_campaign.js?v=20261231g";
 import { Minimap } from "./az_minimap.js?v=20261231g";
 import "./az_tv.js?v=20261231h"; // Estática del menú de inicio y la pantalla de carga
@@ -253,7 +254,7 @@ const elTbtnAds = document.getElementById("tbtn-ads");
 const elBleedVignette = document.getElementById("az-bleed-vignette");
 const elLobbyMusic = document.getElementById("az-lobby-music");
 const elRoundsMusic = document.getElementById("az-rounds-music");
-const elBtnLobbyMusic = document.getElementById("btn-lobby-music");
+const elLabMusicBtns = [...document.querySelectorAll("[data-lab-music]")];
 const elJoySliders = document.getElementById("az-joy-sliders");
 const elKeybindsPanel = document.getElementById("az-keybinds-panel");
 const elKeybindNote = document.getElementById("az-keybind-note");
@@ -284,7 +285,8 @@ const elStorySetup = document.getElementById("az-story-setup");
 const elMissionKicker = document.getElementById("az-mission-kicker");
 const elLobbyMapLbl = document.getElementById("az-lobby-map-lbl");
 const elLobbyRoomLbl = document.getElementById("az-lobby-room-lbl");
-const elLobbyCanvas = document.getElementById("az-lobby-canvas");
+const elLobbyDiff = document.getElementById("az-lobby-diff");
+const elLobbyMods = document.getElementById("az-lobby-mods");
 const elLobbyCount = document.getElementById("az-lobby-count");
 const elLobbyStateTxt = document.getElementById("az-lobby-state-txt");
 const elLobbyPlayers = document.getElementById("az-lobby-players");
@@ -560,9 +562,11 @@ let lobbyMusicMuted = false;
 try { lobbyMusicMuted = localStorage.getItem(STORAGE_LOBBY_MUSIC) === "0"; } catch {}
 azAudio.setMusicMuted(lobbyMusicMuted);
 function syncLobbyMusicBtn() {
-  if (!elBtnLobbyMusic) return;
-  elBtnLobbyMusic.textContent = lobbyMusicMuted ? "🔇 Música" : "🔊 Música";
-  elBtnLobbyMusic.classList.toggle("muted", lobbyMusicMuted);
+  elLabMusicBtns.forEach((b) => {
+    b.firstElementChild.textContent = lobbyMusicMuted ? "\uE005" : "\uE001";
+    b.classList.toggle("muted", lobbyMusicMuted);
+    b.setAttribute("aria-pressed", String(!lobbyMusicMuted));
+  });
 }
 function startLobbyMusic() {
   syncLobbyMusicBtn();
@@ -572,14 +576,12 @@ function stopLobbyMusic() { azAudio.stopMenuMusic(false); }
 function startRoundsMusic() { azAudio.startRoundsMusic(); }
 function stopRoundsMusic() { azAudio.stopRoundsMusic(true); }
 
-if (elBtnLobbyMusic) {
-  elBtnLobbyMusic.addEventListener("click", () => {
-    lobbyMusicMuted = !lobbyMusicMuted;
-    try { localStorage.setItem(STORAGE_LOBBY_MUSIC, lobbyMusicMuted ? "0" : "1"); } catch {}
-    syncLobbyMusicBtn();
-    azAudio.setMusicMuted(lobbyMusicMuted);
-  });
-}
+elLabMusicBtns.forEach((b) => b.addEventListener("click", () => {
+  lobbyMusicMuted = !lobbyMusicMuted;
+  try { localStorage.setItem(STORAGE_LOBBY_MUSIC, lobbyMusicMuted ? "0" : "1"); } catch {}
+  syncLobbyMusicBtn();
+  azAudio.setMusicMuted(lobbyMusicMuted);
+}));
 syncLobbyMusicBtn();
 const unlockAudioOnce = () => {
   ensureAudio();
@@ -927,17 +929,49 @@ const sunMotes = Array.from({ length: 28 }, () => ({
 }));
 
 // ---- LOBBY Y SINCRONIZACIÓN REAL DE RED ----
-const roundsLobby = elLobbyCanvas ? new GreenLabLobby(elLobbyCanvas, {
-  onUpdate: ({ inRoom, roomCode, netStatus, mapId, players, chatLog }) => {
+// Lista de supervivientes y chat: iguales en las dos salas (los nombres van como texto, nunca como HTML)
+function paintCrew(list, players, max, faceOf) {
+  if (!list) return;
+  list.textContent = "";
+  const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; };
+  for (let i = 0; i < max; i++) {
+    const p = players[i], li = el("li", p ? (p.isLocal ? "me px-box" : `px-box${p.ready ? " ok" : ""}`) : "empty");
+    if (!p) li.append(el("span", "", `EXP 0${i + 1} · Vacía`), el("b", "", "+"));
+    else {
+      if (p.isLocal) {
+        const face = el("i", "px-face");
+        face.style.cssText = faceStyle(faceOf(p));
+        li.append(face);
+      }
+      li.append(el("span", "", p.name));
+      if (p.isLocal) li.append(el("em", "", "(tú)"));
+      li.append(el("b", "", p.tag || (p.isLocal ? (p.ready ? "Listo" : "Espera") : (p.ready ? "OK" : "..."))));
+    }
+    list.appendChild(li);
+  }
+}
+function paintChat(box, lines) {
+  if (!box) return;
+  box.textContent = "";
+  lines.forEach((line) => { const d = document.createElement("div"); d.textContent = line; box.appendChild(d); });
+  box.scrollTop = box.scrollHeight;
+}
+const roundsScene = elLobbyScreen ? new LabScene(elLobbyScreen, { onArrow: (dir) => roundsLobby.cycleSuit(dir) }) : null;
+const roundsLobby = roundsScene ? new GreenLabLobby(roundsScene, {
+  onUpdate: ({ inRoom, roomCode, netStatus, mapId, difficulty, players, chatLog }) => {
     currentRoomCode = roomCode || "";
     lobbyRoster = players.slice();
     if (mapId) selectedMpMap = mapId === "mall" ? "mall" : "mansion";
-    if (elLobbyMapLbl) elLobbyMapLbl.textContent = selectedMpMap === "mall" ? "Centro comercial" : "La mansión";
+    if (elLobbyMapLbl) elLobbyMapLbl.textContent = selectedMpMap === "mall" ? "C.Comercial" : "La mansión";
     document.querySelectorAll("[data-mp-map]").forEach((b) => b.classList.toggle("active", b.dataset.mpMap === selectedMpMap));
     const me = players.find((p) => p.isLocal);
     if (elLobbyRoomLbl) elLobbyRoomLbl.textContent = inRoom ? roomCode : "Sin sala";
-    if (elLobbyCount) elLobbyCount.textContent = `${players.length} / 4 CÁPSULAS`;
+    if (elLobbyCount) elLobbyCount.firstElementChild.textContent = `${players.length}/4`;
+    if (elLobbyDiff) elLobbyDiff.textContent = DIFFICULTIES[difficulty].name;
     if (elRoomCodeBox) elRoomCodeBox.classList.toggle("hidden", !inRoom);
+    if (elBtnLobbyCreate) elBtnLobbyCreate.classList.toggle("hidden", inRoom);
+    if (elBtnCopyCode) elBtnCopyCode.disabled = !inRoom;
+    document.querySelectorAll("#az-lobby-screen [data-lab-mode]").forEach((b) => { b.disabled = inRoom; });
     if (elRoomCodeVal && inRoom) elRoomCodeVal.textContent = roomCode;
     if (elBtnLobbyReady) {
       elBtnLobbyReady.disabled = !inRoom;
@@ -953,30 +987,8 @@ const roundsLobby = elLobbyCanvas ? new GreenLabLobby(elLobbyCanvas, {
       else if (players.filter((p) => p.ready).length === players.length) elLobbyStateTxt.textContent = "Todos listos";
       else elLobbyStateTxt.textContent = `${players.filter((p) => p.ready).length}/${players.length} listos`;
     }
-    if (elLobbyPlayers) {
-      elLobbyPlayers.innerHTML = "";
-      for (let i = 0; i < 4; i++) {
-        const p = players[i];
-        const li = document.createElement("li");
-        if (p) {
-          const rTag = p.ready ? `<span class="az-ready-tag ok">LISTO</span>` : `<span class="az-ready-tag wait">ESPERA</span>`;
-          li.innerHTML = `<span>${p.name}${p.isLocal ? " (tú)" : ""}</span>${rTag}`;
-        } else {
-          li.className = "empty";
-          li.innerHTML = `<span>EXP 0${i + 1} · Vacía</span><span>○</span>`;
-        }
-        elLobbyPlayers.appendChild(li);
-      }
-    }
-    if (elLobbyChat) {
-      elLobbyChat.innerHTML = "";
-      chatLog.forEach((line) => {
-        const div = document.createElement("div");
-        div.textContent = line;
-        elLobbyChat.appendChild(div);
-      });
-      elLobbyChat.scrollTop = elLobbyChat.scrollHeight;
-    }
+    paintCrew(elLobbyPlayers, players, 4, (p) => p.suit);
+    paintChat(elLobbyChat, chatLog);
   },
   onLightStep: () => {
     // El sonido de apagado se reproduce con SHUTDOWN.mp3 al iniciar la animación.
@@ -993,8 +1005,9 @@ const roundsLobby = elLobbyCanvas ? new GreenLabLobby(elLobbyCanvas, {
 
 // Sala de Supervivencia (2 jugadores, un personaje cada uno). Sus códigos no se mezclan con los de rondas.
 const storyLobby = new GreenLabLobby(null, {
-  onUpdate: ({ players }) => {
+  onUpdate: ({ players, chatLog }) => {
     if (lobby !== storyLobby) return;
+    paintChat(document.getElementById("az-st-chat"), chatLog);
     lobbyRoster = players.slice();
     if (coop && players.length < 2) { onCoopPeerLost(); return; }
     if (storySetup) storySetup.renderRoom();
@@ -1021,7 +1034,7 @@ function useRoundsLobby() {
   if (lobby === storyLobby) storyLobby.leave();
   lobby = roundsLobby;
 }
-window.addEventListener("pagehide", () => { if (storyLobby.inRoom) storyLobby.leave(); });
+window.addEventListener("pagehide", () => { [storyLobby, roundsLobby].forEach((l) => { if (l && l.inRoom) l.leave(); }); });
 
 function pickAmmoDropKind() {
   const entries = Object.values(AMMO_DROP_DEFS);
@@ -1314,6 +1327,7 @@ function handleGamePacket(msg) {
     remotePeers[msg.id] = {
       id: msg.id,
       name: msg.name || existing?.name || "Aliado",
+      suit: existing?.suit ?? lobbyRoster.find((p) => p.id === msg.id)?.suit ?? 0,
       tint: msg.tint ?? existing?.tint ?? (Object.keys(remotePeers).length + 1),
       x: msg.x, y: msg.y, floor: msg.fl || 0, aimAngle: msg.aimAngle, dir: msg.dir,
       walkTime: msg.walkTime || 0, running: !!msg.running, moving: !!msg.moving,
@@ -2388,12 +2402,13 @@ function getRoundsSpawnPoints() {
   if (byId.d_bodega?.open || byId.d_com_bod?.open) pts.push({ x: 2860, y: 1320, floor: 0 }, { x: 2420, y: 660, floor: 0 });
   return pts;
 }
+function roundsDifficulty() { return DIFFICULTIES[roundsLobby?.difficulty] || DIFFICULTIES.normal; }
 function queueRound(n) {
   roundNum = n;
   if (gameMode === "rounds" && player.dead) respawnLocalForNextRound();
   spawnQueue = [];
   const totalPlayers = Math.max(1, Object.keys(remotePeers).length + 1);
-  const normalCount = Math.max(6, 5 + n * 3 + (totalPlayers - 1) * 3);
+  const normalCount = Math.max(6, Math.round((5 + n * 3 + (totalPlayers - 1) * 3) * roundsDifficulty().count));
   for (let i = 0; i < normalCount; i++) spawnQueue.push("normal");
   // ¡Rondas 1 y 2 SOLO zombies normales y NINGUNO corre! Especiales entran gradualmente desde la ronda 3.
   const specTypes = ["crawler", "horned", "flayed"];
@@ -2452,7 +2467,8 @@ function getUnlockedRoundsRooms() {
 }
 function spawnRoundZombie(type) {
   const cfg = ZOMBIE_TYPES[type];
-  const hpMult = 1 + (roundNum - 1) * 0.35;
+  const diff = roundsDifficulty();
+  const hpMult = (1 + (roundNum - 1) * 0.35) * diff.hp;
   const normalMaxHp = Math.ceil(ZOMBIE_TYPES.normal.hp * hpMult);
   // Demonio Errático: MITAD de vida que un zombie normal y SIEMPRE corre al DOBLE de velocidad!
   const maxHp = type === "demon"
@@ -2460,7 +2476,7 @@ function spawnRoundZombie(type) {
     : Math.ceil(cfg.hp * hpMult);
   // ¡Rondas 1 y 2: NINGUNO corre! Rondas 3–5: pocos corren. Después de la ronda 5 (R6+): TODOS corren.
   const runnerChance = roundNum <= 2 ? 0 : (roundNum > 5 ? 1.0 : ([0, 0, 0.14, 0.22, 0.30][roundNum - 1] ?? 0.30));
-  const isRunner = type === "demon" ? true : (Math.random() < runnerChance);
+  const isRunner = type === "demon" ? true : (Math.random() < runnerChance * diff.run);
   // ¡Velocidad discreta: SOLO caminan o corren!
   const fixedSpeed = type === "demon" ? (ZOMBIE_TYPES.normal.mpRun * 2) : (isRunner ? (cfg.mpRun || 112) : (cfg.mpWalk || 50));
   if (type === "boss") {
@@ -3901,7 +3917,7 @@ function startRoundsGame(withWakeBlink = false) {
   const now = performance.now();
   lobbyRoster.filter((p) => !p.isLocal).forEach((p, idx) => {
     remotePeers[p.id] = {
-      id: p.id, name: p.name, tint: p.tint || (idx + 1),
+      id: p.id, name: p.name, suit: p.suit, tint: p.tint || (idx + 1),
       x: spawnX + (idx % 2 === 0 ? -48 : 48), y: spawnY + (idx >= 2 ? 42 : 0), floor: 0,
       aimAngle: -Math.PI / 2, dir: "up", walkTime: 0, running: false, moving: false,
       downed: false, revivingId: null, reviveProg: 0, muzzleTimer: 0, points: 0, kills: 0, lastSeen: now
@@ -4127,6 +4143,7 @@ function launchRoundsSequence(broadcast = true) {
       elLobbyScreen.classList.remove("cinematic");
     }
     showRandomLoadingScreen(() => {
+      (roundsLobby ? roundsLobby.players : []).forEach((p) => sprites.suit(p.suit));
       startRoundsGame(true);
       if (elBtnLobbyStart) elBtnLobbyStart.disabled = false;
       launchingMatch = false;
@@ -5043,7 +5060,7 @@ document.querySelectorAll("[data-mp-map]").forEach((btn) => {
   btn.addEventListener("click", () => {
     const id = btn.dataset.mpMap === "mall" ? "mall" : "mansion";
     selectedMpMap = id;
-    if (elLobbyMapLbl) elLobbyMapLbl.textContent = id === "mall" ? "Centro comercial" : "La mansión";
+    if (elLobbyMapLbl) elLobbyMapLbl.textContent = id === "mall" ? "C.Comercial" : "La mansión";
     document.querySelectorAll("[data-mp-map]").forEach((b) => b.classList.toggle("active", b.dataset.mpMap === id));
     if (lobby) lobby.setMap(id);
   });
@@ -5058,17 +5075,46 @@ storySetup = new StorySetup(elStorySetup, storyLobby, {
     stopLobbyMusic();
     showStoryLoadingScreen();
   },
+  setName: (name) => {
+    survivorName = name.trim().slice(0, 16) || "Superviviente";
+    try { localStorage.setItem(STORAGE_SURV, survivorName); } catch {}
+    if (storyLobby.inRoom) storyLobby.setLocalName(survivorName);
+  },
+  paintCrew,
   onStart: () => { ensureAudio(); startCoopAsHost(); },
-  onClose: () => goToStartScreen(),
-  onSettings: () => openJoyModal(true),
-  onFullscreen: () => { ensureAudio(); toggleFullscreen(); }
+  onClose: () => goToStartScreen()
 });
-if (elBtnStartSolo) elBtnStartSolo.addEventListener("click", () => {
+document.querySelectorAll("[data-lab-settings]").forEach((b) => b.addEventListener("click", () => openJoyModal(true)));
+document.querySelectorAll("[data-lab-full]").forEach((b) => b.addEventListener("click", () => { ensureAudio(); toggleFullscreen(); }));
+document.querySelectorAll("[data-tab-btn]").forEach((b) => b.addEventListener("click", () => {
+  const root = b.closest(".px-lab");
+  root.dataset.tab = b.dataset.tabBtn;
+  root.querySelectorAll("[data-tab-btn]").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+}));
+function openSurvivalLab() {
   ensureAudio();
   if (elStartScreen) elStartScreen.classList.add("hidden");
   lobby = storyLobby;
   storySetup.open();
-});
+}
+// El selector MODO pasa de una sala a la otra (solo sin sala abierta)
+document.querySelectorAll("[data-lab-mode]").forEach((b) => b.addEventListener("click", () => {
+  const toRounds = !elStorySetup.classList.contains("hidden");
+  goToStartScreen();
+  if (toRounds) elBtnStartMp.click();
+  else openSurvivalLab();
+}));
+document.querySelectorAll("[data-lobby-diff]").forEach((b) => b.addEventListener("click", () => {
+  const i = DIFFICULTY_IDS.indexOf(roundsLobby.difficulty), n = DIFFICULTY_IDS.length;
+  roundsLobby.setDifficulty(DIFFICULTY_IDS[(i + Number(b.dataset.lobbyDiff) + n) % n]);
+}));
+const LOBBY_MODS = ["Ninguno", "En mantenimiento"];
+let lobbyMod = 0;
+document.querySelectorAll("[data-lobby-mods]").forEach((b) => b.addEventListener("click", () => {
+  lobbyMod = (lobbyMod + 1) % LOBBY_MODS.length;
+  elLobbyMods.textContent = LOBBY_MODS[lobbyMod];
+}));
+if (elBtnStartSolo) elBtnStartSolo.addEventListener("click", openSurvivalLab);
 if (elBtnStartCtrl) elBtnStartCtrl.addEventListener("click", () => applyControlMode(controlMode === "joystick" ? "keyboard" : "joystick"));
 if (elBtnStartMp) elBtnStartMp.addEventListener("click", () => {
   ensureAudio();
@@ -5096,7 +5142,7 @@ if (elBtnCopyCode) elBtnCopyCode.addEventListener("click", () => {
     navigator.clipboard.writeText(code).catch(() => {});
   }
   elBtnCopyCode.textContent = "¡Copiado!";
-  setTimeout(() => { if (elBtnCopyCode) elBtnCopyCode.textContent = "Copiar"; }, 1400);
+  setTimeout(() => { if (elBtnCopyCode) elBtnCopyCode.textContent = "Copiar código"; }, 1400);
 });
 if (elRoomSwitchForm) elRoomSwitchForm.addEventListener("submit", (e) => {
   e.preventDefault();
@@ -7131,7 +7177,7 @@ function render(now) {
     const badge = BADGE_COLORS[(sm.tint || 1) % BADGE_COLORS.length];
     drawables.push({ y: sm.y, draw: () => {
       ctx.fillStyle = "rgba(6,5,16,0.55)"; ctx.fillRect(sx - 14, sy - 4, 28, 7);
-      const body = (coop && sprites.players[sm.char]) || sprites.player;
+      const body = (coop && sprites.players[sm.char]) || sprites.suit(sm.suit);
       const pSet = body[sm.dir] || body.right;
       const frame = sm.running
         ? pSet.run[Math.abs(Math.floor(sm.walkTime)) % 4]
@@ -7165,7 +7211,7 @@ function render(now) {
     const introLie = getSoloIntroLieFactor();
     const introFrozenHideWep = introLie > 0.15;
     if (facingUp && !player.downed && !player.dead && !introFrozenHideWep) drawWeapon(ctx, psx, psy, player.aimAngle, player.muzzleTimer > 0, wCol, player.reloading, reloadProg, true);
-    const body = (gameMode === "solo" && sprites.players[playerChar]) || sprites.player;
+    const body = (gameMode === "solo" && sprites.players[playerChar]) || sprites.suit(roundsLobby?.localSuit);
     const pSet = body[player.dir] || body.right;
     const frame = player.running
       ? pSet.run[Math.abs(Math.floor(player.walkTime)) % 4]
@@ -7695,7 +7741,7 @@ function joinInvitedRoomDirect(roomCode, mapId) {
   showGameHUD(false);
   gameMode = "lobby";
   if (elLobbyNameInput) elLobbyNameInput.value = survivorName;
-  if (elLobbyMapLbl) elLobbyMapLbl.textContent = cleanMap === "mall" ? "Centro comercial" : "La mansión";
+  if (elLobbyMapLbl) elLobbyMapLbl.textContent = cleanMap === "mall" ? "C.Comercial" : "La mansión";
   document.querySelectorAll("[data-mp-map]").forEach((b) => b.classList.toggle("active", b.dataset.mpMap === cleanMap));
   if (elLobbyScreen) elLobbyScreen.classList.remove("hidden", "cinematic");
   stopRoundsMusic();
@@ -7745,9 +7791,9 @@ function renderAzFriendsUI(state) {
     elAzFriendsBadge.classList.toggle("hidden", onlineArr.length === 0);
   }
   if (elAzFriendsNetStatus) {
-    if (state.onlineReady) elAzFriendsNetStatus.textContent = "🟢 Online + local activo";
-    else if (state.peerConnecting) elAzFriendsNetStatus.textContent = "⏳ Conectando online...";
-    else elAzFriendsNetStatus.textContent = "🟡 Canal local activo";
+    if (state.onlineReady) elAzFriendsNetStatus.textContent = "Online + local activo";
+    else if (state.peerConnecting) elAzFriendsNetStatus.textContent = "Conectando online...";
+    else elAzFriendsNetStatus.textContent = "Canal local activo";
   }
   if (elBtnAzFriendsOnline) {
     elBtnAzFriendsOnline.classList.toggle("hidden", !!state.onlineReady);

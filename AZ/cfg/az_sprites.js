@@ -466,7 +466,7 @@ function drawPlayerHuman124(g, dir, mode, phase) {
     R(g, cx - 7, shoulderY - 3, 14, 4, PAL.scarfM);
     R(g, cx - 5, shoulderY - 3, 8, 2, PAL.scarfL);
     const sw = Math.max(8, Math.abs(scarfTail) + 8);
-    limb(g, cx - 6, shoulderY, cx - 8 - sw, shoulderY + 8 + (mode === "run" ? -3 : 4), 5, PAL.scarfM, PAL.scarfL, PAL.scarfD);
+    if (suit === null && !outfit) limb(g, cx - 6, shoulderY, cx - 8 - sw, shoulderY + 8 + (mode === "run" ? -3 : 4), 5, PAL.scarfM, PAL.scarfL, PAL.scarfD);
 
     // Brazo delantero
     limb(g, cx + 1, shoulderY + 3, cx + 3 + armSwL, shoulderY + 19, 8, PAL.jacketM, PAL.jacketH, PAL.jacketD);
@@ -474,6 +474,7 @@ function drawPlayerHuman124(g, dir, mode, phase) {
     R(g, cx + 6 + armSwL * 0.7, shoulderY + 26, 6, 6, PAL.outline);
     R(g, cx + 7 + armSwL * 0.7, shoulderY + 27, 4, 4, PAL.skinM);
 
+    if (suit !== null) { drawSuit(g, cx, shoulderY, hipY, headY, "side"); g.restore(); return; }
     if (outfit) drawOutfit(g, cx, shoulderY, hipY, false, true, armSwL, armSwR);
     // Cabeza humana + corte honguito
     drawHumanHead(g, cx + 1, headY, true, false, false, false, false);
@@ -534,18 +535,24 @@ function drawPlayerHuman124(g, dir, mode, phase) {
     R(g, cx - 11, shoulderY - 4, 22, 6, PAL.outline);
     R(g, cx - 9, shoulderY - 3, 18, 4, PAL.scarfM);
     R(g, cx - 8, shoulderY - 3, 11, 2, PAL.scarfL);
-    if (!isUp && !isUpDiag) {
+    if (!isUp && !isUpDiag && suit === null && !outfit) {
       R(g, cx + 2 + Math.round(scarfTail * 0.4), shoulderY + 1, 7, 13, PAL.outline);
       R(g, cx + 3 + Math.round(scarfTail * 0.4), shoulderY + 2, 5, 11, PAL.scarfM);
       R(g, cx + 3 + Math.round(scarfTail * 0.4), shoulderY + 2, 2, 9, PAL.scarfL);
     }
 
+    if (suit !== null) { drawSuit(g, cx, shoulderY, hipY, headY, isUp || isUpDiag ? "back" : isDownDiag ? "diag" : "front"); g.restore(); return; }
     if (outfit) drawOutfit(g, cx, shoulderY, hipY, !isUp && !isUpDiag, false, armSwL, armSwR);
     drawHumanHead(g, cx, headY, false, isUp, isDownDiag, isUpDiag, false);
     drawHumanBowlCut(g, cx, headY, false, isUp, isUpDiag, isDownDiag);
     if (outfit) {
       drawMessyHair(g, cx, headY);
-      if (!isUp && !isUpDiag) [[-8, 4], [-5, 2], [-2, 4], [2, 2], [5, 4], [7, 3]].forEach(([x, h]) => R(g, cx + x, headY - 4, 2, h, PAL.hairM));
+      if (outfit === "jose" && !isUp && !isUpDiag) R(g, cx - 2 + (isDownDiag ? 2 : 0), headY + 1, 4, 2, "#e8efe0");
+      if (!isUp && !isUpDiag) {
+        [[-8, 4], [-5, 1], [-2, 2], [2, 1], [5, 2], [7, 3]].forEach(([x, h]) => R(g, cx + x, headY - 4, 2, h, PAL.hairM));
+        const ex = cx + (isDownDiag ? 2 : 0);
+        [-5, 2].forEach((x) => { R(g, ex + x, headY - 1, 3, 2, PAL.eye); R(g, ex + x + 1, headY - 1, 1, 1, PAL.eyeGlint); });
+      }
     }
   }
   g.restore();
@@ -1004,6 +1011,88 @@ export const CHARACTER_PAL = {
     bootD: "#6e6e66", bootM: "#b9b9ae", bootH: "#e2e2d8"
   }
 };
+// Trajes de las rondas (mismo orden que en az_lab.js): químico, buzo, astronauta y minero.
+// La "piel" del cuerpo es el guante; la cara se dibuja dentro del casco.
+const SUIT_PAL = [
+  { h: "#ecdc55", m: "#c6a52b", d: "#7a6118", glove: "#2b3a30", gloveD: "#141d18", boot: "#3d5044", bootM: "#25332b", belt: "#1d2822", band: "#dff3c8" },
+  { h: "#7fa763", m: "#4d7040", d: "#293f25", glove: "#4a4426", gloveD: "#262312", boot: "#6b6236", bootM: "#3d371d", belt: "#38331c", band: "#7f9a80" },
+  { h: "#f4f9ee", m: "#c3d0c2", d: "#7f9087", glove: "#2f8270", gloveD: "#1b4d43", boot: "#64c3a8", bootM: "#2f8270", belt: "#2f8270", band: "#a5512a" },
+  { h: "#e0a445", m: "#ab6c22", d: "#623c12", glove: "#2b3a30", gloveD: "#141d18", boot: "#3d5044", bootM: "#25332b", belt: "#1d2822", band: "#dff3c8" }
+];
+const suitColors = (s) => ({
+  jacketH: s.h, jacketM: s.m, jacketD: s.d, jacketRim: s.h, scarfL: s.h, scarfM: s.m, scarfD: s.d, shirt: s.d,
+  pantsH: s.h, pantsM: s.m, pantsD: s.d, bootD: s.gloveD, bootM: s.bootM, bootH: s.boot,
+  skinL: s.glove, skinM: s.glove, skinD: s.gloveD, packD: "#1a231e", packM: "#35463b", packH: "#62796a"
+});
+let suit = null; // Índice del traje que se está dibujando
+function disc(g, cx, cy, rx, ry, c) {
+  for (let y = -Math.floor(ry); y <= ry; y++) {
+    const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry))));
+    if (w > 0) R(g, cx - w, cy + y, w * 2, 1, c);
+  }
+}
+function drawSuit(g, cx, shoulderY, hipY, headY, view) {
+  const s = SUIT_PAL[suit], O = PAL.outline, face = "#c98f5f", faceD = "#8d5b38";
+  const front = view === "front" || view === "diag", f = view === "diag" ? 3 : view === "side" ? 6 : 0;
+  // Cinturón y franjas
+  if (view === "side") R(g, cx - 7, hipY - 4, 14, 4, s.belt);
+  else {
+    R(g, cx - 10, hipY - 4, 20, 4, s.belt);
+    [-14, 3].forEach((x) => R(g, cx + x + 1, hipY + 21, 9, 2, s.band));
+    [-22, 15].forEach((x) => R(g, cx + x, shoulderY + 9, 7, 2, s.band));
+  }
+  if (front) {
+    R(g, cx - 2, hipY - 4, 4, 4, "#a9c49a");
+    const px = cx + f * 0.6 + (suit === 1 || suit === 3 ? -4 : 1), py = shoulderY + 6;
+    if (suit === 1) { R(g, cx - 8, shoulderY + 3, 17, 19, s.d); R(g, cx - 7, shoulderY + 4, 15, 17, "#6c8a70"); }
+    if (suit === 3) { R(g, cx - 9, shoulderY, 3, 27, s.belt); R(g, cx + 6, shoulderY, 3, 27, s.belt); R(g, cx - 9, shoulderY + 19, 18, 2, s.belt); }
+    if (suit === 2) { R(g, cx - 10, shoulderY + 18, 20, 2, s.band); R(g, cx - 1, shoulderY + 2, 2, 26, s.h); }
+    if (suit === 0) { R(g, cx - 10, shoulderY + 7, 6, 7, s.belt); R(g, cx - 9, shoulderY + 8, 4, 3, "#7df05a"); }
+    // Símbolo de radiación
+    R(g, px, py, 9, 9, O); R(g, px + 1, py + 1, 7, 7, "#e6d437");
+    R(g, px + 2, py + 2, 2, 2, O); R(g, px + 5, py + 2, 2, 2, O); R(g, px + 4, py + 4, 1, 1, O); R(g, px + 3, py + 6, 3, 1, O);
+  } else if (view === "back") { // Tanques de aire
+    [-7, 1].forEach((x) => { R(g, cx + x, shoulderY + 1, 7, 25, O); R(g, cx + x + 1, shoulderY + 2, 5, 23, "#4f6a58"); R(g, cx + x + 1, shoulderY + 2, 2, 23, "#8aa68f"); });
+  }
+  // Casco o capucha
+  const cy = headY - 1, round = suit === 1, rx = round ? 14 : 12, ry = round ? 14 : 14;
+  disc(g, cx, cy, rx + 1, ry + 1, O);
+  R(g, cx - 9, cy + 8, 18, 9, O);
+  disc(g, cx, cy, rx, ry, s.d); R(g, cx - 8, cy + 9, 16, 7, s.d);
+  disc(g, cx - 2, cy - 1, rx - 2, ry - 1, s.m); R(g, cx - 8, cy + 9, 11, 6, s.m);
+  disc(g, cx - 5, cy - 6, 4, 5, s.h);
+  if (view === "back") {
+    R(g, cx - 1, cy - 13, 2, 26, s.d);
+    return;
+  }
+  g.save();
+  g.beginPath(); g.rect(cx - 16, cy - 18, 16 + (view === "side" ? 15 : 17), 44); g.clip();
+  const x = cx + f;
+  const eyes = (y) => { R(g, x - 4, y, 3, 2, O); R(g, x + 2, y, 3, 2, O); R(g, x - 3, y, 1, 1, PAL.eyeGlint); R(g, x + 3, y, 1, 1, PAL.eyeGlint); };
+  const filter = (a, b) => { disc(g, a, b, 4, 4, O); disc(g, a, b, 3, 3, "#3b4b40"); R(g, a - 1, b - 1, 2, 2, "#8aa68f"); };
+  if (suit === 0) {
+    R(g, x - 9, cy - 8, 18, 15, O); R(g, x - 8, cy - 7, 16, 13, "#33443a"); R(g, x - 7, cy - 6, 14, 11, "#244a42");
+    R(g, x - 5, cy - 6, 11, 10, face); R(g, x + 3, cy - 4, 3, 8, faceD); R(g, x - 5, cy - 6, 11, 3, "#3d2a1a"); eyes(cy - 1);
+    R(g, x - 7, cy - 6, 2, 4, "#bfe9cf");
+    R(g, x - 4, cy + 3, 8, 8, O); R(g, x - 3, cy + 4, 6, 6, "#4a5f50"); R(g, x - 3, cy + 6, 6, 1, "#8aa68f"); R(g, x - 3, cy + 8, 6, 1, "#8aa68f");
+    filter(x - 6, cy + 8); filter(x + 6, cy + 8);
+  } else if (suit === 1) {
+    disc(g, x, cy, 11, 11, O); disc(g, x, cy, 10, 10, "#a8934a"); disc(g, x, cy, 8, 8, O); disc(g, x, cy, 7, 7, "#2c5a4b");
+    R(g, x - 5, cy - 3, 10, 7, face); R(g, x + 2, cy - 3, 3, 7, faceD); R(g, x - 4, cy - 6, 8, 3, "#3d2a1a"); eyes(cy - 1); R(g, x - 2, cy + 3, 4, 1, faceD);
+    R(g, x - 6, cy - 5, 2, 4, "#bfe9cf");
+  } else if (suit === 2) {
+    disc(g, x - f * 0.4, cy, 10, 12, O); disc(g, x - f * 0.4, cy, 9, 11, "#3f8270");
+    R(g, x - 5, cy - 5, 10, 11, face); R(g, x + 2, cy - 4, 3, 10, faceD); R(g, x - 5, cy - 7, 10, 3, "#22302a"); eyes(cy - 1); R(g, x - 2, cy + 4, 4, 1, "#70402a");
+    R(g, x - 7, cy - 6, 2, 5, "#d5f5e2"); R(g, cx - 8, cy + 13, 16, 2, s.band);
+  } else {
+    disc(g, x, cy + 1, 10, 11, O); disc(g, x, cy + 1, 9, 10, "#26332b");
+    [-5, 4].forEach((a) => { disc(g, x + a, cy - 3, 4, 4, O); disc(g, x + a, cy - 3, 3, 3, "#58c77c"); R(g, x + a - 2, cy - 5, 2, 2, "#d5f5e2"); });
+    R(g, x - 4, cy + 3, 7, 9, O); R(g, x - 3, cy + 4, 5, 7, "#7f9a80"); R(g, x - 3, cy + 6, 5, 1, "#3b4b40"); R(g, x - 3, cy + 8, 5, 1, "#3b4b40");
+    filter(x - 7, cy + 7); filter(x + 6, cy + 7);
+  }
+  g.restore();
+}
+
 let outfit = null; // Personaje que se está dibujando: agrega sus detalles propios
 // Mechones despeinados sobre el corte base
 function drawMessyHair(g, cx, cy) {
@@ -1033,10 +1122,14 @@ function drawOutfit(g, cx, shoulderY, hipY, front, side, swL, swR) {
       R(g, cx + 2, shoulderY + 9, 2, 3, band); R(g, cx + 5, shoulderY + 7, 2, 5, band); R(g, cx - 6, shoulderY + 10, 12, 1, band);
     }
   }
+  if (front) { // Cinturón con hebilla y, en Jose, la bandita de la nariz
+    R(g, cx - 10, hipY - 4, 20, 4, "#1c2620"); R(g, cx - 2, hipY - 4, 4, 4, "#a9c49a");
+  }
   if (front) { R(g, cx + 5, hipY + 1, 1, 5, "#aab3ba"); R(g, cx + 6, hipY + 6, 4, 1, "#aab3ba"); } // Cadena del pantalón
 }
-function buildPlayerSet(colors = {}, who = null, dirs = DIRS_8) {
+function buildPlayerSet(colors = {}, who = null, dirs = DIRS_8, suitIdx = null) {
   outfit = who;
+  suit = suitIdx;
   const base = { ...PAL };
   Object.assign(PAL, colors);
   const player = {};
@@ -1053,10 +1146,12 @@ function buildPlayerSet(colors = {}, who = null, dirs = DIRS_8) {
   }
   Object.assign(PAL, base);
   outfit = null;
+  suit = null;
   return player;
 }
 
 export function buildAllSprites() {
+  const suits = [];
   const players = { gabo: buildPlayerSet(CHARACTER_PAL.gabo, "gabo"), jose: buildPlayerSet(CHARACTER_PAL.jose, "jose") };
 
   const classic = { sleep: null };
@@ -1082,7 +1177,11 @@ export function buildAllSprites() {
   };
 
   return {
-    player: buildPlayerSet(), // Aspecto de las rondas multijugador
+    // Traje de cada jugador en las rondas: se dibuja la primera vez que se usa
+    suit(i) {
+      const k = SUIT_PAL[i] ? i : 0;
+      return suits[k] || (suits[k] = buildPlayerSet(suitColors(SUIT_PAL[k]), null, DIRS_8, k));
+    },
     players,
     cop: buildPlayerSet({ ...CHARACTER_PAL.jose, jacketH: "#4a78b0", jacketM: "#274f80", jacketD: "#152d4a", jacketRim: "#8db4e0", scarfL: "#1c3350", scarfM: "#152840", scarfD: "#0f1d30", shirt: "#274f80", pantsH: "#33405a", pantsM: "#1e283c", pantsD: "#121a28" }, "cop", ["down"]), // Policía del Parque Kennedy
     classic,

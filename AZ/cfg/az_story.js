@@ -1,10 +1,12 @@
 // ============================================================================
-// A-Z · SUPERVIVENCIA: LABORATORIO DE SELECCIÓN (1 O 2 JUGADORES)
+// A-Z · SUPERVIVENCIA: SALA DE GABO Y JOSE (1 O 2 JUGADORES)
 // ----------------------------------------------------------------------------
-// Una sola pantalla: se elige cápsula (Gabo o Jose), skin y modo de juego.
+// Una sola pantalla: se elige personaje y skin, y se juega solo o en sala.
 //   data-state="pick" -> eligiendo     data-state="room" -> dentro de una sala
-// Aquí solo vive la pantalla; el juego en red está en az.js y la sala en az_lobby.js.
+// El dibujo es la misma escena de las rondas (az_lab.js); el juego en red está en az.js
+// y la sala en az_lobby.js.
 // ============================================================================
+import { LabScene, SPRITE_OF, drawWheel } from "./az_lab.js?v=20270101a";
 
 // Estadísticas de nivel 1. Aquí se ajusta el equilibrio entre personajes:
 //   salud / energia -> puntos reales      defensa -> reduce el daño (ver getCharacterStats)
@@ -65,12 +67,6 @@ export const SKINS = [
   { name: "Skin 4", ready: false }
 ];
 
-const MODES = [
-  { id: "create", name: "Crear sala", action: "Crear partida", hint: "Invita a un compañero con un código" },
-  { id: "join", name: "Unirse a sala", action: "Unirse a partida", hint: "Escribe el código de tu compañero" },
-  { id: "solo", name: "Jugar solo", action: "Iniciar solo", hint: "Un jugador, sin sala" }
-];
-
 const STORAGE_CHAR = "ziwhats_az_character";
 const STORAGE_EXP = "ziwhats_exp_v1"; // Experiencia del perfil del portal
 
@@ -84,48 +80,49 @@ export function getSavedCharacter() {
 export function charName(id) { return (CHARACTERS[id] || CHARACTERS.gabo).name; }
 
 export class StorySetup {
-  // cb: { getName, onSolo(charId), onStart(), onClose(), onSettings(), onFullscreen() }
+  // cb: { getName, setName(name), paintCrew(...), onSolo(charId), onStart(), onClose() }
   constructor(root, lobby, cb) {
     this.root = root;
     this.lobby = lobby;
     this.cb = cb;
     this.char = getSavedCharacter();
     this.skin = { gabo: 0, jose: 0 };
-    this.mode = 0;
+    this.hint = "";
     this.hadPartner = false;
     this.spinning = false; // Sorteo de personajes en curso
     this.spinTimers = [];
-    const $ = (id) => document.getElementById(id);
+    this.light = { gabo: 0.3, jose: 0.3 };
+    const $ = (id) => document.getElementById(`az-st-${id}`);
     this.el = {
-      title: $("az-lab-title"), sub: $("az-lab-sub"),
-      go: $("az-lab-go"), goTxt: $("az-lab-go-txt"), back: $("az-lab-back-txt"),
-      roulette: $("az-lab-roulette"), wheel: $("az-lab-wheel"), rlTop: $("az-lab-rl-top"), rlMsg: $("az-lab-rl-msg"),
-      mode: $("az-lab-mode"), code: $("az-lab-code"), room: $("az-lab-room-code"), copy: $("az-lab-copy")
+      room: $("room"), count: $("count"), skin: $("skin"), create: $("create"), codeBox: $("code-box"), code: $("code"),
+      join: $("join"), input: $("input"), status: $("status"), copy: $("copy"), players: $("players"), stats: $("stats"),
+      trait: $("trait"), skill: $("skill"), skillDesc: $("skill-desc"), chatForm: $("chat-form"), chatInput: $("chat-input"),
+      back: $("back"), go: $("go"), goTxt: $("go-txt"), name: $("name"),
+      roulette: $("roulette"), wheel: $("wheel"), rlTop: $("rl-top"), rlMsg: $("rl-msg")
     };
-    this.pods = [...root.querySelectorAll("[data-pod]")];
-    this.cards = [...root.querySelectorAll("[data-card]")];
-
-    this.cards.forEach((card) => {
-      const c = CHARACTERS[card.dataset.card];
-      // En el menú solo van las estadísticas iniciales; el nivel se ve dentro de la partida
-      const stats = getCharacterStats(c.id, 1);
-      card.querySelectorAll("[data-stat]").forEach((n) => { n.textContent = Math.round(stats[n.dataset.stat]); });
-      card.querySelector("[data-trait]").textContent = c.trait;
-      card.querySelector("[data-skill-name]").textContent = c.skill.name;
-      card.querySelector("[data-skill-desc]").textContent = c.skill.desc;
+    // Aquí solo van las estadísticas iniciales; el nivel se ve dentro de la partida
+    this.el.stats.querySelectorAll("[data-stat]").forEach((n) => {
+      n.textContent = Math.round(getCharacterStats(n.dataset.col, 1)[n.dataset.stat]);
+    });
+    this.scene = new LabScene(root, {
+      onPick: (id) => this.pick(id),
+      onArrow: (dir) => this.changeSkin(dir)
     });
 
     root.addEventListener("click", (e) => {
       const b = e.target.closest("[data-act]");
-      if (b) this.act(b.dataset.act, b.dataset.val, b);
-      else {
-        const card = e.target.closest("[data-card]");
-        if (card) this.pick(card.dataset.card);
-      }
+      if (b) this.act(b.dataset.act, b.dataset.val);
     });
-    this.el.code.addEventListener("input", () => {
-      this.el.code.value = this.el.code.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 7);
+    this.el.join.addEventListener("submit", (e) => { e.preventDefault(); this.join(); });
+    this.el.chatForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      this.lobby.sendChat(this.el.chatInput.value);
+      this.el.chatInput.value = "";
     });
+    this.el.input.addEventListener("input", () => {
+      this.el.input.value = this.el.input.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 7);
+    });
+    this.el.name.addEventListener("input", () => { this.cb.setName(this.el.name.value); this.render(); });
     window.addEventListener("keydown", (e) => this.onKey(e));
   }
 
@@ -134,86 +131,76 @@ export class StorySetup {
 
   open() {
     this.root.classList.remove("hidden");
+    this.el.name.value = this.cb.getName();
+    this.light = { gabo: 0.3, jose: 0.3 };
     this.toPick();
+    this.loop();
   }
   close() { this.stopRoulette(); this.root.classList.add("hidden"); }
 
   toPick() {
     this.root.dataset.state = "pick";
-    this.el.title.textContent = "Crear partida";
-    this.el.sub.textContent = "Selecciona tu personaje";
-    this.el.back.textContent = "Volver";
-    this.renderPick();
+    this.hint = "Juega solo o crea una sala";
+    this.render();
   }
   pick(id) {
     if (this.spinning || !CHARACTERS[id]) return;
     this.char = id;
     try { localStorage.setItem(STORAGE_CHAR, id); } catch {}
     if (this.inRoom) this.lobby.setChar(id);
-    else this.renderPick();
+    this.render();
+  }
+  changeSkin(dir) {
+    if (this.spinning) return;
+    this.skin[this.char] = (this.skin[this.char] + dir + SKINS.length) % SKINS.length;
+    this.render();
   }
 
-  act(name, val, btn) {
+  act(name, val) {
     if (name === "pick") this.pick(val);
-    else if (name === "skin") {
-      const id = btn.closest("[data-card]").dataset.card;
-      if (!this.inRoom) this.pick(id);
-      this.skin[id] = (this.skin[id] + Number(val) + SKINS.length) % SKINS.length;
-      this.renderSkins();
-    } else if (name === "mode") {
-      this.mode = (this.mode + Number(val) + MODES.length) % MODES.length;
-      this.renderPick();
-      this.el.sub.textContent = MODES[this.mode].hint;
-      // En celular no se abre el teclado solo: taparía la pantalla
-      const touch = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
-      if (MODES[this.mode].id === "join" && !touch) this.el.code.focus();
-      else this.el.code.blur();
-    } else if (name === "go") this.go();
+    else if (name === "skin") this.changeSkin(Number(val));
+    else if (name === "create") this.enterRoom(null);
+    else if (name === "go") this.go();
     else if (name === "back") this.back();
-    else if (name === "close") { if (this.inRoom) this.lobby.leave(); this.close(); this.cb.onClose(); }
     else if (name === "copy") this.copyCode();
-    else if (name === "settings") this.cb.onSettings();
-    else if (name === "fullscreen") this.cb.onFullscreen();
   }
   back() {
     if (this.inRoom) { this.stopRoulette(); this.lobby.leave(); this.toPick(); }
     else { this.close(); this.cb.onClose(); }
   }
-  go() {
-    if (this.inRoom) {
-      const [a, b] = this.lobby.players;
-      if (!this.lobby.isHost || !b || this.spinning) return;
-      if (a.char === b.char) this.hostRoulette();
-      else this.cb.onStart();
-      return;
-    }
-    const mode = MODES[this.mode].id;
-    if (mode === "solo") { this.cb.onSolo(this.char); return; }
-    const code = this.el.code.value;
-    if (mode === "join" && code.length !== 7) {
-      this.el.sub.textContent = "El código tiene 7 letras exactas";
-      this.el.code.focus();
-      return;
-    }
+  join() {
+    if (this.inRoom) return;
+    const code = this.el.input.value;
+    if (code.length !== 7) { this.hint = "El código tiene 7 letras exactas"; this.render(); this.el.input.focus(); return; }
+    this.enterRoom(code);
+    this.el.input.value = "";
+  }
+  enterRoom(code) {
+    if (this.inRoom) return;
     this.hadPartner = false;
     this.lobby.localChar = this.char;
     this.root.dataset.state = "room";
-    this.el.back.textContent = "Salir";
     if (document.activeElement) document.activeElement.blur();
-    if (mode === "join") this.lobby.joinRoom(this.cb.getName(), code);
+    if (code) this.lobby.joinRoom(this.cb.getName(), code);
     else this.lobby.createRoom(this.cb.getName());
+  }
+  // Botón grande: solo sin sala, o salir en pareja si soy el anfitrión
+  go() {
+    if (!this.inRoom) { this.cb.onSolo(this.char); return; }
+    const [a, b] = this.lobby.players;
+    if (!this.lobby.isHost || !b || this.spinning) return;
+    if (a.char === b.char) this.hostRoulette();
+    else this.cb.onStart();
   }
 
   onKey(e) {
     if (!this.isOpen || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     // Con otra ventana encima (ajustes) esta pantalla no responde
     if ([...document.querySelectorAll(".az-overlay:not(.hidden)")].some((o) => o !== this.root)) return;
-    const typing = document.activeElement === this.el.code, k = e.key.toLowerCase();
-    if (k === "escape") { e.preventDefault(); this.back(); }
-    else if (k === "enter" && (typing || document.activeElement === document.body)) { e.preventDefault(); this.go(); }
-    else if (!this.inRoom && (k === "arrowup" || (k === "w" && !typing))) { e.preventDefault(); this.act("mode", "-1"); }
-    else if (!this.inRoom && (k === "arrowdown" || (k === "s" && !typing))) { e.preventDefault(); this.act("mode", "1"); }
+    const typing = document.activeElement && document.activeElement.tagName === "INPUT", k = e.key.toLowerCase();
+    if (k === "escape") { e.preventDefault(); if (typing) document.activeElement.blur(); else this.back(); }
     else if (typing) return;
+    else if (k === "enter" && document.activeElement === document.body) { e.preventDefault(); this.go(); }
     else if (k === "arrowleft" || k === "a") { e.preventDefault(); this.pick("gabo"); }
     else if (k === "arrowright" || k === "d") { e.preventDefault(); this.pick("jose"); }
   }
@@ -229,33 +216,86 @@ export class StorySetup {
     else done(false);
   }
 
-  // tags: { gabo: texto, jose: texto } bajo cada cápsula; lit: cápsulas encendidas
-  paint(selected, lit, tags) {
-    this.pods.forEach((p) => {
-      const id = p.dataset.pod;
-      p.classList.toggle("on", lit.includes(id));
-      p.classList.toggle("mine", id === selected);
-      p.setAttribute("aria-pressed", String(id === selected));
-      p.querySelector("[data-tag]").textContent = tags[id] || "";
-    });
-    this.cards.forEach((c) => c.classList.toggle("on", c.dataset.card === selected));
+  // ---- ESCENA ----
+  loop() {
+    if (this.raf) return;
+    let last = 0;
+    const step = (now) => {
+      if (!this.isOpen) { this.raf = null; return; }
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      this.scene.draw(now / 1000, this.pods(dt));
+      this.raf = requestAnimationFrame(step);
+    };
+    this.raf = requestAnimationFrame(step);
   }
-  renderPick() {
-    if (this.inRoom) return;
-    const mode = MODES[this.mode];
-    this.root.dataset.mode = mode.id;
-    this.el.mode.textContent = mode.name;
-    this.el.goTxt.textContent = mode.action;
-    this.el.go.disabled = false;
-    this.paint(this.char, [this.char], { [this.char]: "Seleccionado" });
-    this.renderSkins();
+  crew() {
+    return this.inRoom ? this.lobby.players : [{ name: this.cb.getName(), isLocal: true, char: this.char }];
   }
-  renderSkins() {
-    this.cards.forEach((card) => {
-      const skin = SKINS[this.skin[card.dataset.card]];
-      card.querySelector("[data-skin]").textContent = skin.name;
-      card.querySelector("[data-skin-note]").textContent = skin.ready ? "Equipada" : "En mantenimiento";
+  pods(dt) {
+    const crew = this.crew();
+    return CHARACTER_IDS.map((id) => {
+      const who = crew.filter((p) => p.char === id), mine = this.char === id;
+      const goal = who.length ? 1 : 0.42;
+      const l = this.light[id];
+      this.light[id] = l < goal ? Math.min(goal, l + dt * 2.2) : Math.max(goal, l - dt * 2.2);
+      return {
+        sprite: SPRITE_OF[id], plate: charName(id).toUpperCase(), me: mine, light: this.light[id],
+        name: who.length > 1 ? "Los dos" : who.length ? who[0].name : (this.inRoom && crew.length < 2 ? "Esperando..." : ""),
+        ready: this.inRoom && crew.length === 2 && who.length === 1,
+        pick: id, label: `Elegir a ${charName(id)}`, arrows: mine && !this.spinning, arrowLabel: "Skin"
+      };
     });
+  }
+
+  render() {
+    const { el, lobby } = this, room = this.inRoom, crew = this.crew(), full = crew.length === 2;
+    const c = CHARACTERS[this.char], skin = SKINS[this.skin[this.char]];
+    this.root.querySelectorAll("[data-act=pick]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.val === this.char);
+      b.setAttribute("aria-pressed", String(b.dataset.val === this.char));
+    });
+    el.stats.querySelectorAll("[data-col]").forEach((n) => n.classList.toggle("on", n.dataset.col === this.char));
+    el.skin.textContent = skin.ready ? skin.name : `${skin.name} · En mantenimiento`;
+    el.trait.textContent = c.trait;
+    el.skill.textContent = c.skill.name;
+    el.skillDesc.textContent = c.skill.desc;
+    el.count.firstElementChild.textContent = `${crew.length}/2`;
+    el.room.textContent = room ? lobby.roomCode || "" : "Sin sala";
+    el.code.textContent = lobby.roomCode || "";
+    el.codeBox.classList.toggle("hidden", !room);
+    el.create.classList.toggle("hidden", room);
+    el.copy.disabled = !room;
+    el.join.querySelectorAll("input,button").forEach((n) => { n.disabled = room; });
+    this.root.querySelectorAll("[data-lab-mode]").forEach((n) => { n.disabled = room; });
+    el.back.textContent = room ? "Abandonar" : "Volver";
+    this.cb.paintCrew(el.players, crew.map((p) => ({ ...p, tag: charName(p.char) })), 2, (p) => SPRITE_OF[p.char]);
+
+    let msg = this.hint;
+    if (room) {
+      if (full && crew[0].char === crew[1].char) msg = `Ambos eligieron a ${charName(crew[0].char)}: se sortea`;
+      else if (full) msg = lobby.isHost ? "Tu compañero está aquí" : "Espera a que el anfitrión empiece";
+      else if (this.hadPartner) msg = lobby.isHost ? "Tu compañero salió de la sala" : "El anfitrión cerró la sala";
+      else msg = lobby.netStatus || "Conectando...";
+    }
+    el.status.textContent = msg;
+    el.go.disabled = room && (!(lobby.isHost && full) || this.spinning);
+    el.goTxt.textContent = !room ? "Jugar solo" : lobby.isHost ? (full ? "Salir al exterior" : "Falta un jugador") : (full ? "Espera al anfitrión" : "Conectando");
+  }
+
+  // Lo llama la sala cada vez que cambia algo
+  renderRoom() {
+    if (!this.inRoom) return;
+    const { lobby } = this, full = lobby.players.length === 2;
+    if (this.spinning) {
+      if (full) return;
+      this.stopRoulette(); // Alguien salió en pleno sorteo
+      lobby.charsLocked = false;
+    }
+    const me = lobby.players.find((p) => p.isLocal);
+    if (me) this.char = me.char;
+    if (full) this.hadPartner = true;
+    this.render();
   }
 
   // ---- RULETA: los dos eligieron el mismo personaje ----
@@ -277,62 +317,33 @@ export class StorySetup {
     const p1 = players[0]?.name || "Jugador 1", p2 = players[1]?.name || "Jugador 2";
     const c1 = CHARACTER_IDS[seg % 2], c2 = CHARACTER_IDS[(seg + 1) % 2];
     const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const spin = calm ? 300 : 4200;
+    const wait = 2200, spin = calm ? 300 : 4200;
+    // El centro del casillero elegido termina bajo la flecha (con un pequeño desvío para que no sea siempre exacto)
+    const goal = (calm ? 0 : 360 * 6) - (seg * 45 + 22.5) + off;
     el.rlTop.textContent = `Los dos eligieron a ${charName(players[0]?.char)}. Se entregará un personaje aleatorio a cada uno.`;
     el.rlMsg.textContent = `Jugador 1: ${p1}`;
-    el.wheel.style.transition = "none";
-    el.wheel.style.transform = "rotate(0deg)";
     el.roulette.classList.remove("hidden", "done");
     el.go.disabled = true;
+    const t0 = performance.now(), id = this.spinId = {};
+    const frame = (now) => {
+      if (this.spinId !== id) return;
+      const k = Math.max(0, Math.min(1, (now - t0 - wait) / spin)), done = k >= 1;
+      drawWheel(el.wheel, goal * (1 - (1 - k) ** 4), done);
+      if (!done) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
     const later = (ms, fn) => this.spinTimers.push(setTimeout(fn, ms));
-    later(2200, () => {
-      // El centro del casillero elegido termina bajo la flecha (con un pequeño desvío para que no sea siempre exacto)
-      el.wheel.style.transition = `transform ${spin}ms cubic-bezier(0.12, 0.7, 0.1, 1)`;
-      el.wheel.style.transform = `rotate(${360 * 6 - (seg * 45 + 22.5) + off}deg)`;
-    });
-    later(2200 + spin + 250, () => {
+    later(wait + spin + 250, () => {
       el.roulette.classList.add("done");
       el.rlMsg.textContent = `${p1} es ${charName(c1)} · ${p2} es ${charName(c2)}`;
     });
-    later(2200 + spin + 3000, () => { if (onDone) onDone(); });
+    later(wait + spin + 3000, () => { if (onDone) onDone(); });
   }
   stopRoulette() {
     this.spinTimers.forEach(clearTimeout);
     this.spinTimers = [];
+    this.spinId = null;
     this.spinning = false;
     this.el.roulette.classList.add("hidden");
-  }
-
-  // Lo llama la sala cada vez que cambia algo
-  renderRoom() {
-    if (!this.inRoom) return;
-    const { lobby, el } = this, players = lobby.players, full = players.length === 2;
-    if (this.spinning) {
-      if (full) return;
-      this.stopRoulette(); // Alguien salió en pleno sorteo
-      lobby.charsLocked = false;
-    }
-    const me = players.find((p) => p.isLocal);
-    if (me) this.char = me.char;
-    el.room.textContent = lobby.roomCode || "";
-    const tags = {};
-    players.forEach((p) => {
-      const name = p.isLocal ? `${p.name} (tú)` : p.name;
-      tags[p.char] = tags[p.char] ? `${tags[p.char]} + ${name}` : name;
-    });
-    const same = full && players[0].char === players[1].char;
-    if (!full && lobby.isHost) tags[CHARACTER_IDS.find((c) => !tags[c])] = "Esperando jugador...";
-    this.paint(me?.char, players.map((p) => p.char), tags);
-
-    if (full) this.hadPartner = true;
-    let msg;
-    if (same) msg = `Los dos eligieron a ${charName(players[0].char)}: se sorteará al empezar`;
-    else if (full) msg = lobby.isHost ? "Tu compañero está aquí" : "Esperando a que el anfitrión empiece";
-    else if (this.hadPartner) msg = lobby.isHost ? "Tu compañero salió de la sala" : "El anfitrión cerró la sala";
-    else msg = lobby.netStatus || "Conectando...";
-    el.title.textContent = lobby.isHost ? "Tu sala" : "Sala";
-    el.sub.textContent = msg;
-    el.go.disabled = !(lobby.isHost && full);
-    el.goTxt.textContent = lobby.isHost ? (full ? "Iniciar partida" : "Falta un jugador") : (full ? "Espera al anfitrión" : "Conectando");
   }
 }
