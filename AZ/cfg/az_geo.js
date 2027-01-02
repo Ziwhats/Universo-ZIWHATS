@@ -2,7 +2,7 @@
 // edificios sólidos, casas ingresables, autos, árboles y faroles) a partir de az_geo_data.js.
 // Todo lo de este archivo es determinístico: los dos jugadores de una pareja ven la misma ciudad.
 
-import { GEO } from "./az_geo_data.js?v=20261231g";
+import { GEO } from "./az_geo_data.js?v=20270102a";
 
 // ---- PROYECCIÓN (norte arriba). Cambia PX_PER_M para agrandar o achicar todo el mapa ----
 export const PX_PER_M = 16;
@@ -432,20 +432,6 @@ export function zoneNameAt(x, y) {
 export function cornerOf(a, b) {
   const j = JUNCTIONS.find((n) => n.names.some((m) => m.includes(a)) && n.names.some((m) => m !== a && m.includes(b)));
   return j ? freeSpotNear(j.x + j.r + 26, j.y + j.r + 26, 26) : null;
-}
-// Punto al azar en una vereda o pista. Usa Math.random a propósito: en pareja va con la semilla compartida
-const roadLens = ROADS.map((r) => r.pts.slice(1).reduce((t, p, i) => t + Math.hypot(p.x - r.pts[i].x, p.y - r.pts[i].y), 0));
-const roadTotal = roadLens.reduce((a, b) => a + b, 0);
-export function randomStreetPoint(r = 20) {
-  for (let tries = 0; tries < 60; tries++) {
-    let pick = Math.random() * roadTotal, i = 0;
-    while (i < ROADS.length - 1 && pick > roadLens[i]) pick -= roadLens[i++];
-    const road = ROADS[i], off = (Math.random() - 0.5) * 2 * (road.half + road.walk);
-    let p = null;
-    alongLine(road.pts, 1e9, (x, y, a) => { p = { x: Math.round(x - Math.sin(a) * off), y: Math.round(y + Math.cos(a) * off) }; }, Math.max(1, pick));
-    if (p && isFree(p.x, p.y, r)) return p;
-  }
-  return null;
 }
 // Punto libre más cercano a (x, y)
 export function freeSpotNear(x, y, r = 24) {

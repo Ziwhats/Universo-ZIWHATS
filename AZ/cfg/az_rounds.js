@@ -3,17 +3,12 @@
 //  2) Centro Comercial (2400x1520, 2 pisos!) — Obstáculos/barricadas comprables en reemplazo de puertas y escaleras mecánicas entre Piso 1 y Piso 2.
 // Todas las armas comprables cuestan mínimo 150 pts.
 
-import { PAL } from "./az_sprites.js?v=20261228a";
+import { PAL } from "./az_sprites.js?v=20270102a";
 
 export const ROUNDS_W = 3020;
 export const ROUNDS_H = 1520;
 export const MALL_W = 2400;
 export const MALL_H = 1520;
-
-export const MP_MAPS = {
-  mansion: { id: "mansion", name: "La mansión", desc: "8 zonas · Puertas comprables", w: ROUNDS_W, h: ROUNDS_H, floors: 1 },
-  mall:    { id: "mall",    name: "Centro comercial", desc: "2 pisos · Barricadas despejables", w: MALL_W, h: MALL_H, floors: 2 }
-};
 
 // Patio soleado entre dos zonas cerradas (Laboratorio Oeste | Cocina Este)
 export const PATIO_RECT = { x: 780, y: 20, w: 720, h: 480 };

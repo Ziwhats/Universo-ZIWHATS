@@ -31,7 +31,7 @@
   color: var(--hi2);
   -webkit-font-smoothing: none;
 }
-.px-lab { display: block; overflow: hidden; background: var(--void); backdrop-filter: none; user-select: none; }
+.px-lab { display: block; overflow: hidden; background: var(--void); user-select: none; }
 .px-lab button, .px-lab input { font: inherit; color: inherit; text-transform: inherit; letter-spacing: 0; -webkit-tap-highlight-color: transparent; }
 .px-lab button { cursor: pointer; }
 .px-lab button:disabled { cursor: default; }
@@ -197,7 +197,7 @@ input.px-box { --f: var(--f-field); min-width: 0; width: 100%; height: calc(var(
 .px-lab[data-fit="tall"] .px-panel { grid-area: panel; }
 .px-lab[data-fit="tall"][data-tab="left"] .px-panel.right, .px-lab[data-fit="tall"][data-tab="right"] .px-panel.left { display: none; }
 .px-lab[data-fit="tall"] .px-foot { grid-template: "go go" calc(var(--p) * 28) "back name" calc(var(--p) * 27) / 1fr 1fr; }
-.px-lab[data-fit="tall"] .px-go, .px-lab[data-fit="tall"] .px-foot .go { grid-area: go; font-size: calc(var(--p) * 16); }
+.px-lab[data-fit="tall"] .px-foot .go { grid-area: go; font-size: calc(var(--p) * 16); }
 .px-lab[data-fit="tall"] .px-roulette strong { font-size: calc(var(--p) * 10); line-height: 1.3; }
 
 /* ---- Amigos e invitaciones con el mismo estilo ---- */
@@ -207,7 +207,7 @@ input.px-box { --f: var(--f-field); min-width: 0; width: 100%; height: calc(var(
   border-image: var(--f-hi) 5 fill / calc(var(--p) * 5) stretch;
   border-radius: 0; background: none; box-shadow: none; clip-path: none; image-rendering: pixelated;
 }
-.px-skin.az-overlay { background: rgba(3, 8, 5, .86); backdrop-filter: none; }
+.px-skin.az-overlay { background: rgba(3, 8, 5, .86); }
 .px-skin .az-card { width: min(94vw, calc(var(--p) * 280)); max-width: none; max-height: 94vh; overflow-y: auto; padding: calc(var(--p) * 6); gap: calc(var(--p) * 6); }
 .px-skin :is(h2, p, span, strong, button, li, em) { font: inherit; letter-spacing: 0; text-transform: inherit; }
 .px-skin .az-card p { font-size: inherit !important; line-height: 1.2; }

@@ -7,12 +7,27 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23121427' stroke='%23438594' stroke-width='4'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='28' font-weight='700' text-anchor='middle' fill='%23bfe8eb'%3EAZ%3C/text%3E%3C/svg%3E" />
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@700&family=Courier+Prime:wght@700&display=swap" />
-  <link rel="stylesheet" href="cfg/az.css?v=20270101a" />
-  <link rel="stylesheet" href="cfg/az_lab.css?v=20270101a" />
+  <link rel="stylesheet" href="cfg/az.css?v=20270102a" />
+  <link rel="stylesheet" href="cfg/az_lab.css?v=20270102a" />
+  <link rel="modulepreload" href="cfg/az_sprites.js?v=20270102a" />
+  <link rel="modulepreload" href="cfg/az_map.js?v=20270102a" />
+  <link rel="modulepreload" href="cfg/az_geo.js?v=20270102a" />
+  <link rel="modulepreload" href="cfg/az_geo_data.js?v=20270102a" />
+  <link rel="modulepreload" href="cfg/az_rounds.js?v=20270102a" />
+  <link rel="modulepreload" href="cfg/az_lobby.js?v=20270102a" />
+  <link rel="modulepreload" href="cfg/az_lab.js?v=20270102a" />
+  <link rel="modulepreload" href="cfg/az_friends.js?v=20270102a" />
+  <link rel="modulepreload" href="cfg/az_lighting.js?v=20270102a" />
+  <link rel="modulepreload" href="cfg/az_audio.js?v=20270102a" />
+  <link rel="modulepreload" href="cfg/az_story.js?v=20270102a" />
+  <link rel="modulepreload" href="cfg/az_campaign.js?v=20270102a" />
+  <link rel="modulepreload" href="cfg/az_minimap.js?v=20270102a" />
+  <link rel="modulepreload" href="cfg/az_tv.js?v=20270102a" />
 </head>
 <body>
-  <audio id="az-lobby-music" loop preload="auto"></audio>
+  <audio id="az-lobby-music" loop preload="metadata"></audio>
   <audio id="az-rounds-music" loop preload="none"></audio>
   <main class="az-stage" aria-label="A-Z">
     <canvas id="az-canvas" width="1280" height="720"></canvas>
@@ -715,6 +730,6 @@
       }, 3500);
     })();
   </script>
-  <script type="module" src="cfg/az.js?v=20270101a"></script>
+  <script type="module" src="cfg/az.js?v=20270102a"></script>
 </body>
 </html>

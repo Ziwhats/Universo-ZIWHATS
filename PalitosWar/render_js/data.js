@@ -7,7 +7,6 @@ export const P1_HOME = 890;
 export const P2_HOME = 1310;
 export const WORLD_MIN_X = 125;
 export const WORLD_MAX_X = WORLD_W - 125;
-export const AUTO_STEP_DIST = 110;
 export const MIN_AUTO_DIST = 330; // 3 pasos mínimos automáticos entre dioses
 export const TURN_TIME_LIMIT = 10; // segundos por turno antes de perderlo
 
@@ -18,8 +17,6 @@ export const SPECIAL_COMBO_COST = 50;
 
 export const DEFAULT_PUNCH_LIMIT = 20;
 export const DEFAULT_KICK_LIMIT = 20;
-export const MIN_HIT_LIMIT = 5;
-export const MAX_HIT_LIMIT = 40;
 
 export const DEFAULT_GUARD_LIMIT = 6;
 export const MIN_GUARD_LIMIT = 4;
@@ -27,7 +24,6 @@ export const MAX_GUARD_LIMIT = 8;
 
 export const RAGE_THRESHOLD = 0.35;
 export const RAGE_DMG_MULT = 1.18;
-export const SP_COMBO_MULT = 1.16;
 export const PROVOKE_HEAL_FLAT = 6;
 export const PROVOKE_PUNCH_GAIN = 2;
 export const PROVOKE_KICK_GAIN = 2;
@@ -107,16 +103,6 @@ export const CAPE_STYLES = [
   { id: "long", label: "Larga" },
   { id: "short", label: "Corta" },
   { id: "none", label: "Sin capa" }
-];
-
-export const BADGE_TITLES = [
-  "CAMPEÓN",
-  "LEYENDA",
-  "ETERNO",
-  "INVICTO",
-  "SOMBRA",
-  "CENTELLA",
-  "TITÁN"
 ];
 
 export function applyCosmeticsToFighter(fighter, cosmetics) {

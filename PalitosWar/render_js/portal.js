@@ -3,8 +3,8 @@ import {
   startPortalMusic, stopPortalMusic, resumePortalMusicIfNeeded,
   sfxUiClick, sfxJab, sfxBlocked, sfxGuardUp, sfxVictory,
   sfxCrtOff, sfxCrtOn
-} from "./audio.js?v=20261227d";
-import { FriendsService, escapeHtml } from "../../AZ/cfg/az_friends.js?v=20261227d";
+} from "./audio.js?v=20270102a";
+import { FriendsService, escapeHtml } from "../../AZ/cfg/az_friends.js?v=20270102a";
 
 const STORAGE_NAME = "ziwhats_player_name_v1";
 const STORAGE_FORGE = "palitos_war_forge_best_v1";
@@ -174,23 +174,20 @@ const hubFireflies = Array.from({ length: 18 }, () => ({
   ph: Math.random() * Math.PI * 2,
   spd: 0.02 + Math.random() * 0.025
 }));
-let hubTick = 0;
-function drawHubPreview() {
-  if (!ui.hubCanvas || ui.hubScreen.classList.contains("hidden")) {
-    requestAnimationFrame(drawHubPreview);
-    return;
-  }
-  hubTick++;
-  const c = ui.hubCanvas.getContext("2d");
-  const w = ui.hubCanvas.width, h = ui.hubCanvas.height;
+const PREVIEW_MS = 32; // ~30 cuadros por segundo bastan para estos adornos
+// El cielo y la luna no cambian: se pintan una sola vez
+let hubSky = null;
+function getHubSky(w, h) {
+  if (hubSky) return hubSky;
+  hubSky = document.createElement("canvas");
+  hubSky.width = w; hubSky.height = h;
+  const c = hubSky.getContext("2d");
   const sky = c.createLinearGradient(0, 0, 0, h);
   sky.addColorStop(0, "#031410");
   sky.addColorStop(0.65, "#0b3328");
   sky.addColorStop(1, "#1e4b34");
   c.fillStyle = sky;
   c.fillRect(0, 0, w, h);
-
-  // Soft moon & sunbeams
   const mg = c.createRadialGradient(w * 0.56, 56, 8, w * 0.56, 56, 130);
   mg.addColorStop(0, "rgba(254,249,195,0.62)");
   mg.addColorStop(0.4, "rgba(163,230,53,0.18)");
@@ -199,6 +196,17 @@ function drawHubPreview() {
   c.beginPath(); c.arc(w * 0.56, 56, 130, 0, Math.PI * 2); c.fill();
   c.fillStyle = "#fef9c3";
   c.beginPath(); c.arc(w * 0.56, 56, 18, 0, Math.PI * 2); c.fill();
+  return hubSky;
+}
+let lastHubDraw = 0;
+function drawHubPreview(now) {
+  requestAnimationFrame(drawHubPreview);
+  if (!ui.hubCanvas || ui.hubScreen.classList.contains("hidden") || now - lastHubDraw < PREVIEW_MS) return;
+  lastHubDraw = now;
+  const hubTick = now * 0.06;
+  const c = ui.hubCanvas.getContext("2d");
+  const w = ui.hubCanvas.width, h = ui.hubCanvas.height;
+  c.drawImage(getHubSky(w, h), 0, 0);
 
   // Swaying light shafts
   for (let i = 0; i < 3; i++) {
@@ -243,7 +251,6 @@ function drawHubPreview() {
     c.beginPath(); c.arc(fx, fy, f.r, 0, Math.PI * 2); c.fill();
   }
   c.globalAlpha = 1;
-  requestAnimationFrame(drawHubPreview);
 }
 
 // CRT power-off transition -> navigate cleanly to palitos-war.html subpage
@@ -753,11 +760,15 @@ function drawOpenBookPuppet(g, cx, by, t) {
   px(g, cx - 1, hy0 + 3, 2, 7, skinHi);
 }
 
+let lastWelcomeDraw = 0;
 function drawWelcomePuppets(nowMs) {
   if (!welcomeOpen || !ui.welcomeCanvas) {
     welcomeRafId = null;
     return;
   }
+  welcomeRafId = requestAnimationFrame(drawWelcomePuppets);
+  if (nowMs - lastWelcomeDraw < PREVIEW_MS) return;
+  lastWelcomeDraw = nowMs;
   const g = ui.welcomeCanvas.getContext("2d");
   g.imageSmoothingEnabled = false;
   const w = ui.welcomeCanvas.width;
@@ -801,8 +812,6 @@ function drawWelcomePuppets(nowMs) {
   for (let x = 8; x < w; x += 24) {
     px(g, x, 81, 12, 2, "#6c361c");
   }
-
-  welcomeRafId = requestAnimationFrame(drawWelcomePuppets);
 }
 
 function openWelcomeModal() {

@@ -183,6 +183,9 @@ export function hasLightLineOfSight(ox, oy, tx, ty, occluders) {
  *  - maskCtx recorta el aura 360° + cono largo al polígono de visibilidad 2D (source-in).
  *  - fogCtx pinta la oscuridad y recorta maskCanvas con globalCompositeOperation = "destination-out".
  */
+// La oscuridad es difusa: se calcula a media resolución (4 veces menos píxeles) y se estira al final
+export const LIGHT_SCALE = 0.5;
+let vignette = null; // no cambia: se guarda el degradado
 export function renderDarkwoodLighting(ctx, fogCanvas, fogCtx, maskCanvas, maskCtx, params) {
   const {
     viewW, viewH, camX, camY,
@@ -196,6 +199,8 @@ export function renderDarkwoodLighting(ctx, fogCanvas, fogCtx, maskCanvas, maskC
 
   // 1) Construir máscara suave: PRIMERO sumar aura 360° + capas del cono (source-over),
   //    y DESPUÉS recortar todo de una sola vez contra el polígono de visibilidad 2D (destination-in)!
+  maskCtx.setTransform(LIGHT_SCALE, 0, 0, LIGHT_SCALE, 0, 0);
+  fogCtx.setTransform(LIGHT_SCALE, 0, 0, LIGHT_SCALE, 0, 0);
   maskCtx.clearRect(0, 0, viewW, viewH);
   maskCtx.globalCompositeOperation = "source-over";
 
@@ -272,24 +277,30 @@ export function renderDarkwoodLighting(ctx, fogCanvas, fogCtx, maskCanvas, maskC
     fogCtx.fillStyle = `rgba(0,0,0,${patioAlpha.toFixed(2)})`;
     fogCtx.fillRect(patioRect.x - camX, patioRect.y - camY, patioRect.w, patioRect.h);
   }
-  fogCtx.drawImage(maskCanvas, 0, 0);
+  fogCtx.drawImage(maskCanvas, 0, 0, viewW, viewH);
   fogCtx.globalCompositeOperation = "source-over";
+  // Viñeta fría de los bordes, en la misma capa
+  if (!vignette) {
+    vignette = fogCtx.createRadialGradient(viewW / 2, viewH / 2, Math.min(viewW, viewH) * 0.42, viewW / 2, viewH / 2, Math.max(viewW, viewH) * 0.72);
+    vignette.addColorStop(0, "rgba(6, 12, 20, 0)");
+    vignette.addColorStop(1, "rgba(6, 12, 20, 0.38)");
+  }
+  fogCtx.fillStyle = vignette;
+  fogCtx.fillRect(0, 0, viewW, viewH);
 
-  ctx.drawImage(fogCanvas, 0, 0);
-
-  // 3) Tinte frío de linterna sobre la zona iluminada + viñeta fría (estilo referencias)
+  // 3) Tinte frío de linterna, solo sobre el área que alcanza la luz
   ctx.save();
-  ctx.globalCompositeOperation = "soft-light";
-  const tint = ctx.createRadialGradient(sx, sy, 10, sx, sy, Math.max(feetR, coneRange || feetR));
+  const tr = Math.max(feetR, coneRange || feetR);
+  const tint = ctx.createRadialGradient(sx, sy, 10, sx, sy, tr);
   tint.addColorStop(0, "rgba(190, 226, 245, 0.22)");
   tint.addColorStop(1, "rgba(120, 170, 210, 0)");
+  ctx.globalCompositeOperation = "soft-light";
   ctx.fillStyle = tint;
-  ctx.fillRect(0, 0, viewW, viewH);
+  const tx = Math.max(0, sx - tr), ty = Math.max(0, sy - tr);
+  ctx.fillRect(tx, ty, Math.min(viewW, sx + tr) - tx, Math.min(viewH, sy + tr) - ty);
   ctx.globalCompositeOperation = "source-over";
-  const vg = ctx.createRadialGradient(viewW / 2, viewH / 2, Math.min(viewW, viewH) * 0.42, viewW / 2, viewH / 2, Math.max(viewW, viewH) * 0.72);
-  vg.addColorStop(0, "rgba(6, 12, 20, 0)");
-  vg.addColorStop(1, "rgba(6, 12, 20, 0.38)");
-  ctx.fillStyle = vg;
-  ctx.fillRect(0, 0, viewW, viewH);
+  // 4) Oscuridad encima
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(fogCanvas, 0, 0, viewW, viewH);
   ctx.restore();
 }

@@ -5,31 +5,31 @@
 // campana+zumbido + número romano en fuego que viaja a la esquina inferior izquierda,
 // sin botiquín en multijugador (reanimación por compañero sin que ninguno dispare) y marcador final "Aceptar el fin".
 
-import { buildAllSprites, CHARACTER_PAL, DIRS_8, PAL } from "./az_sprites.js?v=20270101a";
+import { buildAllSprites, CHARACTER_PAL, DIRS_8, PAL } from "./az_sprites.js?v=20270102a";
 import {
   createMirafloresBuildings, createPoliceBodies, createWorldWeapons, createWorldItems, MirafloresChunkRenderer,
   drawInHouse, drawBuildingRoof, drawBuildingSouthFacade, drawBesoFrancesKiosk
-} from "./az_map.js?v=20261231g";
+} from "./az_map.js?v=20270102a";
 import {
   WORLD_W, WORLD_H, PX_PER_M, PARQUE_KENNEDY, MALECON_SPAWN, BESO_FRANCES, LAMP_POSTS, PARK_TREES, STATIONS,
   collectSolidOccluders, freeSpotNear, houseIndexesAt, houseIndexesIn, inKennedy, parkAt, rectCenter, solidAt, toLocal, toWorld, worldToLonLat, zoneNameAt
-} from "./az_geo.js?v=20261231g";
+} from "./az_geo.js?v=20270102a";
 import {
   ROUNDS_W, ROUNDS_H, PATIO_RECT, WEAPON_CATALOG,
   createRoundsHouse, buildRoundsHouseCanvas, createMallMap, buildMallFloorCanvas,
   drawHologramWeapon, drawAmmoCrate, drawRoundsFurnitureItem, drawRubblePile
-} from "./az_rounds.js?v=20261228a";
-import { GreenLabLobby, DIFFICULTIES, DIFFICULTY_IDS } from "./az_lobby.js?v=20270101a";
-import { LabScene, faceStyle } from "./az_lab.js?v=20270101a";
-import { FriendsService, escapeHtml } from "./az_friends.js?v=20261227m";
+} from "./az_rounds.js?v=20270102a";
+import { GreenLabLobby, DIFFICULTIES, DIFFICULTY_IDS } from "./az_lobby.js?v=20270102a";
+import { LabScene, faceStyle } from "./az_lab.js?v=20270102a";
+import { FriendsService, escapeHtml } from "./az_friends.js?v=20270102a";
 import {
-  buildCulledOccluders, computeVisibilityPolygon, hasLightLineOfSight, renderDarkwoodLighting
-} from "./az_lighting.js?v=20261228a";
-import { AzAudioEngine } from "./az_audio.js?v=20261231g";
-import { StorySetup, CHARACTER_IDS, charName, getCharacterStats, getProfileLevel, getSavedCharacter } from "./az_story.js?v=20270101a";
-import { COP_TALK, LESSON, MISSIONS, missionIndex, RECIPES, WAKE_TALKS } from "./az_campaign.js?v=20261231g";
-import { Minimap } from "./az_minimap.js?v=20261231g";
-import "./az_tv.js?v=20261231h"; // Estática del menú de inicio y la pantalla de carga
+  buildCulledOccluders, computeVisibilityPolygon, hasLightLineOfSight, LIGHT_SCALE, renderDarkwoodLighting
+} from "./az_lighting.js?v=20270102a";
+import { AzAudioEngine } from "./az_audio.js?v=20270102a";
+import { StorySetup, CHARACTER_IDS, charName, getCharacterStats, getProfileLevel, getSavedCharacter } from "./az_story.js?v=20270102a";
+import { COP_TALK, LESSON, MISSIONS, missionIndex, RECIPES, WAKE_TALKS } from "./az_campaign.js?v=20270102a";
+import { Minimap } from "./az_minimap.js?v=20270102a";
+import "./az_tv.js?v=20270102a"; // Estática del menú de inicio y la pantalla de carga
 
 const VIEW_W = 1280;
 const VIEW_H = 720;
@@ -167,7 +167,7 @@ function toRoman(num) {
 
 // ---- DOM ----
 const canvas = document.getElementById("az-canvas");
-const ctx = canvas.getContext("2d");
+const ctx = canvas.getContext("2d", { alpha: false });
 ctx.imageSmoothingEnabled = false;
 
 const elHoloPanel = document.getElementById("az-holo-panel");
@@ -738,6 +738,7 @@ bindJoystick(elAimJoy, elAimKnob, touchAim, 42);
 
 // ---- ESTADO GLOBAL ----
 const sprites = buildAllSprites();
+sprites.warmUp();
 let buildings = createMirafloresBuildings();
 let policeBodies = createPoliceBodies(buildings);
 let worldWeapons = createWorldWeapons(buildings);
@@ -745,7 +746,7 @@ let worldItems = createWorldItems();
 let chunkRenderer = new MirafloresChunkRenderer(buildings);
 let currentMapSeed = Math.floor(Math.random() * 999999) + 1;
 let roundsHouse = createRoundsHouse(currentMapSeed);
-let roundsCanvas = buildRoundsHouseCanvas(roundsHouse);
+let roundsCanvas = null; // Lo pinta loadRoundsMap al empezar una partida
 let mallFloorCanvases = [null, null];
 let selectedMpMap = "mansion";
 function loadRoundsMap(mapId = selectedMpMap, seed = null) {
@@ -773,8 +774,8 @@ function getRoundFurniture(fl = player.floor || 0) {
   if (roundsHouse && roundsHouse.floors) return (roundsHouse.floors[fl] || roundsHouse.floors[0]).furniture;
   return roundsHouse.furniture;
 }
-const [fogCanvas, fogCtx] = makeCanvas(VIEW_W, VIEW_H);
-const [lightMaskCanvas, lightMaskCtx] = makeCanvas(VIEW_W, VIEW_H);
+const [fogCanvas, fogCtx] = makeCanvas(VIEW_W * LIGHT_SCALE, VIEW_H * LIGHT_SCALE);
+const [lightMaskCanvas, lightMaskCtx] = makeCanvas(VIEW_W * LIGHT_SCALE, VIEW_H * LIGHT_SCALE);
 let lastLightOccluders = [];
 
 let gameMode = "auth"; // "auth" | "menu" | "lobby" | "solo" | "rounds"
@@ -5972,7 +5973,7 @@ function update(dt) {
     }
   }
 
-  // ---- PASOS ("pasos corriendo.flac" al 25%, más lento al caminar, con eco según ubicación) ----
+  // ---- PASOS (PASOS.mp3) ----
   const stepLoc = gameMode === "rounds"
     ? (roundsHouse && roundsHouse.mapId === "mall" ? "mall" : "mansion")
     : (player.insideBuilding ? "indoor_small" : "outdoors");
@@ -6598,7 +6599,39 @@ function getTreeGeom(seed, big) {
   treeGeomCache.set(key, geom);
   return geom;
 }
-function drawTreeShadow(g, sx, sy, big, seed) {
+// Cada forma de árbol se pinta una vez en su propio lienzo y luego solo se copia
+const treeSprites = new Map();
+function drawTreeSprite(g, kind, sx, sy, big, seed) {
+  const key = `${kind}${seed}${big ? "b" : "s"}`;
+  let sp = treeSprites.get(key);
+  if (!sp) {
+    const geom = getTreeGeom(seed, big);
+    let x0, y0, x1, y1;
+    if (kind === "trunk") {
+      const reach = geom.trunkW * 0.5 + 30;
+      x0 = -reach; x1 = reach; y0 = -geom.trunkH - 4; y1 = 24;
+    } else {
+      const pts = geom.layers.flatMap((l) => l.pts), pad = 12;
+      const dx = kind === "shadow" ? (big ? 12 : 8) : 0, dy = kind === "shadow" ? -geom.canopyOffY + (big ? 10 : 7) : 0;
+      x0 = Math.min(...pts.map((p) => p.x)) + dx - pad; x1 = Math.max(...pts.map((p) => p.x)) + dx + pad;
+      y0 = Math.min(...pts.map((p) => p.y)) + dy - pad; y1 = Math.max(...pts.map((p) => p.y)) + dy + pad;
+    }
+    const ox = Math.ceil(-x0), oy = Math.ceil(-y0);
+    const [c, cg] = makeCanvas(ox + Math.ceil(x1), oy + Math.ceil(y1));
+    (kind === "shadow" ? paintTreeShadow : kind === "trunk" ? paintTreeTrunk : paintTreeCanopy)(cg, ox, oy, big, seed);
+    sp = { c, ox, oy };
+    treeSprites.set(key, sp);
+  }
+  g.drawImage(sp.c, Math.round(sx) - sp.ox, Math.round(sy) - sp.oy);
+}
+const drawTreeShadow = (g, sx, sy, big, seed) => drawTreeSprite(g, "shadow", sx, sy, big, seed);
+const drawTreeTrunk = (g, sx, sy, big, seed) => drawTreeSprite(g, "trunk", sx, sy, big, seed);
+function drawTreeCanopy(g, sx, sy, big, seed, alpha = 1) {
+  // Solo la copa que tapa al jugador se pinta por capas, para que se transparente igual que siempre
+  if (alpha < 1) paintTreeCanopy(g, sx, sy, big, seed, alpha);
+  else drawTreeSprite(g, "canopy", sx, sy, big, seed);
+}
+function paintTreeShadow(g, sx, sy, big, seed) {
   const geom = getTreeGeom(seed, big);
   g.save();
   g.fillStyle = "rgba(8, 16, 14, 0.30)";
@@ -6606,7 +6639,7 @@ function drawTreeShadow(g, sx, sy, big, seed) {
   g.fill();
   g.restore();
 }
-function drawTreeTrunk(g, sx, sy, big, seed) {
+function paintTreeTrunk(g, sx, sy, big, seed) {
   const geom = getTreeGeom(seed, big);
   const hw = geom.trunkW * 0.5;
   const rx = Math.round(sx);
@@ -6635,7 +6668,7 @@ function drawTreeTrunk(g, sx, sy, big, seed) {
   R(g, rx - 2, ry - Math.round(geom.trunkH * 0.58), 2, 10, "#362319");
   g.restore();
 }
-function drawTreeCanopy(g, sx, sy, big, seed, alpha = 1) {
+function paintTreeCanopy(g, sx, sy, big, seed, alpha = 1) {
   const geom = getTreeGeom(seed, big);
   g.save();
   g.globalAlpha = Math.max(0.25, Math.min(1, alpha));

@@ -1,6 +1,6 @@
 // A-Z · Minimapa y mapa grande de Miraflores, dibujados con los mismos datos del GeoJSON que el juego.
 
-import { AREAS, ENTERABLES, ROADS, SEA, SOLIDS, WORLD_H, WORLD_W, toWorld } from "./az_geo.js?v=20261231g";
+import { AREAS, ENTERABLES, ROADS, SEA, SOLIDS, WORLD_H, WORLD_W, toWorld } from "./az_geo.js?v=20270102a";
 
 const COLORS = { land: "#141b22", sea: "#12344f", park: "#2f4a36", plaza: "#3b4650", road: "#64748b", main: "#8796a8", walk: "#7a5548", solid: "#26303a", house: "#4a5d70" };
 const corners = (e) => [[e.x, e.y], [e.x + e.w, e.y], [e.x + e.w, e.y + e.h], [e.x, e.y + e.h]].map(([x, y]) => toWorld(e.o, x, y));

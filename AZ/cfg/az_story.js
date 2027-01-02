@@ -6,7 +6,7 @@
 // El dibujo es la misma escena de las rondas (az_lab.js); el juego en red está en az.js
 // y la sala en az_lobby.js.
 // ============================================================================
-import { LabScene, SPRITE_OF, drawWheel } from "./az_lab.js?v=20270101a";
+import { LabScene, SPRITE_OF, drawWheel } from "./az_lab.js?v=20270102a";
 
 // Estadísticas de nivel 1. Aquí se ajusta el equilibrio entre personajes:
 //   salud / energia -> puntos reales      defensa -> reduce el daño (ver getCharacterStats)

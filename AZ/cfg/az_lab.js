@@ -17,8 +17,7 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => 
 const bayer = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
 export const PIXEL_FONT = "ZIWHATS Pixel";
 
-// Trajes de las rondas y personajes de Supervivencia, en el orden de la hoja
-export const SUITS = ["Químico", "Buzo", "Astronauta", "Minero"];
+// Orden de la hoja: 4 trajes de las rondas (Químico, Buzo, Astronauta, Minero) y los personajes de Supervivencia
 export const SPRITE_OF = { gabo: 4, jose: 5 };
 const SP_W = 60, SP_H = 152;
 const SHEET_URL = new URL("../img/personajes.png?v=20270101a", import.meta.url).href;

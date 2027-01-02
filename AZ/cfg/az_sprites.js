@@ -156,20 +156,26 @@ function hash(x, y) {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
 }
 
-function makeCanvas(w = SPRITE_SIZE, h = SPRITE_SIZE) {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const g = c.getContext("2d");
-  g.imageSmoothingEnabled = false;
-  return [c, g];
+// Un solo lienzo en memoria para dibujar cada cuadro antes de retocar sus píxeles:
+// leer píxeles de un lienzo de la tarjeta gráfica detiene todo, y aquí son cientos de cuadros.
+const scratch = document.createElement("canvas");
+scratch.width = scratch.height = SPRITE_SIZE;
+const scratchCtx = scratch.getContext("2d", { willReadFrequently: true });
+function makeCanvas() {
+  scratchCtx.setTransform(1, 0, 0, 1, 0, 0);
+  scratchCtx.clearRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
+  scratchCtx.imageSmoothingEnabled = false;
+  return [scratch, scratchCtx];
 }
+// Grano fijo por píxel (igual en todos los cuadros)
+const GRAIN = new Float64Array(SPRITE_SIZE * SPRITE_SIZE);
+for (let y = 0, i = 0; y < SPRITE_SIZE; y++) for (let x = 0; x < SPRITE_SIZE; x++, i++) GRAIN[i] = hash(x * 3, y * 5) - 0.5;
 
 // Post-procesado pixel art 160x160: añade contorno de luz fría (rim light), grano sutil y oclusión inferior!
+// Devuelve una copia definitiva del cuadro.
 function applySpriteAtmosphere(canvas, rimRGB = [148, 198, 224], rimAlpha = 0.52, grimeAmt = 10) {
   const w = canvas.width, h = canvas.height;
-  const g = canvas.getContext("2d");
-  const img = g.getImageData(0, 0, w, h);
+  const img = canvas.getContext("2d").getImageData(0, 0, w, h);
   const d = img.data;
   const alphaAt = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? 0 : d[(y * w + x) * 4 + 3];
   for (let y = 1; y < h - 1; y++) {
@@ -188,7 +194,7 @@ function applySpriteAtmosphere(canvas, rimRGB = [148, 198, 224], rimAlpha = 0.52
         d[idx + 2] = Math.min(255, Math.round(d[idx + 2] + (rimRGB[2] - d[idx + 2]) * k));
       } else {
         // 2) Micro-dithering/textura orgánica tipo pixel-art survival
-        const n = (hash(x * 3, y * 5) - 0.5) * grimeAmt;
+        const n = GRAIN[y * w + x] * grimeAmt;
         const ao = 1 - footShade * 0.24;
         d[idx]     = Math.max(0, Math.min(255, Math.round((d[idx] + n) * ao)));
         d[idx + 1] = Math.max(0, Math.min(255, Math.round((d[idx + 1] + n) * ao)));
@@ -196,8 +202,10 @@ function applySpriteAtmosphere(canvas, rimRGB = [148, 198, 224], rimAlpha = 0.52
       }
     }
   }
-  g.putImageData(img, 0, 0);
-  return canvas;
+  const out = document.createElement("canvas");
+  out.width = w; out.height = h;
+  out.getContext("2d").putImageData(img, 0, 0);
+  return out;
 }
 
 function R(g, x, y, w, h, c) {
@@ -1150,11 +1158,8 @@ function buildPlayerSet(colors = {}, who = null, dirs = DIRS_8, suitIdx = null) 
   return player;
 }
 
-export function buildAllSprites() {
-  const suits = [];
-  const players = { gabo: buildPlayerSet(CHARACTER_PAL.gabo, "gabo"), jose: buildPlayerSet(CHARACTER_PAL.jose, "jose") };
-
-  const classic = { sleep: null };
+function buildClassic() {
+  const classic = {};
   const [cs, gs] = makeCanvas(); drawZombieHuman124(gs, "right", 0, "sleep"); classic.sleep = applySpriteAtmosphere(cs, [130, 168, 178], 0.42, 14);
   for (const dir of DIRS_8) {
     classic[dir] = { walk: [], run: [], attack: [] };
@@ -1164,31 +1169,56 @@ export function buildAllSprites() {
       const [ca, ga] = makeCanvas(); drawZombieHuman124(ga, dir, p, "attack"); classic[dir].attack.push(applySpriteAtmosphere(ca, [156, 178, 184], 0.50, 14));
     }
   }
+  return classic;
+}
+function buildSpec(fn, rimRGB, grime) {
+  const b = { left: { walk: [], attack: [] }, right: { walk: [], attack: [] } };
+  for (let p = 0; p < 4; p++) {
+    const [clw, glw] = makeCanvas(); fn(glw, true, p, false); b.left.walk.push(applySpriteAtmosphere(clw, rimRGB, 0.48, grime));
+    const [crw, grw] = makeCanvas(); fn(grw, false, p, false); b.right.walk.push(applySpriteAtmosphere(crw, rimRGB, 0.48, grime));
+    const [cla, gla] = makeCanvas(); fn(gla, true, p, true); b.left.attack.push(applySpriteAtmosphere(cla, rimRGB, 0.54, grime));
+    const [cra, gra] = makeCanvas(); fn(gra, false, p, true); b.right.attack.push(applySpriteAtmosphere(cra, rimRGB, 0.54, grime));
+  }
+  return b;
+}
 
-  const buildSpec = (fn, rimRGB, grime) => {
-    const b = { left: { walk: [], attack: [] }, right: { walk: [], attack: [] } };
-    for (let p = 0; p < 4; p++) {
-      const [clw, glw] = makeCanvas(); fn(glw, true, p, false); b.left.walk.push(applySpriteAtmosphere(clw, rimRGB, 0.48, grime));
-      const [crw, grw] = makeCanvas(); fn(grw, false, p, false); b.right.walk.push(applySpriteAtmosphere(crw, rimRGB, 0.48, grime));
-      const [cla, gla] = makeCanvas(); fn(gla, true, p, true); b.left.attack.push(applySpriteAtmosphere(cla, rimRGB, 0.54, grime));
-      const [cra, gra] = makeCanvas(); fn(gra, false, p, true); b.right.attack.push(applySpriteAtmosphere(cra, rimRGB, 0.54, grime));
-    }
-    return b;
+// Cada grupo de cuadros se dibuja la primera vez que se usa. `warmUp` los va
+// preparando de a uno mientras el jugador está en el menú.
+export function buildAllSprites() {
+  const suits = [], jobs = [];
+  const lazy = (obj, key, build) => {
+    let made = null;
+    const get = () => made || (made = build());
+    Object.defineProperty(obj, key, { get, enumerable: true });
+    jobs.push(get);
   };
-
-  return {
+  const players = {};
+  const set = {
     // Traje de cada jugador en las rondas: se dibuja la primera vez que se usa
     suit(i) {
       const k = SUIT_PAL[i] ? i : 0;
       return suits[k] || (suits[k] = buildPlayerSet(suitColors(SUIT_PAL[k]), null, DIRS_8, k));
     },
     players,
-    cop: buildPlayerSet({ ...CHARACTER_PAL.jose, jacketH: "#4a78b0", jacketM: "#274f80", jacketD: "#152d4a", jacketRim: "#8db4e0", scarfL: "#1c3350", scarfM: "#152840", scarfD: "#0f1d30", shirt: "#274f80", pantsH: "#33405a", pantsM: "#1e283c", pantsD: "#121a28" }, "cop", ["down"]), // Policía del Parque Kennedy
-    classic,
-    hulk: buildSpec(drawTank124, [154, 186, 174], 15),
-    flayed: buildSpec(drawFlayed124, [202, 164, 158], 13),
-    crawler: buildSpec(drawCrawler124, [212, 148, 162], 12),
-    horned: buildSpec(drawHorned124, [156, 198, 214], 15),
-    demon: buildSpec(drawDemon124, [210, 232, 246], 9)
+    warmUp() {
+      const next = () => {
+        const job = jobs.shift();
+        if (!job) return;
+        job();
+        setTimeout(next, 120);
+      };
+      setTimeout(next, 700);
+    }
   };
+  lazy(players, "gabo", () => buildPlayerSet(CHARACTER_PAL.gabo, "gabo"));
+  lazy(players, "jose", () => buildPlayerSet(CHARACTER_PAL.jose, "jose"));
+  lazy(set, "classic", buildClassic);
+  // Policía del Parque Kennedy
+  lazy(set, "cop", () => buildPlayerSet({ ...CHARACTER_PAL.jose, jacketH: "#4a78b0", jacketM: "#274f80", jacketD: "#152d4a", jacketRim: "#8db4e0", scarfL: "#1c3350", scarfM: "#152840", scarfD: "#0f1d30", shirt: "#274f80", pantsH: "#33405a", pantsM: "#1e283c", pantsD: "#121a28" }, "cop", ["down"]));
+  lazy(set, "hulk", () => buildSpec(drawTank124, [154, 186, 174], 15));
+  lazy(set, "flayed", () => buildSpec(drawFlayed124, [202, 164, 158], 13));
+  lazy(set, "crawler", () => buildSpec(drawCrawler124, [212, 148, 162], 12));
+  lazy(set, "horned", () => buildSpec(drawHorned124, [156, 198, 214], 15));
+  lazy(set, "demon", () => buildSpec(drawDemon124, [210, 232, 246], 9));
+  return set;
 }

@@ -351,15 +351,6 @@ export function sfxArmorBreak() {
   noiseBurst(0.18, 2800, 2.2, 0.14);
 }
 
-export function sfxQteTick() {
-  tone(780, 980, 0.055, "triangle", 0.09);
-}
-
-export function sfxQteDodge() {
-  tone(420, 1040, 0.18, "sine", 0.14);
-  noiseBurst(0.12, 1800, 1.5, 0.1);
-}
-
 export function sfxTitanFist() {
   tone(135, 32, 0.19, "sawtooth", 0.22);
   noiseBurst(0.14, 420, 0.85, 0.18);

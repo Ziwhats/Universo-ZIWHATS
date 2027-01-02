@@ -1,12 +1,12 @@
 // A-Z · Mapa de Supervivencia: Miraflores real, generado desde OpenStreetMap (ver az_geo.js)
 // Este archivo amuebla las casas ingresables, reparte armas y policías, y dibuja la ciudad por chunks.
 
-import { PAL } from "./az_sprites.js?v=20261231g";
+import { PAL } from "./az_sprites.js?v=20270102a";
 import {
   WORLD_W, WORLD_H, MALECON_SPAWN, BESO_FRANCES, PARQUE_KENNEDY, SEA,
   ROADS, AREAS, CROSSINGS, JUNCTIONS, PARK_TREES, SOLIDS, ENTERABLES, CARS, LAMP_POSTS, PIZZA_TABLES,
   alongLine, cornerOf, enterFrame, freeSpotNear, frameBounds, hash, inPoly, isPizzaStreet, onAsphalt, toWorld
-} from "./az_geo.js?v=20261231g";
+} from "./az_geo.js?v=20270102a";
 
 export const CHUNK_W = 960;
 export const CHUNK_H = 680;

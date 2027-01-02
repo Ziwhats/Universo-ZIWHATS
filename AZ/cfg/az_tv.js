@@ -61,6 +61,8 @@ void main(){
 const FONT = '"Courier Prime","Courier New",Courier,monospace';
 const still = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 const rnd = (a, b) => a + Math.random() * (b - a);
+const FRAME_MS = 30;      // ~30 cuadros por segundo: el grano cambia 24 veces por segundo, más no se nota
+let quality = 1;          // baja sola si el equipo no alcanza a dibujar la estática a tiempo
 const ease = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 function mk(w, h) {
   const c = document.createElement("canvas");
@@ -138,6 +140,7 @@ class TvScreen {
     this.nextHand = 0;
     this.side = Math.random() < .5;
     this.tc = mk(2, 2); this.tx = this.tc.getContext("2d");
+    this.base = mk(2, 2); this.cursors = []; // texto ya dibujado, sin el cursor que parpadea
     this.hc = mk(2, 2); this.hx = this.hc.getContext("2d");
     this.frame = this.frame.bind(this);
 
@@ -183,6 +186,7 @@ class TvScreen {
     this.glitch = 1; // la señal "sintoniza" al entrar
     this.nextHand = now + 1.1;
     this.last = now;
+    this.slow = { t0: now + 1.5, n: 0, sum: 0 };
     this.size();
     if (still) { this.addHand(0); this.addHand(0); }
     requestAnimationFrame(this.frame);
@@ -263,20 +267,22 @@ class TvScreen {
     }
     return out;
   }
-  drawText(now) {
+  say(s, x, y, f, al) {
     const c = this.tx, tc = this.tc, k = this.k;
+    c.setTransform(k, 0, 0, k, 0, 0); c.font = `700 ${f}px ${FONT}`;
+    c.shadowColor = "rgb(0,255,0)"; c.shadowBlur = Math.min(40, f * .9) * k; c.shadowOffsetX = tc.width * 2; c.fillStyle = "#0f0";
+    c.fillText(s, x - tc.width * 2 / k, y); c.fillText(s, x - tc.width * 2 / k, y);
+    c.shadowColor = "transparent"; c.shadowBlur = 0; c.shadowOffsetX = 0;
+    c.fillStyle = c.strokeStyle = `rgb(${255 * al | 0},0,0)`; c.fillText(s, x, y);
+    c.globalCompositeOperation = "lighten"; c.lineWidth = f * .022; c.strokeText(s, x, y);
+    c.globalCompositeOperation = "lighter";
+  }
+  drawText() {
+    const c = this.tx, tc = this.tc, k = this.k, say = this.say.bind(this);
+    this.cursors = [];
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "source-over";
     c.fillStyle = "#000"; c.fillRect(0, 0, tc.width, tc.height);
     c.globalCompositeOperation = "lighter"; c.textBaseline = "middle"; c.lineJoin = "round";
-    const say = (s, x, y, f, al) => {
-      c.setTransform(k, 0, 0, k, 0, 0); c.font = `700 ${f}px ${FONT}`;
-      c.shadowColor = "rgb(0,255,0)"; c.shadowBlur = Math.min(40, f * .9) * k; c.shadowOffsetX = tc.width * 2; c.fillStyle = "#0f0";
-      c.fillText(s, x - tc.width * 2 / k, y); c.fillText(s, x - tc.width * 2 / k, y);
-      c.shadowColor = "transparent"; c.shadowBlur = 0; c.shadowOffsetX = 0;
-      c.fillStyle = c.strokeStyle = `rgb(${255 * al | 0},0,0)`; c.fillText(s, x, y);
-      c.globalCompositeOperation = "lighten"; c.lineWidth = f * .022; c.strokeText(s, x, y);
-      c.globalCompositeOperation = "lighter";
-    };
     for (const e of this.root.querySelectorAll("[data-s]")) {
       const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
       if (!r.width || cs.visibility === "hidden") continue;
@@ -297,7 +303,8 @@ class TvScreen {
       if ((i >= 0 || cursor) && on && ls.length) {
         const l = ls[ls.length - 1];
         say(">", r.left, ls[0].y + f * .04, f, 1);
-        if (still || now % 1 < .55) say("█", l.x + c.measureText(l.s).width + f * .15, l.y + f * .04, f * .86, 1);
+        c.font = `700 ${f}px ${FONT}`;
+        this.cursors.push(["█", l.x + c.measureText(l.s).width + f * .15, l.y + f * .04, f * .86, 1]);
       }
     }
     for (const e of this.root.querySelectorAll("[data-bar]")) {
@@ -314,6 +321,16 @@ class TvScreen {
       c.strokeRect(r.left + b / 2, r.top + b / 2, r.width - b, r.height - b);
       c.fillRect(r.left + g, r.top + g, Math.max(0, (r.width - g * 2) * Math.min(100, pct) / 100), r.height - g * 2);
     }
+    const b = this.base.getContext("2d");
+    b.globalCompositeOperation = "copy"; b.drawImage(tc, 0, 0);
+  }
+  // Repone el texto guardado y, si toca, le suma el cursor
+  drawCursor(now) {
+    const c = this.tx;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "copy";
+    c.drawImage(this.base, 0, 0);
+    c.globalCompositeOperation = "lighter";
+    if (still || now % 1 < .55) this.cursors.forEach((a) => this.say(...a));
   }
 
   // ---- WebGL ----
@@ -349,12 +366,22 @@ class TvScreen {
   size() {
     if (!this.running) return;
     this.W = window.innerWidth || 1; this.H = window.innerHeight || 1;
-    this.k = Math.min(window.devicePixelRatio || 1, 1.5);
-    this.canvas.width = this.tc.width = Math.round(this.W * this.k);
-    this.canvas.height = this.tc.height = Math.round(this.H * this.k);
+    this.k = Math.min(window.devicePixelRatio || 1, 1.5) * quality;
+    this.canvas.width = this.base.width = this.tc.width = Math.round(this.W * this.k);
+    this.canvas.height = this.base.height = this.tc.height = Math.round(this.H * this.k);
     const q = Math.min(1, 900 / Math.max(this.W, this.H));
     this.hc.width = Math.ceil(this.W * q); this.hc.height = Math.ceil(this.H * q);
+    this.handsShown = true;
     this.redraw();
+  }
+  // Si 12 cuadros seguidos salen lentos, baja la resolución de la estática (hasta la mitad)
+  checkSpeed(now, gap) {
+    const s = this.slow;
+    if (now < s.t0 || gap > .5) return;
+    s.n++; s.sum += gap;
+    if (s.n < 12) return;
+    if (s.sum / s.n > .05 && quality > .5) { quality = Math.max(.5, quality - .25); this.size(); }
+    this.slow = { t0: now + .3, n: 0, sum: 0 };
   }
   frame(ms) {
     if (!this.running) return;
@@ -363,6 +390,8 @@ class TvScreen {
       requestAnimationFrame(this.frame);
       return;
     }
+    if (!still && ms / 1000 - this.last < FRAME_MS / 1000 && ms / 1000 >= this.last) { requestAnimationFrame(this.frame); return; }
+    if (!still) this.checkSpeed(ms / 1000, ms / 1000 - this.last);
     const gl = this.gl, now = ms / 1000, dt = Math.max(0, Math.min(.1, now - this.last));
     this.last = now;
     if (!still) {
@@ -374,10 +403,12 @@ class TvScreen {
       if (Math.random() < dt * .12) this.glitch = Math.max(this.glitch, .35);
       this.glitch = Math.max(0, this.glitch - dt * 1.4);
       const b = now % 1 < .55;
-      if (b !== this.blink) { this.blink = b; this.dirty = true; }
+      if (b !== this.blink) { this.blink = b; this.blinked = true; }
     }
-    if (this.dirty) { this.drawText(now); this.send(0, this.tc); this.dirty = false; }
-    this.drawHands(still ? 1.5 : now); this.send(1, this.hc);
+    if (this.dirty) this.drawText();
+    if (this.dirty || this.blinked) { this.drawCursor(now); this.send(0, this.tc); this.dirty = this.blinked = false; }
+    const hands = this.hands.length > 0;
+    if (hands || this.handsShown) { this.drawHands(still ? 1.5 : now); this.send(1, this.hc); this.handsShown = hands; }
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.uniform2f(this.U.R, this.canvas.width, this.canvas.height);
     gl.uniform1f(this.U.t, still ? 3 : now % 4000);

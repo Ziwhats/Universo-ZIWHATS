@@ -465,59 +465,6 @@ export class FriendsService {
     return false;
   }
 
-  addFriendByCode(rawCode, optionalAlias = "") {
-    const code = normalizeFriendCode(rawCode);
-    if (!code) return { ok: false, error: "Formato inválido. Usa ZW-XXXXX." };
-    if (code === this.myCode) return { ok: false, error: "No puedes añadirte a ti mismo." };
-
-    const existing = this.friends.find((f) => f.code === code);
-    if (existing) {
-      if (optionalAlias && optionalAlias.trim()) {
-        existing.name = optionalAlias.trim().slice(0, 16);
-        this._persist();
-        this._emitChange();
-      }
-      this._sendTo(code, { type: "ping", ...this.presence });
-      return { ok: true, already: true, friend: existing };
-    }
-
-    const reqIdx = this.requests.findIndex((r) => r.code === code);
-    if (reqIdx >= 0) {
-      const req = this.requests[reqIdx];
-      this.requests.splice(reqIdx, 1);
-      const fr = {
-        code,
-        name: (optionalAlias && optionalAlias.trim()) ? optionalAlias.trim().slice(0, 16) : req.name,
-        addedAt: Date.now(),
-        lastSeen: Date.now(),
-        status: "online",
-        roomCode: "",
-        mapId: "mansion"
-      };
-      this.friends.push(fr);
-      this._persist();
-      this._emitChange();
-      this._sendTo(code, { type: "friend_accept", ...this.presence });
-      return { ok: true, accepted: true, friend: fr };
-    }
-
-    const fr = {
-      code,
-      name: (optionalAlias && optionalAlias.trim()) ? optionalAlias.trim().slice(0, 16) : code,
-      addedAt: Date.now(),
-      lastSeen: 0,
-      status: "offline",
-      roomCode: "",
-      mapId: "mansion"
-    };
-    this.friends.push(fr);
-    this._persist();
-    this._emitChange();
-    this._sendTo(code, { type: "friend_req", ...this.presence });
-    this.onToast(`✓ ${fr.name} añadido · Solicitud enviada`);
-    return { ok: true, friend: fr };
-  }
-
   acceptRequest(rawCode) {
     const code = normalizeFriendCode(rawCode);
     const idx = this.requests.findIndex((r) => r.code === code);

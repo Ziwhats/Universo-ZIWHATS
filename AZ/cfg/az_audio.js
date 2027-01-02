@@ -291,7 +291,10 @@ export class AzAudioEngine {
   }
 
   preloadAll() {
-    Object.keys(SFX_CANDIDATES).forEach((k) => { this._fetchAndDecode(k).catch(() => {}); });
+    // De a 3 a la vez: cargar y decodificar todo junto congelaba el primer clic
+    const keys = Object.keys(SFX_CANDIDATES);
+    const next = () => { const k = keys.shift(); if (k) this._fetchAndDecode(k).catch(() => {}).then(next); };
+    for (let i = 0; i < 3; i++) next();
   }
 
   _getShotgunReverbNode() {

@@ -1,15 +1,15 @@
 import {
  VIEW_W, WORLD_W, H, GROUND_Y, P1_HOME, P2_HOME, WORLD_MIN_X, WORLD_MAX_X,
-  AUTO_STEP_DIST, MIN_AUTO_DIST, TURN_TIME_LIMIT,
+  MIN_AUTO_DIST, TURN_TIME_LIMIT,
   MAX_SP, ULT_COST, SPECIAL_COST, SPECIAL_COMBO_COST,
   DEFAULT_PUNCH_LIMIT, DEFAULT_KICK_LIMIT,
   DEFAULT_GUARD_LIMIT, MIN_GUARD_LIMIT, MAX_GUARD_LIMIT,
-  RAGE_THRESHOLD, RAGE_DMG_MULT, SP_COMBO_MULT, PROVOKE_HEAL_FLAT, PROVOKE_PUNCH_GAIN, PROVOKE_KICK_GAIN,
+  RAGE_THRESHOLD, RAGE_DMG_MULT, PROVOKE_HEAL_FLAT, PROVOKE_PUNCH_GAIN, PROVOKE_KICK_GAIN,
   PROVOKE_MAX_PER_TURN, PROVOKE_PHRASES, TIRED_HP_THRESHOLD, PARRY_COUNTER_MULT, EPIC_SPECIAL_NAMES,
   GRAPHICS_PRESETS, ARMOR_TINTS, AURA_STYLES, CAPE_STYLES,
   applyCosmeticsToFighter,
   STAGES, FIGHTERS, DIFFICULTY, getStoryDialogue
-} from "./data.js?v=20261227d";
+} from "./data.js?v=20270102a";
 import {
   setSoundEnabled, setMusicEnabled, setPortalMusicVolume,
   startPortalMusic, stopPortalMusic, resumePortalMusicIfNeeded,
@@ -18,30 +18,29 @@ import {
   sfxUiClick, sfxWhoosh, sfxJab, sfxKick,
   sfxBlocked, sfxGuardUp, sfxProvoke, sfxRoundStart, sfxKO,
   sfxVictory, sfxUltCharge, sfxUltImpact, sfxArmorBreak,
-  sfxQteDodge, sfxLightningCombo, sfxMapBreak,
+  sfxLightningCombo, sfxMapBreak,
   sfxTimerTick, sfxTurnLost, sfxSunCharge, sfxSunThrow, sfxSunExplosion,
   sfxHeavyStep, sfxColossusGrow, sfxFireBreath, sfxTitanFist,
   sfxThunderCrack, sfxIceFreeze, sfxIceShatter, sfxWindVortex,
   sfxDashBlink, sfxVoidCollapse
-} from "./audio.js?v=20261227d";
+} from "./audio.js?v=20270102a";
 import {
   POSES, getIdlePose, clonePose, lerpPose, drawWarriorBody, drawAmericanoPortrait, drawElementalBackdrop,
-  ARMOR_PART_KEYS, createDefaultArmorParts, createArmorPartDrop, getArmorStage, createArmorPieceDrops, drawDroppedArmorPiece,
+  ARMOR_PART_KEYS, createDefaultArmorParts, createArmorPartDrop, drawDroppedArmorPiece,
   drawGiantSun, drawTitanFist, drawFireBreathCone, drawTornadoVortex,
   drawEarthPillars, drawVoidSingularity, drawTacticalCrosshair,
   drawSpeedLines, drawLightningBolt
-} from "./fighterRenderer.js?v=20261227d";
+} from "./fighterRenderer.js?v=20270102a";
 import {
   drawStageScene, drawWeather, getStageRimColor,
   createStageDamage, addStageImpact
-} from "./stageRenderer.js?v=20261227d";
-import { OnlineManager } from "./network.js?v=20261227d";
+} from "./stageRenderer.js?v=20270102a";
+import { OnlineManager } from "./network.js?v=20270102a";
 import {
   STORY_ARMORS, STORY_SKILLS, STORY_ENEMIES, STORY_COMICS, STORY_MAP_NODES,
-  REPLAY_DIALOGUES, LEVEL_TAUNTS, TAUNT_PORTRAITS,
+  REPLAY_DIALOGUES, LEVEL_TAUNTS,
   createInitialStorySave, loadStorySave, persistStorySave, clearStorySave
-} from "./storyData.js?v=20261227d";
-const STORAGE_FORGE_KEY = "palitos_war_forge_best_v1";
+} from "./storyData.js?v=20270102a";
 const STORAGE_PLAYER_NAME_KEY = "ziwhats_player_name_v1";
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -302,7 +301,6 @@ let realmLoadingActive = false;
 let storySave = loadStorySave();
 let selectedStoryNodeId = "n0_aldea";
 let activeStoryNode = null;
-let storyEnemyTurnQueue = [];
 let storyComicState = null; // { slides, idx, ready, onDone }
 let storyTauntState = null; // { speaker, portrait, messages, idx }
 let storyReplayState = null; // { tier, lines, idx, onDone }
@@ -1420,6 +1418,7 @@ function playStoryComic(comicId, onDone) {
     if (onDone) onDone();
     return;
   }
+  slides.forEach((s) => { new Image().src = s.img; }); // Las viñetas se bajan recién al abrir el cómic
   storyComicState = { comicId, slides, idx: 0, ready: false, loadTimer: null, onDone };
   ui.storyComicOverlay.classList.remove("hidden");
   renderStoryComicSlide();
@@ -2297,13 +2296,6 @@ function createFighterState(template, side, isAI = false, saved = {}) {
     pose: clonePose(idlePose),
     targetPose: idlePose
   };
-}
-function buildStoryQueue(playerId) {
-  // Final boss of Story Mode is now IGNIS (strongest/biggest)!
-  const q = FIGHTERS.filter((f) => f.id !== playerId && f.id !== "ignis");
-  const boss = FIGHTERS.find((f) => f.id === "ignis");
-  if (playerId !== "ignis" && boss) q.push(boss);
-  return q;
 }
 function triggerBanner(text, sub = "", color = "#facc15", duration = 1.3) {
   banner = { text, sub, color, life: duration, maxLife: duration };
@@ -4529,6 +4521,19 @@ function renderMoveListModal() {
     grid.appendChild(row);
       });
 }
+// Brillo de las chispas: un solo dibujo por color en vez de un degradado nuevo por chispa
+const emberGlows = {};
+function emberGlow(col) {
+  if (emberGlows[col]) return emberGlows[col];
+  const s = document.createElement("canvas");
+  s.width = s.height = 64;
+  const g = s.getContext("2d"), rg = g.createRadialGradient(32, 32, 1, 32, 32, 32);
+  rg.addColorStop(0, `rgba(${col},1)`);
+  rg.addColorStop(1, `rgba(${col},0)`);
+  g.fillStyle = rg;
+  g.fillRect(0, 0, 64, 64);
+  return (emberGlows[col] = s);
+}
 function renderLoop(now) {
   const rawDt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
@@ -4599,11 +4604,10 @@ function renderLoop(now) {
       const a = sp.alpha * pulse;
       const col = sp.kind === "ember" ? "251,191,36" : sp.kind === "gold" ? "254,240,138" : "190,242,100";
       if (gfxQuality !== "low") {
-        const rg = sc.createRadialGradient(sp.x, sp.y, 0.2, sp.x, sp.y, sp.r * 5.2);
-        rg.addColorStop(0, `rgba(${col},${a * 0.55})`);
-        rg.addColorStop(1, `rgba(${col},0)`);
-        sc.fillStyle = rg;
-        sc.beginPath(); sc.arc(sp.x, sp.y, sp.r * 5.2, 0, Math.PI * 2); sc.fill();
+        const gr = sp.r * 5.2;
+        sc.globalAlpha = a * 0.55;
+        sc.drawImage(emberGlow(col), sp.x - gr, sp.y - gr, gr * 2, gr * 2);
+        sc.globalAlpha = 1;
       }
       sc.fillStyle = `rgba(255,251,235,${Math.min(1, a * 1.1)})`;
       sc.beginPath(); sc.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2); sc.fill();

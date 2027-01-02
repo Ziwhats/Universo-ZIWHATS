@@ -8,22 +8,16 @@
   <meta name="description" content="Arena de combate elemental con 9 deidades, duelos en línea P2P, votación de escenarios, modo historia, choque de ultimates y arenas destructibles." />
   <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
-  <link rel="stylesheet" href="cfg/styles.css?v=20261227d" />
-  <link rel="preload" as="image" href="img/story/greek_01_gods.jpg" />
-  <link rel="preload" as="image" href="img/story/greek_02_humans.jpg" />
-  <link rel="preload" as="image" href="img/story/greek_03_shadow.jpg" />
-  <link rel="preload" as="image" href="img/story/greek_04_exile.jpg" />
-  <link rel="preload" as="image" href="img/story/greek_05_mortal.jpg" />
-  <link rel="preload" as="image" href="img/story/greek_06_exiles.jpg" />
-  <link rel="preload" as="image" href="img/story/greek_07_bastion.jpg" />
-  <link rel="preload" as="image" href="img/story/greek_08_storm.jpg" />
-  <link rel="preload" as="image" href="img/story/taunts/taunt_guardia.jpg" />
-  <link rel="preload" as="image" href="img/story/taunts/taunt_golem.jpg" />
-  <link rel="preload" as="image" href="img/story/taunts/taunt_ice.jpg" />
-  <link rel="preload" as="image" href="img/story/taunts/taunt_solarius.jpg" />
+  <link rel="stylesheet" href="cfg/styles.css?v=20270102a" />
+  <link rel="modulepreload" href="render_js/audio.js?v=20270102a" />
+  <link rel="modulepreload" href="render_js/data.js?v=20270102a" />
+  <link rel="modulepreload" href="render_js/fighterRenderer.js?v=20270102a" />
+  <link rel="modulepreload" href="render_js/stageRenderer.js?v=20270102a" />
+  <link rel="modulepreload" href="render_js/network.js?v=20270102a" />
+  <link rel="modulepreload" href="render_js/storyData.js?v=20270102a" />
 </head>
 <body>
-  <audio id="bg-music" src="PW/audio/musica.mp3" loop preload="auto"></audio>
+  <audio id="bg-music" src="PW/audio/musica.mp3" loop preload="metadata"></audio>
 
   <header>
     <div class="brand">
@@ -864,6 +858,6 @@
       }, 3500);
     })();
   </script>
-  <script type="module" src="render_js/main.js?v=20261227d"></script>
+  <script type="module" src="render_js/main.js?v=20270102a"></script>
 </body>
 </html>

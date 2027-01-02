@@ -476,39 +476,6 @@ export function getArmorStage(integrity = 100) {
   return 3;
 }
 
-export function createArmorPieceDrops(f, newStage) {
-  const dir = f.side;
-  const x = f.x;
-  const y = f.y;
-  const pieces = [];
-  const make = (kind, ox, oy, w, h, color, trim, speedMul = 1) => ({
-    kind,
-    x: x + ox * dir,
-    y: y + oy,
-    vx: (-dir * (2.8 + Math.random() * 4.5) + (Math.random() - 0.5) * 3) * speedMul,
-    vy: -(4.2 + Math.random() * 5.2) * speedMul,
-    rot: (Math.random() - 0.5) * 0.5,
-    vrot: (Math.random() - 0.5) * 0.34,
-    w, h, color, trim, settled: false, life: 999
-  });
-
-  if (newStage === 1) {
-    pieces.push(make("shard", 6, -112, 10, 7, f.armorHi || "#e2e8f0", f.trimColor, 0.9));
-    pieces.push(make("shard", -10, -86, 12, 8, f.armorColor, f.trimColor, 1.0));
-    pieces.push(make("crest", 4, -128, 12, 14, f.trimColor, f.armorDark, 1.05));
-  } else if (newStage === 2) {
-    pieces.push(make("pauldron", -14, -98, 24, 16, f.armorColor, f.trimColor, 1.1));
-    pieces.push(make("crest", 8, -126, 14, 18, f.trimColor, f.armorDark, 1.2));
-    pieces.push(make("tasset", 10, -56, 14, 16, f.armorColor, f.trimColor, 0.95));
-  } else if (newStage === 3) {
-    pieces.push(make("pauldron", 14, -98, 20, 14, f.armorDark, f.trimColor, 1.15));
-    pieces.push(make("chestplate", 0, -82, 22, 18, f.armorColor, f.trimColor, 1.25));
-    pieces.push(make("tasset", -12, -56, 14, 15, f.armorColor, f.trimColor, 1.0));
-    pieces.push(make("greave", 16, -28, 12, 22, f.armorColor, f.trimColor, 0.9));
-  }
-  return pieces;
-}
-
 export function drawDroppedArmorPiece(c, sh) {
   c.save();
   c.translate(sh.x, sh.y);
@@ -1573,71 +1540,6 @@ export function drawAmericanoPortrait(c, f, w, h, tick = 0, opts = {}) {
 }
 
 // Draw elemental energy beam clash!
-export function drawBeamClash(c, att, def, progress, hasDefBeam, clashT, tick) {
-  const ax = att.x + att.side * 42;
-  const ay = att.y - 84;
-  const dx = def.x + def.side * 42;
-  const dy = def.y - 84;
-
-  // Collision sphere shifts steadily toward defender (defender loses!)
-  const clashX = ax + (dx - ax) * (0.28 + progress * 0.70);
-  const clashY = ay + (dy - ay) * (0.28 + progress * 0.70);
-  const wobble = Math.sin(tick * 0.8) * 5;
-  const attThickness = 26 + progress * 14 + Math.sin(tick * 0.7) * 4;
-  const defThickness = hasDefBeam ? Math.max(8, 22 * (1 - progress * 0.45) + Math.cos(tick * 0.8) * 3) : 0;
-
-  c.save();
-  // Attacker beam
-  drawEnergyBeam(c, ax, ay, clashX, clashY + wobble, attThickness, att.beamColor || att.ultColor, att.beamCore || "#ffffff", tick);
-  // Defender counter-beam (if they spent SP!)
-  if (hasDefBeam) {
-    drawEnergyBeam(c, dx, dy, clashX, clashY + wobble, defThickness, def.beamColor || def.ultColor, def.beamCore || "#ffffff", tick + 5);
-  }
-  // Collision energy orb
-  const orbR = (hasDefBeam ? 38 : 24) + Math.sin(tick * 0.9) * 8 + progress * 18;
-  c.globalAlpha = 0.42;
-  c.fillStyle = att.beamColor || att.ultColor;
-  c.beginPath(); c.arc(clashX, clashY + wobble, orbR * 1.65, 0, Math.PI * 2); c.fill();
-  c.globalAlpha = 0.95;
-  c.fillStyle = hasDefBeam ? "#fef08a" : (att.beamColor || att.ultColor);
-  c.beginPath(); c.arc(clashX, clashY + wobble, orbR, 0, Math.PI * 2); c.fill();
-  c.fillStyle = "#ffffff";
-  c.beginPath(); c.arc(clashX, clashY + wobble, orbR * 0.55, 0, Math.PI * 2); c.fill();
-  // Lightning arcs around clash point
-  if (tick % 2 === 0) {
-    const ang = Math.random() * Math.PI * 2;
-    drawLightningBolt(
-      c, clashX, clashY + wobble,
-      clashX + Math.cos(ang) * (orbR * 2.1),
-      clashY + wobble + Math.sin(ang) * (orbR * 2.1),
-      20, hasDefBeam ? def.beamCore || "#fff" : att.beamCore || "#fff", 2.2, 0
-    );
-  }
-  c.restore();
-}
-
-function drawEnergyBeam(c, x1, y1, x2, y2, thickness, color, core, tick) {
-  c.save();
-  c.lineCap = "round";
-  // Outer glow
-  c.globalAlpha = 0.36;
-  c.strokeStyle = color;
-  c.lineWidth = thickness * 1.9;
-  c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
-  // Main elemental stream
-  c.globalAlpha = 0.92;
-  c.lineWidth = thickness;
-  c.stroke();
-  // Inner blazing core
-  c.strokeStyle = core;
-  c.lineWidth = Math.max(4, thickness * 0.45);
-  c.stroke();
-  // Origin flare
-  const flareR = thickness * (0.95 + Math.sin(tick * 0.7) * 0.12);
-  c.fillStyle = core;
-  c.beginPath(); c.arc(x1, y1, flareR, 0, Math.PI * 2); c.fill();
-  c.restore();
-}
 
 // ---- CINEMATIC ULTIMATE VISUALS ----
 export function drawIcePrison(c, x, y, cracked, tick) {
@@ -1946,20 +1848,6 @@ export function drawTacticalCrosshair(c, x, y, r, tick) {
     c.lineTo(Math.cos(a) * (r * 1.25), Math.sin(a) * (r * 1.25));
     c.stroke();
      }
-  c.restore();
-}
-export function drawDefenderShieldAura(c, def, strength, tick) {
-  if (!def || strength <= 0) return;
-  c.save();
-  c.translate(def.x, def.y - 78);
-  const r = 64 + Math.sin(tick * 0.4) * 5;
-  c.strokeStyle = def.beamCore || "#fef08a";
-  c.globalAlpha = 0.88;
-  c.lineWidth = 4 + strength * 4;
-  c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.stroke();
-  c.fillStyle = def.glowColor || "#38bdf8";
-  c.globalAlpha = 0.22 + strength * 0.14;
-  c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill();
   c.restore();
 }
 export function drawSpeedLines(c, w, h, color, tick, count = 18) {
