@@ -11,7 +11,6 @@ const STORAGE_FORGE = "palitos_war_forge_best_v1";
 const STORAGE_SFX = "ziwhats_sfx_on_v1";
 const STORAGE_MUSIC_ON = "ziwhats_music_on_v1";
 const STORAGE_MUSIC_VOL = "ziwhats_music_vol_v1";
-const STORAGE_GFX = "ziwhats_gfx_v1";
 const STORAGE_COINS = "ziwhats_coins_v1";
 const STORAGE_EXP = "ziwhats_exp_v1";
 
@@ -33,7 +32,6 @@ let playerExp = Math.max(0, Number(readStore(STORAGE_EXP, "0")) || 0);
 let sfxOn = readStore(STORAGE_SFX, "1") !== "0";
 let musicOn = readStore(STORAGE_MUSIC_ON, "1") !== "0";
 let musicVol = Math.max(0, Math.min(1, Number(readStore(STORAGE_MUSIC_VOL, "0.25"))));
-let gfxQuality = readStore(STORAGE_GFX, "medium");
 let crtTransitioning = false;
 let toastTimer = null;
 let reflexTimer = null;
@@ -47,7 +45,6 @@ const ui = {
   miniReflex: $("mini-reflex"),
   miniForge: $("mini-forge"),
   btnExitPortal: $("btn-exit-portal"),
-  hubGreeting: $("hub-greeting"),
   headerPlayerBadge: $("header-player-badge"),
   headerPlayerName: $("header-player-name"),
   btnSettingsGear: $("btn-settings-gear"),
@@ -57,7 +54,6 @@ const ui = {
   btnMusic: $("btn-music"),
   musicVolume: $("music-volume"),
   musicVolVal: $("music-vol-val"),
-  gfxLabel: $("gfx-label-accent"),
   btnPortalFs: $("btn-portal-fs"),
   btnChangeName: $("btn-change-name"),
   nameModal: $("player-name-modal"),
@@ -114,9 +110,8 @@ function addProfileReward(coins = 0, exp = 0) {
 function syncProfileUI() {
   const level = Math.floor(playerExp / 100) + 1;
   const curExp = playerExp % 100;
-  if (ui.headerPlayerName) ui.headerPlayerName.textContent = playerName ? `${playerName} · Nv.${level}` : "Perfil";
+  if (ui.headerPlayerName) ui.headerPlayerName.textContent = playerName ? `${playerName} · Nv.${level} · 🪙 ${playerCoins}` : "Perfil";
   if (ui.headerPlayerBadge) ui.headerPlayerBadge.classList.toggle("hidden", !playerName);
-  if (ui.hubGreeting) ui.hubGreeting.textContent = playerName ? `Hola, ${playerName} · 🪙 ${playerCoins}` : "Bienvenido";
   if (ui.profileCoins) ui.profileCoins.textContent = String(playerCoins);
   if (ui.profileLevel) ui.profileLevel.textContent = String(level);
   if (ui.profileExpText) ui.profileExpText.textContent = `${curExp} / 100 EXP`;
@@ -137,11 +132,6 @@ function syncSettingsUI() {
   }
   if (ui.musicVolume) ui.musicVolume.value = String(Math.round(musicVol * 100));
   if (ui.musicVolVal) ui.musicVolVal.textContent = `${Math.round(musicVol * 100)}%`;
-  const labels = { low: "Fluida (Ultra)", medium: "Equilibrada", high: "Detallada" };
-  if (ui.gfxLabel) ui.gfxLabel.textContent = labels[gfxQuality] || "Equilibrada";
-  document.querySelectorAll("[data-gfx]").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.gfx === gfxQuality);
-  });
   const fs = !!(document.fullscreenElement || document.webkitFullscreenElement);
   if (ui.btnPortalFs) {
     ui.btnPortalFs.textContent = fs ? "ON" : "OFF";
@@ -253,57 +243,32 @@ function drawHubPreview(now) {
   c.globalAlpha = 1;
 }
 
-// CRT power-off transition -> navigate cleanly to palitos-war.html subpage
+// Apagado de TV -> abre la página propia del juego
+function navigateToGame(url, title, wait = 760) {
+  if (crtTransitioning) return;
+  crtTransitioning = true;
+  toggleSettings(false);
+  sfxCrtOff();
+  stopPortalMusic();
+  const ov = ui.crtOverlay;
+  if (!ov) { window.location.href = url; return; }
+  const titleEl = ov.querySelector(".crt-title");
+  if (titleEl) titleEl.textContent = title;
+  ov.classList.remove("hidden", "phase-off", "phase-hold", "phase-on");
+  void ov.offsetWidth;
+  ov.classList.add("phase-off");
+  setTimeout(() => {
+    ov.classList.remove("phase-off");
+    void ov.offsetWidth;
+    ov.classList.add("phase-hold");
+  }, 430);
+  setTimeout(() => { window.location.href = url; }, wait);
+}
 function navigateToPalitosWar() {
-  if (crtTransitioning) return;
-  crtTransitioning = true;
-  toggleSettings(false);
-  sfxCrtOff();
-  stopPortalMusic();
   try { sessionStorage.setItem("ziwhats_crt_boot", "1"); } catch {}
-  const ov = ui.crtOverlay;
-  if (ov) {
-    ov.classList.remove("hidden", "phase-off", "phase-hold", "phase-on");
-    void ov.offsetWidth;
-    ov.classList.add("phase-off");
-    setTimeout(() => {
-      ov.classList.remove("phase-off");
-      void ov.offsetWidth;
-      ov.classList.add("phase-hold");
-    }, 430);
-    setTimeout(() => {
-      window.location.href = "PalitosWar/palitos-war.html";
-    }, 820);
-  } else {
-    window.location.href = "PalitosWar/palitos-war.html";
-  }
+  navigateToGame("PalitosWar/palitos-war.html", "PALITOS WAR", 820);
 }
-
-function navigateToAZ() {
-  if (crtTransitioning) return;
-  crtTransitioning = true;
-  toggleSettings(false);
-  sfxCrtOff();
-  stopPortalMusic();
-  const ov = ui.crtOverlay;
-  if (ov) {
-    const titleEl = ov.querySelector(".crt-title");
-    if (titleEl) titleEl.textContent = "A-Z";
-    ov.classList.remove("hidden", "phase-off", "phase-hold", "phase-on");
-    void ov.offsetWidth;
-    ov.classList.add("phase-off");
-    setTimeout(() => {
-      ov.classList.remove("phase-off");
-      void ov.offsetWidth;
-      ov.classList.add("phase-hold");
-    }, 430);
-    setTimeout(() => {
-      window.location.href = "AZ/az.html";
-    }, 760);
-  } else {
-    window.location.href = "AZ/az.html";
-  }
-}
+const navigateToAZ = () => navigateToGame("AZ/az.html", "A-Z");
 
 // Check if returning from Palitos War via CRT transition
 function handleIncomingCrtReturn() {
@@ -419,9 +384,17 @@ $("hub-launch-forge").addEventListener("click", () => {
   $("forge-bar").style.width = "0%";
   showHubView("forge");
 });
-const AZ_ACCESS_KEY = "AZ LIMA";
-const openAzAuthModal = () => {
+// Juegos con clave: comparten la misma ventana
+const LOCKED_GAMES = {
+  az: { name: "A-Z", key: "AZ LIMA", session: "ziwhats_az_auth", open: navigateToAZ },
+  doc: { name: "Day of Clash", key: "DOC 2027", session: "ziwhats_doc_auth", open: () => navigateToGame("DayOfClash/doc.html", "DAY OF CLASH") }
+};
+let lockedGame = LOCKED_GAMES.az;
+const openAzAuthModal = (id) => {
   if (!ui.azAuthModal) return;
+  lockedGame = LOCKED_GAMES[id];
+  $("az-auth-title").textContent = `Acceso a ${lockedGame.name}`;
+  $("az-auth-note").textContent = `Ingresa la clave de pruebas para acceder a ${lockedGame.name}.`;
   if (ui.azAuthErr) ui.azAuthErr.textContent = "";
   if (ui.azAuthInput) ui.azAuthInput.value = "";
   ui.azAuthModal.classList.remove("hidden");
@@ -430,23 +403,21 @@ const openAzAuthModal = () => {
 const closeAzAuthModal = () => {
   if (ui.azAuthModal) ui.azAuthModal.classList.add("hidden");
 };
-$("hub-launch-az").addEventListener("click", () => {
-  sfxUiClick();
-  openAzAuthModal();
-});
+$("hub-launch-az").addEventListener("click", () => { sfxUiClick(); openAzAuthModal("az"); });
+$("hub-launch-doc").addEventListener("click", () => { sfxUiClick(); openAzAuthModal("doc"); });
 if (ui.azAuthForm) {
   ui.azAuthForm.addEventListener("submit", (e) => {
     e.preventDefault();
     const entered = ui.azAuthInput ? ui.azAuthInput.value : "";
-    if (entered !== AZ_ACCESS_KEY) {
+    if (entered !== lockedGame.key) {
       if (ui.azAuthErr) ui.azAuthErr.textContent = "Clave incorrecta. Respeta mayúsculas y el espacio.";
       sfxBlocked();
       return;
     }
     sfxUiClick();
-    try { sessionStorage.setItem("ziwhats_az_auth", "1"); } catch {}
+    try { sessionStorage.setItem(lockedGame.session, "1"); } catch {}
     closeAzAuthModal();
-    navigateToAZ();
+    lockedGame.open();
   });
 }
 if (ui.btnAzAuthClose) ui.btnAzAuthClose.addEventListener("click", () => { sfxUiClick(); closeAzAuthModal(); });
@@ -909,14 +880,6 @@ if (ui.musicVolume) {
     syncSettingsUI();
   });
 }
-document.querySelectorAll("[data-gfx]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    sfxUiClick();
-    gfxQuality = btn.dataset.gfx;
-    writeStore(STORAGE_GFX, gfxQuality);
-    syncSettingsUI();
-  });
-});
 if (ui.btnPortalFs) {
   ui.btnPortalFs.addEventListener("click", () => {
     sfxUiClick();
@@ -940,7 +903,7 @@ function wasReturnedFromSubpage() {
     if (sessionStorage.getItem(STORAGE_WELCOME_SHOWN) === "1") return true;
   } catch {}
   const ref = (document.referrer || "").toLowerCase();
-  return ref.includes("/palitoswar/") || ref.includes("/az/");
+  return ref.includes("/palitoswar/") || ref.includes("/az/") || ref.includes("/dayofclash/");
 }
 function markWelcomeShown() {
   try { sessionStorage.setItem(STORAGE_WELCOME_SHOWN, "1"); } catch {}

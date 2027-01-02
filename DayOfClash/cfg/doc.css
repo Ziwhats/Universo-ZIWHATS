@@ -1,0 +1,115 @@
+/* DAY OF CLASH · interfaz de stickers */
+:root {
+  --ink: #2b2547; --paper: #fffaf0; --paper-lo: #efe3cc; --gold: #ffc93c; --gold-lo: #e39b1d;
+  --coral: #ef5b4c; --coral-lo: #b93732; --green: #57b657; --green-lo: #37843f; --sky: #4a78d6;
+  --font: "Grandstander", "Trebuchet MS", "Segoe UI", sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  font-family: var(--font); font-weight: 700; color: var(--ink);
+  background: #5aa84c; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.hidden { display: none !important; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--sky); outline-offset: 3px; }
+
+.doc-app {
+  --w: min(100vw, calc((100dvh - 168px) * 16 / 9));
+  height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+/* ---- BARRA SUPERIOR ---- */
+.doc-top { width: var(--w); padding: 0 10px; display: flex; align-items: center; gap: 8px; }
+.doc-stat { display: inline-flex; align-items: center; gap: 7px; height: 42px; padding: 3px 14px 0 9px; border-radius: 12px; background: var(--paper); border: 3px solid var(--ink); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.doc-stat svg { width: 24px; height: 24px; margin-top: -3px; }
+.doc-stat.bump { animation: bump .28s ease-out; }
+@keyframes bump { 40% { transform: scale(1.12); } }
+.doc-stat.ouch { background: #ffd0c9; }
+.doc-tools { margin-left: auto; display: flex; gap: 8px; }
+.doc-tool { min-width: 42px; height: 42px; padding: 3px 10px 0; border-radius: 12px; background: var(--paper); border: 3px solid var(--ink); font-size: 1rem; }
+.doc-tool:hover { background: #fff; }
+.doc-tool[aria-pressed="true"] { background: var(--gold); }
+
+/* ---- CAMPO ---- */
+.doc-field { position: relative; width: var(--w); aspect-ratio: 16 / 9; flex: none; }
+.doc-field canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; }
+.doc-banner {
+  position: absolute; left: 50%; top: 14%; translate: -50% 0; padding: 9px 26px 4px; white-space: nowrap; pointer-events: none;
+  background: var(--coral); color: #fff; border: 4px solid #fff; border-radius: 14px; box-shadow: 0 0 0 3px var(--ink);
+  font-size: clamp(1.1rem, 3.2vw, 2rem); font-weight: 900; rotate: -2deg; opacity: 0;
+}
+.doc-banner.show { animation: banner 2s ease-out; }
+@keyframes banner { 0% { opacity: 0; scale: .5; } 12% { opacity: 1; scale: 1.08; } 20%, 80% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1; } }
+
+/* ---- FICHA DE LA TORRE ELEGIDA ---- */
+.doc-pop { position: absolute; z-index: 3; width: 208px; padding: 11px 12px 12px; background: var(--paper); border: 3px solid var(--ink); border-radius: 14px; }
+.doc-pop h2 { font-size: 1.05rem; font-weight: 900; line-height: 1.1; }
+.doc-pop p { font-size: .82rem; line-height: 1.35; margin: 4px 0 9px; }
+.doc-pop p b { color: var(--green-lo); font-weight: 900; }
+.doc-pop div { display: flex; gap: 7px; }
+
+.doc-btn { padding: 9px 12px 6px; border-radius: 11px; border: 3px solid var(--ink); background: var(--green); color: #fff; font-weight: 900; line-height: 1.1; box-shadow: inset 0 -4px 0 var(--green-lo); text-shadow: 0 1px 0 rgba(43, 37, 71, .45); }
+.doc-btn:hover:not(:disabled) { filter: brightness(1.07); }
+.doc-btn:active:not(:disabled) { box-shadow: none; translate: 0 2px; }
+.doc-btn:disabled { background: #b9b4c6; box-shadow: inset 0 -4px 0 #9892a8; }
+.doc-btn.plain { background: var(--paper); color: var(--ink); box-shadow: inset 0 -4px 0 var(--paper-lo); text-shadow: none; }
+.doc-btn.go { background: var(--gold); color: var(--ink); box-shadow: inset 0 -5px 0 var(--gold-lo); text-shadow: none; font-size: 1.12rem; }
+.doc-btn.go:disabled { background: #d9d3c4; box-shadow: inset 0 -5px 0 #bdb5a2; }
+.doc-pop .doc-btn { flex: 1; font-size: .88rem; padding-inline: 6px; }
+
+/* ---- TIENDA ---- */
+.doc-shop { width: var(--w); padding: 0 10px; display: flex; gap: 8px; height: 94px; flex: none; }
+.doc-card { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 4px 8px 4px 2px; text-align: left; background: var(--paper); border: 3px solid var(--ink); border-radius: 14px; }
+.doc-card canvas { width: 68px; height: 68px; flex: none; }
+.doc-card span { min-width: 0; }
+.doc-card strong { display: block; font-size: .96rem; font-weight: 900; line-height: 1.05; }
+.doc-card small { display: block; font-size: .74rem; line-height: 1.15; margin: 3px 0; }
+.doc-card em { font-style: normal; font-weight: 900; font-size: .98rem; color: #a5660a; }
+.doc-card:hover { background: #fff; }
+.doc-card.on { background: var(--gold); }
+.doc-card.on em { color: var(--ink); }
+.doc-card.poor em { color: var(--coral-lo); }
+.doc-card.poor canvas { opacity: .5; }
+.doc-go { flex: 0 0 172px; }
+
+/* ---- PANTALLAS ---- */
+.doc-screen { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px; background: rgba(43, 37, 71, .62); overflow: auto; }
+.doc-sheet { width: min(100%, 430px); padding: 26px 24px 24px; text-align: center; background: var(--paper); border: 4px solid #fff; border-radius: 22px; box-shadow: 0 0 0 4px var(--ink); }
+.doc-sheet canvas { width: 190px; height: 165px; margin: -4px auto 4px; display: block; }
+.doc-sheet h1 { font-size: clamp(2.2rem, 9vw, 3.1rem); line-height: .95; font-weight: 900; color: var(--coral); -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; margin-bottom: 12px; }
+.doc-sheet p { font-size: 1rem; line-height: 1.4; margin-bottom: 16px; text-wrap: balance; }
+.doc-sheet .row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.doc-sheet .doc-btn { padding: 12px 20px 9px; font-size: 1.05rem; }
+.doc-sheet a.doc-btn { text-decoration: none; }
+.doc-sheet input { width: 100%; height: 48px; padding: 3px 14px 0; margin-bottom: 8px; font: inherit; font-size: 1.1rem; text-align: center; color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 12px; }
+.doc-err { min-height: 1.4em; color: var(--coral-lo); font-size: .9rem !important; margin-bottom: 8px !important; }
+
+/* ---- CELULAR ---- */
+@media (max-width: 900px) {
+  .doc-card small { display: none; }
+  .doc-card canvas { width: 56px; height: 56px; }
+}
+@media (max-width: 640px) {
+  .doc-app { --w: 100vw; }
+  .doc-top { flex-wrap: wrap; }
+  .doc-stat { padding-right: 10px; }
+  .doc-shop { height: auto; display: grid; grid-template-columns: repeat(4, 1fr); }
+  .doc-card { flex-direction: column; padding: 4px 2px 6px; text-align: center; }
+  .doc-card strong { font-size: .8rem; }
+  .doc-go { grid-column: 1 / -1; min-height: 54px; }
+  .doc-pop { width: 184px; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .doc-app { --w: min(100vw, calc((100dvh - 112px) * 16 / 9)); gap: 5px; }
+  .doc-top, .doc-shop { width: 100vw; }
+  .doc-stat, .doc-tool { height: 36px; }
+  .doc-shop { height: 60px; }
+  .doc-card canvas { width: 46px; height: 46px; }
+  .doc-sheet { padding: 18px 20px; }
+  .doc-sheet canvas { width: 104px; height: 90px; }
+  .doc-sheet h1 { font-size: 2.1rem; margin-bottom: 8px; }
+  .doc-sheet p { margin-bottom: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .doc-stat.bump { animation: none; } }

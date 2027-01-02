@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Day of Clash · Universo Ziwhats</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg stroke='%232b2547' stroke-width='4' stroke-linejoin='round'%3E%3Cpath d='M10 58V28h44v30Z' fill='%23fff3d9'/%3E%3Cpath d='M5 30 32 5l27 25Z' fill='%23ef5b4c'/%3E%3Cpath d='M24 58V46a8 8 0 0 1 16 0v12Z' fill='%238f5a30'/%3E%3C/g%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#5aa84c" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@700;900&display=swap" />
+  <link rel="stylesheet" href="cfg/doc.css?v=20270102b" />
+  <link rel="modulepreload" href="cfg/doc_data.js?v=20270102b" />
+  <link rel="modulepreload" href="cfg/doc_game.js?v=20270102b" />
+  <link rel="modulepreload" href="cfg/doc_art.js?v=20270102b" />
+</head>
+<body>
+  <main class="doc-app" id="app">
+    <div class="doc-top">
+      <div class="doc-stat" id="st-day" aria-label="Día">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.5" fill="#ffc93c" stroke="#2b2547" stroke-width="2.4"/><path d="M12 1.5v2.6M12 20v2.5M1.5 12h2.6M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8" stroke="#2b2547" stroke-width="2.4" stroke-linecap="round"/></svg>
+        <span id="v-day">Día 1</span>
+      </div>
+      <div class="doc-stat" id="st-hp" aria-label="Vida del castillo">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C4 15 2 11 2 7.8 2 4.5 4.5 2.5 7 2.5c2 0 4 1 5 3 1-2 3-3 5-3 2.5 0 5 2 5 5.3C22 11 20 15 12 21Z" fill="#ef5b4c" stroke="#2b2547" stroke-width="2.4" stroke-linejoin="round"/></svg>
+        <span id="v-hp">20</span>
+      </div>
+      <div class="doc-stat" id="st-gold" aria-label="Oro">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="#ffc93c" stroke="#2b2547" stroke-width="2.4"/><circle cx="12" cy="12" r="5" fill="none" stroke="#e39b1d" stroke-width="2.4"/></svg>
+        <span id="v-gold">0</span>
+      </div>
+      <div class="doc-tools">
+        <button type="button" class="doc-tool" id="btn-speed" aria-pressed="false" title="Velocidad [F]">x1</button>
+        <button type="button" class="doc-tool" id="btn-sound" aria-pressed="false" title="Sonido [S]">Sonido</button>
+        <button type="button" class="doc-tool" id="btn-pause" title="Pausa [P]">Pausa</button>
+      </div>
+    </div>
+
+    <div class="doc-field" id="field">
+      <canvas id="view" aria-label="Campo de batalla"></canvas>
+      <div class="doc-banner" id="banner" role="status"></div>
+      <div class="doc-pop hidden" id="pop">
+        <h2 id="pop-name"></h2>
+        <p id="pop-info"></p>
+        <div>
+          <button type="button" class="doc-btn" id="pop-up"></button>
+          <button type="button" class="doc-btn plain" id="pop-sell"></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="doc-shop" id="shop">
+      <button type="button" class="doc-btn go doc-go" id="btn-go">Empezar día 1</button>
+    </div>
+  </main>
+
+  <div class="doc-screen" id="screen">
+    <div class="doc-sheet">
+      <canvas id="screen-art" width="380" height="330" aria-hidden="true"></canvas>
+      <h1 id="screen-title">Day of Clash</h1>
+      <form id="gate" class="hidden" autocomplete="off">
+        <input type="password" id="gate-input" maxlength="24" placeholder="Clave de acceso" aria-label="Clave de acceso" />
+        <p class="doc-err" id="gate-err" role="alert"></p>
+      </form>
+      <p id="screen-text"></p>
+      <div class="row">
+        <button type="button" class="doc-btn go" id="screen-main">Jugar</button>
+        <button type="button" class="doc-btn plain hidden" id="screen-alt"></button>
+        <a class="doc-btn plain" id="screen-portal" href="../index.html">Volver al portal</a>
+      </div>
+    </div>
+  </div>
+  <noscript>Day of Clash necesita JavaScript.</noscript>
+  <script type="module" src="cfg/doc.js?v=20270102b"></script>
+</body>
+</html>

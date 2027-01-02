@@ -2297,15 +2297,6 @@ header {
   color: #fbbf24;
   margin-bottom: 4px;
 }
-.hub-greeting {
-  font-size: 0.88rem;
-  font-weight: 800;
-  color: var(--gold-bright);
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: rgba(201, 151, 56, 0.12);
-  border: 1px solid rgba(201, 151, 56, 0.35);
-}
 .hub-tile {
   position: relative;
   display: flex;
@@ -2717,6 +2708,21 @@ header {
 .cta-muted {
   color: #fbbf24 !important;
   opacity: 0.82;
+}
+.hub-grid-all .hub-tile.maint-tile {
+  grid-column: 1 / -1;
+  min-height: 150px;
+}
+.hub-tile.mini-tile.doc-tile {
+  border-color: rgba(125, 196, 92, 0.5);
+  background: radial-gradient(circle at 82% 20%, rgba(255, 201, 60, 0.3), transparent 52%), linear-gradient(165deg, #24502f 0%, #0e1712 72%);
+}
+.auth-sign { top: 36%; }
+.doc-tile-art {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  pointer-events: none;
 }
 @media (max-width: 860px) {
   .hub-grid-all { grid-template-columns: 1fr; }
